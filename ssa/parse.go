@@ -676,7 +676,7 @@ func (p *parser) closeBody(f *Function) error {
 			return p.failAt(r.line, r.col, "%s is used but not defined", r.what)
 		}
 	}
-	f.finish()
+	f.Renumber()
 	return nil
 }
 

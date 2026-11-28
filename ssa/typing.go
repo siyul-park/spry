@@ -8,13 +8,15 @@ import (
 
 var (
 	tyI1    = Type{Kind: KindI1}
+	tyI32   = Type{Kind: KindI32}
+	tyI64   = Type{Kind: KindI64}
 	tyInt   = Type{Kind: KindInt}
 	tyF64   = Type{Kind: KindF64}
 	tyStr   = Type{Kind: KindStr}
 	tyNone  = Type{Kind: KindNone}
 	tyAny   = Type{Kind: KindAny}
 	tyVoid  = Type{}
-	scalars = [...]Kind{KindI1, KindI32, KindInt, KindF64, KindStr, KindBytes}
+	scalars = [...]Kind{KindI1, KindI32, KindI64, KindInt, KindF64, KindStr, KindBytes}
 )
 
 // typing holds the operand and result rules of each Op that Verify checks
@@ -27,13 +29,13 @@ var typing = [opEnd]func(*verifier, *Instr){
 	OpMod:      (*verifier).arith,
 	OpPow:      (*verifier).arith,
 	OpTrueDiv:  (*verifier).trueDiv,
-	OpLShift:   signature(tyInt, tyInt, tyInt),
-	OpRShift:   signature(tyInt, tyInt, tyInt),
-	OpAnd:      signature(tyInt, tyInt, tyInt),
-	OpOr:       signature(tyInt, tyInt, tyInt),
-	OpXor:      signature(tyInt, tyInt, tyInt),
+	OpLShift:   (*verifier).intOp,
+	OpRShift:   (*verifier).intOp,
+	OpAnd:      (*verifier).intOp,
+	OpOr:       (*verifier).intOp,
+	OpXor:      (*verifier).intOp,
 	OpNeg:      (*verifier).neg,
-	OpInvert:   signature(tyInt, tyInt),
+	OpInvert:   (*verifier).intOp,
 	OpNot:      signature(tyI1, tyI1),
 
 	OpEq:    (*verifier).compare,
@@ -47,11 +49,18 @@ var typing = [opEnd]func(*verifier, *Instr){
 	OpIn:    (*verifier).resultI1,
 	OpNotIn: (*verifier).resultI1,
 
-	OpInt2F64: signature(tyF64, tyInt),
-	OpF642Int: signature(tyInt, tyF64),
-	OpBox:     (*verifier).box,
-	OpUnbox:   (*verifier).unbox,
-	OpCast:    (*verifier).cast,
+	OpInt2F64:  signature(tyF64, tyInt),
+	OpF642Int:  signature(tyInt, tyF64),
+	OpInt2I32:  signature(tyI32, tyInt),
+	OpI322Int:  signature(tyInt, tyI32),
+	OpInt2I64:  signature(tyI64, tyInt),
+	OpI642Int:  signature(tyInt, tyI64),
+	OpI322I64:  signature(tyI64, tyI32),
+	OpI642I32:  signature(tyI32, tyI64),
+	OpClampI64: signature(tyI64, tyInt),
+	OpBox:      (*verifier).box,
+	OpUnbox:    (*verifier).unbox,
+	OpCast:     (*verifier).cast,
 
 	OpAlloc:      (*verifier).alloc,
 	OpLoadField:  (*verifier).loadField,
@@ -487,6 +496,17 @@ func isScalar(t Type) bool {
 		}
 	}
 	return false
+}
+
+// intOp checks the bitwise and shift operations: operands and result are one
+// integer type.
+func (v *verifier) intOp(in *Instr) {
+	a := arg(in, 0)
+	ok := a.isInt() && in.Typ.same(a)
+	for i := range in.Args {
+		ok = ok && arg(in, i).same(a)
+	}
+	v.want(in, codeType, ok, "%s takes integers of one type and returns that type", in.Op)
 }
 
 func (v *verifier) neg(in *Instr) {

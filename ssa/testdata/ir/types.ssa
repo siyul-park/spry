@@ -3,7 +3,6 @@ class @C {
 
 module m
 global @g1 : i1
-global @g2 : i32
 global @g3 : int
 global @g4 : f64
 global @g5 : str

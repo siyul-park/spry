@@ -27,14 +27,14 @@ b0:
   ret %21
 }
 
-func @compare(%a: int, %f: f64, %s: str, %c: bytes, %t: i1, %i: i32) -> i1 {
+func @compare(%a: int, %f: f64, %s: str, %c: bytes, %t: i1, %i: int) -> i1 {
 b0:
   %0 = eq %a, 1 : i1
   %1 = ne %f, 1.5 : i1
   %2 = lt %s, 'x' : i1
   %3 = le %c, b'x' : i1
   %4 = gt %t, True : i1
-  %5 = ge %i, 0:i32 : i1
+  %5 = ge %i, 0 : i1
   %6 = is %s, None : i1
   %7 = isnot %c, None : i1
   %8 = in %a, 1 : i1

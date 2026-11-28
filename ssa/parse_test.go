@@ -106,7 +106,7 @@ func TestParse(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, file := range []string{"arith", "classes", "exceptions", "generators", "literals", "modules", "quoting", "types"} {
+	for _, file := range []string{"arith", "classes", "exceptions", "generators", "literals", "modules", "narrow", "quoting", "types"} {
 		src, err := os.ReadFile("testdata/ir/" + file + ".ssa")
 		require.NoError(f, err)
 		f.Add(src)

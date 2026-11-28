@@ -29,7 +29,8 @@ Edge      → Block, Args
 | IR type | Meaning | minivm target |
 |---|---|---|
 | `i1` | bool | `i1` |
-| `i32` | internal index/small counters | `i32` |
+| `i32` | narrowed machine integer (produced by `optimize` only) | `i32` |
+| `i64` | narrowed machine integer (produced by `optimize` only) | `i64` |
 | `int` | Python int, full Python semantics including values beyond 64 bits | `i64` fast path / `ref` (ADR 0004) |
 | `f64` | float | `f64` |
 | `str`, `bytes` | immutable sequences | `ref` |
@@ -45,7 +46,7 @@ Edge      → Block, Args
 | `type<@C>` | the class object `C` | `ref` |
 | `T?` | `T` or None, for every reference type (`@C?`, `list<int>?`, `str?`, `(func() -> int)?`) | `ref` |
 
-There is no `bigint` type: `int` covers it, and the compiler splits fast and slow paths (ADR 0004). `i64` (planned, ADR 0015) is a machine integer only `optimize` produces. Types are structural except classes, which are nominal. `any` appears only where inference yielded `Any`.
+There is no `bigint` type: `int` covers it, and the compiler splits fast and slow paths (ADR 0004). `i32` and `i64` are machine integers without Python overflow semantics; only the `intrange` pass of `optimize` produces them (ADR 0015) and the builder never does. Narrowed types appear only as the types of block parameters and of the results and operands of the operations in Narrowed Integers below. Types are structural except classes, which are nominal. `any` appears only where inference yielded `Any`.
 
 ## Instruction Set
 
@@ -55,7 +56,7 @@ Notation: `%v = op operands : type`. Every instruction that defines a value prin
 |---|---|
 | Arithmetic | `add sub mul` (int or f64, raise-free); `floordiv mod pow` (int or f64) and `truediv` (int,int or f64,f64 → f64) raise; `lshift rshift` raise; `and or xor` (int); `neg` (int or f64), `invert` (int), `not` (i1) |
 | Comparison | `eq ne lt le gt ge` on two operands of one scalar type; `is isnot in notin`; all → `i1` |
-| Conversion | `int2f64`, `f642int`, `box` (T → any), `unbox` (any → T, raises TypeError), `cast` (reference to reference) |
+| Conversion | `int2f64`, `f642int`, `box` (T → any), `unbox` (any → T, raises TypeError), `cast` (reference to reference); between integer representations `int2i32`, `int2i64`, `i322int`, `i642int`, `i322i64`, `i642i32`, `clampi64` (see Narrowed Integers) |
 | Memory | `alloc @C`, `loadfield %o.f`, `storefield %o.f, %v`, `nonnull %o.name` (raises AttributeError on None; the result is the non-nullable type), `newlist`, `newtuple`, `newdict` (key, value, ...), `newset`, `index`, `setindex`, `delindex`, `slice %c, lo, hi, step` (bounds are int or none), `len`, `append`, `unpack %seq : tuple<...>` (checks the length, raises ValueError) |
 | Calls | `call @f(args)` (static, never a generator), `callclosure %c(args)`, `callmethod %o.m(args)` (method found through the bases of the static class), `dyncall %f(args)` (all `any`) |
 | Closures | `makeclosure @f [captures]` → `func(params) -> result`; `newcell %v`, `loadcell %c`, `storecell %c, %v` |
@@ -69,7 +70,16 @@ Notation: `%v = op operands : type`. Every instruction that defines a value prin
 
 Operations on typed values never dispatch at runtime. The builder picks the specific instruction from `types.Info`; only the `dyn*` operations work on `any`.
 
-Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variants. Planned for P3 (ADR 0015): the `intrange` pass of `optimize` retypes bounded `int` values to the machine types `i32` and `i64` with conversions `int2i32`, `i322int`, `int2i64`, `i642int`, and the builder lowers `for x in range(...)` to a counted loop (Lowering Conventions, Counted loops). `switch` arrives with P4.
+Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variants. The `intrange` pass of `optimize` retypes bounded `int` values to the machine types `i32` and `i64` (Narrowed Integers), and the builder lowers `for x in range(...)` to a counted loop (Lowering Conventions, Counted loops). `switch` arrives with P4.
+
+## Narrowed Integers
+
+`i32` and `i64` hold the same mathematical integers as `int` but compute with machine arithmetic, so a program only contains them where `intrange` proved the interval of the value fits (ADR 0015).
+
+- **Operations.** `add sub mul floordiv mod pow truediv lshift rshift and or xor neg invert` and the comparisons `eq ne lt le gt ge` take operands of one integer type (`int`, `i32` or `i64`) and return it (`i1` for comparisons); `select` and `truediv` likewise. Constants of a narrowed type print with a suffix (`0:i32`) and must fit. `floordiv`, `mod` and the shifts keep Python's meaning (floor rounding, negative count raises, zero divisor raises), so the compiler corrects the sign and tests the divisor; the pass does not narrow where the machine result could differ (`INT64_MIN // -1`, negation of `INT64_MIN`, a shift count of the width or more).
+- **Conversions.** Every other operation takes and returns `int`. `int2i32`/`int2i64` (int to machine, the value must fit), `i322int`/`i642int` (free at run time), `i322i64`, `i642i32` (the value must fit). `%v = clampi64 %n : i64` converts an `int` to `i64` and saturates at plus or minus 2^62 instead of requiring that it fits; `intrange` puts it on the stop of a counted loop.
+- **Where they never reach.** `Verify` (SSA017) rejects a narrowed type in a global, a class field, a function's parameters, captures, result, yield or send type, inside another type (container elements, cell, func, ...), as an exception-edge argument or handler parameter, and as operand or result of any operation outside the list above (`box`, `is`, `in`, calls, `index`, ...). Interprocedural narrowing (call arguments and results) is deferred.
+- **One representation.** The operands of an operation and its result are of one type (SSA007); an edge argument has the type of the parameter it binds.
 
 ## Lowering Conventions
 
@@ -227,9 +237,11 @@ constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  
 | SSA014 | Membership: every referenced `*Function`, `*Class` and `*Global` (operands, types, methods, `Entry`, `Init`) is a member of the program; names are unique and non-empty; the class hierarchy is acyclic; field owners are the class or a base |
 | SSA015 | Constants fit their type; `undef` has no value |
 | SSA016 | `loadfield`/`storefield` receivers are non-nullable classes with the field |
+| SSA017 | Narrowed integers appear only where Narrowed Integers allows |
 
-`Build` verifies its result. After the optimizer lands, verification also runs after each pass in tests and with `-X spry.verify` (pending).
+`Build` verifies its result. `optimize.Run` with `optimize.WithVerify()` runs `Verify` after each pass; tests always do. `-X spry.verify` is pending.
 
 ## Related
 
+- `optimize.Run(p, level, opts...)` runs the passes of level `O0` to `O3` in place (`O0` none, `intrange` from `O1`); `ssa.Function.Renumber` and `ssa.Function.Dominators` are the hooks a pass needs.
 - docs/typing.md, docs/compiler.md, docs/adr/0001-own-ssa-ir.md

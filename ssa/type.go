@@ -30,6 +30,7 @@ const (
 	KindInvalid Kind = iota
 	KindI1
 	KindI32
+	KindI64
 	KindInt
 	KindF64
 	KindStr
@@ -51,6 +52,7 @@ const (
 var kinds = [...]kindInfo{
 	KindI1:     {name: "i1"},
 	KindI32:    {name: "i32"},
+	KindI64:    {name: "i64"},
 	KindInt:    {name: "int"},
 	KindF64:    {name: "f64"},
 	KindStr:    {name: "str", ref: true},
@@ -77,7 +79,17 @@ func (t Type) String() string {
 }
 
 func (t Type) isNum() bool {
-	return !t.Nullable && (t.Kind == KindInt || t.Kind == KindF64)
+	return t.isInt() || !t.Nullable && t.Kind == KindF64
+}
+
+// isInt reports whether t is int or a narrowed machine integer.
+func (t Type) isInt() bool {
+	return !t.Nullable && (t.Kind == KindInt || t.isMachine())
+}
+
+// isMachine reports whether t is i32 or i64, the types only optimize produces.
+func (t Type) isMachine() bool {
+	return !t.Nullable && (t.Kind == KindI32 || t.Kind == KindI64)
 }
 
 func (t Type) same(u Type) bool {

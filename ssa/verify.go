@@ -2,6 +2,7 @@ package ssa
 
 import (
 	"fmt"
+	"math/big"
 	"strings"
 
 	"github.com/siyul-park/spry/ast"
@@ -50,6 +51,7 @@ const (
 	codeMember             // program membership and declarations
 	codeConst              // constants
 	codeField              // field access
+	codeNarrow             // narrowed integers
 )
 
 const (
@@ -94,6 +96,7 @@ func (v *verifier) module(m *Module) {
 			v.report(codeMember, "global @%s names another module", g.Name)
 		}
 		v.typ(g.Type)
+		v.stored(g.Type, "global @"+g.Name)
 	}
 	if m.Init != nil && (!v.funcs[m.Init] || m.Init.Module != m) {
 		v.report(codeMember, "init is not a function of the module")
@@ -117,10 +120,13 @@ func (v *verifier) function(f *Function) {
 		v.param(p, names)
 	}
 	v.typ(f.Result)
+	v.stored(f.Result, "the result")
 	switch {
 	case f.Generator:
 		v.typ(f.Yield)
 		v.typ(f.Send)
+		v.stored(f.Yield, "the yield type")
+		v.stored(f.Send, "the send type")
 	case f.Yield.Kind != KindInvalid || f.Send.Kind != KindInvalid:
 		v.report(codeGen, "only a generator has yield and send types")
 	}
@@ -163,6 +169,7 @@ func (v *verifier) block(i int, b *Block) {
 		for _, a := range in.Args {
 			v.use(a, i, j, in, false)
 		}
+		v.narrowing(in)
 		if j == len(b.Instrs)-1 {
 			v.edges(i, j, in)
 		}
@@ -321,6 +328,9 @@ func (v *verifier) edge(i, j int, in *Instr, e Edge, role edgeRole) {
 			v.report(codeEdge, "argument %d of the edge to b%d is %s, want %s", k, t.Index, TypeOf(a), t.Params[k].Typ)
 		}
 		v.use(a, i, j, in, role == roleNormal)
+		if role == roleExcept {
+			v.stored(TypeOf(a), "an exception-edge argument")
+		}
 	}
 }
 
@@ -376,8 +386,9 @@ func (v *verifier) constant(c *Const) {
 	switch c.Value.(type) {
 	case ast.Int:
 		kind = KindInt
-		if c.Typ.Kind == KindI32 {
-			kind = KindI32
+		if c.Typ.isMachine() {
+			kind = c.Typ.Kind
+			v.want(nil, codeConst, fitsMachine(c), "%s does not fit %s", c.Value.(ast.Int).N, c.Typ)
 		}
 	case ast.Float:
 		kind = KindF64
@@ -511,6 +522,7 @@ func (v *verifier) class(c *Class) {
 			v.report(codeMember, "field %s has an owner that is neither the class nor a base", f.Name)
 		}
 		v.typ(f.Type)
+		v.stored(f.Type, "field "+f.Name)
 	}
 	methods := map[string]bool{}
 	for _, m := range c.Methods {
@@ -547,7 +559,27 @@ func (v *verifier) typ(t Type) {
 	}
 	for _, e := range t.Elems {
 		v.typ(e)
+		v.want(nil, codeNarrow, !e.isMachine(), "%s inside %s: container elements are never narrowed", e, t)
 	}
+}
+
+// stored checks a type that other code relies on (globals, fields, function
+// signatures, exception-edge arguments) and so is never narrowed.
+func (v *verifier) stored(t Type, what string) {
+	v.want(nil, codeNarrow, !t.isMachine(), "%s has type %s: narrowed integers never reach %s", what, t, what)
+}
+
+// narrowing checks that only the operations that compute on machine integers
+// take or return one; every other operation sees int.
+func (v *verifier) narrowing(in *Instr) {
+	if in.Op.narrows() {
+		return
+	}
+	ok := !in.Typ.isMachine()
+	for _, a := range in.Args {
+		ok = ok && !TypeOf(a).isMachine()
+	}
+	v.want(in, codeNarrow, ok, "%s takes and returns int, not a narrowed integer", in.Op)
 }
 
 // collect registers the members of p and reports duplicate names.
@@ -586,4 +618,13 @@ func (v *verifier) collect(p *Program) {
 
 func (v *verifier) report(code int, format string, args ...any) {
 	v.diags = append(v.diags, fmt.Sprintf("SSA%03d %s: %s", code, v.where, fmt.Sprintf(format, args...)))
+}
+
+func fitsMachine(c *Const) bool {
+	n := c.Value.(ast.Int).N
+	bits := 63
+	if c.Typ.Kind == KindI32 {
+		bits = 31
+	}
+	return n != nil && n.BitLen() <= bits || n != nil && n.Sign() < 0 && new(big.Int).Not(n).BitLen() <= bits
 }

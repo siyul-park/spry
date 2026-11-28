@@ -109,7 +109,7 @@ func (f *fbuild) finish() {
 	for f.simplify() {
 	}
 	f.normalize()
-	f.fn.finish()
+	f.fn.Renumber()
 }
 
 func (f *fbuild) prune() {

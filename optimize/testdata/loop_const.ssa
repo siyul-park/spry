@@ -1,0 +1,115 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'loop_const.py'
+  %1 = call @small() : int
+  %2 = call @nested() : int
+  %3 = call @triangle(5) : int
+  %4 = box %1 : any
+  %5 = box %2 : any
+  %6 = box %3 : any
+  %7 = newtuple %4, %5, %6 : tuple<any...>
+  %8 = call @builtins:print(%7, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @small() -> int source "small" {
+b0:
+  jump b1(0:i32, 0)
+b1(%p0: i32, %p1: int):
+  %0 = lt %p0, 10:i32 : i1
+  br %0, b2, b4
+b2:
+  %1 = mul %p0, %p0 : i32
+  %2 = i322int %1 : int
+  %3 = add %p1, %2 : int
+  jump b3
+b3:
+  %4 = add %p0, 1:i32 : i32
+  jump b1(%4, %3)
+b4:
+  jump b5
+b5:
+  ret %p1
+}
+
+func @nested() -> int source "nested" {
+b0:
+  jump b1(1:i32, 0)
+b1(%p0: i32, %p1: int):
+  %0 = lt %p0, 4:i32 : i1
+  br %0, b2, b4
+b2:
+  jump b6(%p0, %p1)
+b3:
+  %1 = add %p0, 1:i32 : i32
+  jump b1(%1, %p3)
+b4:
+  jump b5
+b5:
+  ret %p1
+b6(%p2: i32, %p3: int):
+  %2 = lt %p2, 4:i32 : i1
+  br %2, b7, b9
+b7:
+  %3 = sub %p2, %p0 : i32
+  %4 = i322int %3 : int
+  %5 = add %p3, %4 : int
+  jump b8
+b8:
+  %6 = add %p2, 1:i32 : i32
+  jump b6(%6, %5)
+b9:
+  jump b10
+b10:
+  jump b3
+}
+
+func @triangle(%n: int) -> int source "triangle" {
+b0:
+  %0 = clampi64 %n : i64
+  jump b1(0:i64, 0)
+b1(%p0: i64, %p1: int):
+  %1 = lt %p0, %0 : i1
+  br %1, b2, b4
+b2:
+  jump b6(0:i64, %p1)
+b3:
+  %2 = add %p0, 1:i64 : i64
+  jump b1(%2, %p3)
+b4:
+  jump b5
+b5:
+  ret %p1
+b6(%p2: i64, %p3: int):
+  %3 = lt %p2, %p0 : i1
+  br %3, b7, b9
+b7:
+  %4 = add %p3, 1 : int
+  jump b8
+b8:
+  %5 = add %p2, 1:i64 : i64
+  jump b6(%5, %4)
+b9:
+  jump b10
+b10:
+  jump b3
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

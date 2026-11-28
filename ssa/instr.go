@@ -52,6 +52,13 @@ const (
 
 	OpInt2F64
 	OpF642Int
+	OpInt2I32
+	OpI322Int
+	OpInt2I64
+	OpI642Int
+	OpI322I64
+	OpI642I32
+	OpClampI64
 	OpBox
 	OpUnbox
 	OpCast
@@ -124,6 +131,7 @@ const (
 	fCall                     // operands after the head are printed in parentheses
 	fBracket                  // operands after the callee are printed in brackets
 	fDot                      // the attribute follows operand 0 after a dot
+	fNarrow                   // may take or return a narrowed integer
 )
 
 const (
@@ -135,38 +143,45 @@ const (
 )
 
 var ops = [opEnd]opInfo{
-	OpAdd:      {name: "add", arity: 2, flags: fResult},
-	OpSub:      {name: "sub", arity: 2, flags: fResult},
-	OpMul:      {name: "mul", arity: 2, flags: fResult},
-	OpFloorDiv: {name: "floordiv", arity: 2, flags: fResult | fRaise},
-	OpMod:      {name: "mod", arity: 2, flags: fResult | fRaise},
-	OpPow:      {name: "pow", arity: 2, flags: fResult | fRaise},
-	OpTrueDiv:  {name: "truediv", arity: 2, flags: fResult | fRaise},
-	OpLShift:   {name: "lshift", arity: 2, flags: fResult | fRaise},
-	OpRShift:   {name: "rshift", arity: 2, flags: fResult | fRaise},
-	OpAnd:      {name: "and", arity: 2, flags: fResult},
-	OpOr:       {name: "or", arity: 2, flags: fResult},
-	OpXor:      {name: "xor", arity: 2, flags: fResult},
-	OpNeg:      {name: "neg", arity: 1, flags: fResult},
-	OpInvert:   {name: "invert", arity: 1, flags: fResult},
+	OpAdd:      {name: "add", arity: 2, flags: fResult | fNarrow},
+	OpSub:      {name: "sub", arity: 2, flags: fResult | fNarrow},
+	OpMul:      {name: "mul", arity: 2, flags: fResult | fNarrow},
+	OpFloorDiv: {name: "floordiv", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpMod:      {name: "mod", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpPow:      {name: "pow", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpTrueDiv:  {name: "truediv", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpLShift:   {name: "lshift", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpRShift:   {name: "rshift", arity: 2, flags: fResult | fRaise | fNarrow},
+	OpAnd:      {name: "and", arity: 2, flags: fResult | fNarrow},
+	OpOr:       {name: "or", arity: 2, flags: fResult | fNarrow},
+	OpXor:      {name: "xor", arity: 2, flags: fResult | fNarrow},
+	OpNeg:      {name: "neg", arity: 1, flags: fResult | fNarrow},
+	OpInvert:   {name: "invert", arity: 1, flags: fResult | fNarrow},
 	OpNot:      {name: "not", arity: 1, flags: fResult},
 
-	OpEq:    {name: "eq", arity: 2, flags: fResult},
-	OpNe:    {name: "ne", arity: 2, flags: fResult},
-	OpLt:    {name: "lt", arity: 2, flags: fResult},
-	OpLe:    {name: "le", arity: 2, flags: fResult},
-	OpGt:    {name: "gt", arity: 2, flags: fResult},
-	OpGe:    {name: "ge", arity: 2, flags: fResult},
+	OpEq:    {name: "eq", arity: 2, flags: fResult | fNarrow},
+	OpNe:    {name: "ne", arity: 2, flags: fResult | fNarrow},
+	OpLt:    {name: "lt", arity: 2, flags: fResult | fNarrow},
+	OpLe:    {name: "le", arity: 2, flags: fResult | fNarrow},
+	OpGt:    {name: "gt", arity: 2, flags: fResult | fNarrow},
+	OpGe:    {name: "ge", arity: 2, flags: fResult | fNarrow},
 	OpIs:    {name: "is", arity: 2, flags: fResult},
 	OpIsNot: {name: "isnot", arity: 2, flags: fResult},
 	OpIn:    {name: "in", arity: 2, flags: fResult},
 	OpNotIn: {name: "notin", arity: 2, flags: fResult},
 
-	OpInt2F64: {name: "int2f64", arity: 1, flags: fResult | fRaise},
-	OpF642Int: {name: "f642int", arity: 1, flags: fResult | fRaise},
-	OpBox:     {name: "box", arity: 1, flags: fResult},
-	OpUnbox:   {name: "unbox", arity: 1, flags: fResult | fRaise},
-	OpCast:    {name: "cast", arity: 1, flags: fResult | fRaise},
+	OpInt2F64:  {name: "int2f64", arity: 1, flags: fResult | fRaise},
+	OpF642Int:  {name: "f642int", arity: 1, flags: fResult | fRaise},
+	OpInt2I32:  {name: "int2i32", arity: 1, flags: fResult | fNarrow},
+	OpI322Int:  {name: "i322int", arity: 1, flags: fResult | fNarrow},
+	OpInt2I64:  {name: "int2i64", arity: 1, flags: fResult | fNarrow},
+	OpI642Int:  {name: "i642int", arity: 1, flags: fResult | fNarrow},
+	OpI322I64:  {name: "i322i64", arity: 1, flags: fResult | fNarrow},
+	OpI642I32:  {name: "i642i32", arity: 1, flags: fResult | fNarrow},
+	OpClampI64: {name: "clampi64", arity: 1, flags: fResult | fNarrow},
+	OpBox:      {name: "box", arity: 1, flags: fResult},
+	OpUnbox:    {name: "unbox", arity: 1, flags: fResult | fRaise},
+	OpCast:     {name: "cast", arity: 1, flags: fResult | fRaise},
 
 	OpAlloc:      {name: "alloc", aux: auxClass, flags: fResult},
 	OpLoadField:  {name: "loadfield", arity: 1, aux: auxAttr, flags: fResult | fDot},
@@ -220,7 +235,7 @@ var ops = [opEnd]opInfo{
 	OpDynGetAttr: {name: "dyngetattr", arity: 1, aux: auxAttr, flags: fResult | fRaise | fDot},
 	OpDynSetAttr: {name: "dynsetattr", arity: 2, aux: auxAttr, flags: fRaise | fDot},
 
-	OpSelect:      {name: "select", arity: 3, flags: fResult},
+	OpSelect:      {name: "select", arity: 3, flags: fResult | fNarrow},
 	OpUnreachable: {name: "unreachable", flags: fTerm},
 	OpJump:        {name: "jump", succs: 1, flags: fTerm},
 	OpBr:          {name: "br", arity: 1, succs: 2, flags: fTerm},
@@ -320,6 +335,11 @@ func (in *Instr) auxShape(info *opInfo) string {
 		}
 	}
 	return ""
+}
+
+// narrows reports whether o computes on machine integers (i32 and i64).
+func (o Op) narrows() bool {
+	return o.info().flags&fNarrow != 0
 }
 
 func (o Op) info() *opInfo {

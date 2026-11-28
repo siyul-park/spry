@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("def doubling(A):\n    i=0\n    while i<i<0:i+=1\n(doubling)")

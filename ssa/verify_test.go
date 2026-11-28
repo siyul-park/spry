@@ -40,6 +40,37 @@ b0:
 }
 `
 
+const narrowed = `class @C {
+  field x : int
+}
+
+module m
+global @g : int
+
+func @f(%a: int) -> int {
+b0:
+  %0 = int2i32 %a : i32
+  %1 = add %0, 1:i32 : i32
+  %2 = i322int %1 : int
+  jump b1(%1)
+b1(%p: i32):
+  %3 = i322int %p : int
+  ret %3
+}
+
+func @h(%x: int) -> int {
+b0:
+  %0 = int2i32 %x : i32
+  %1 = call @f(%x) : int -> normal b1(%0), except b2(%x)
+b1(%r: i32):
+  %2 = i322int %r : int
+  ret %2
+b2(%y: int):
+  %3 = landingpad : any
+  raise %3
+}
+`
+
 func fn(p *ssa.Program, name string) *ssa.Function {
 	for _, f := range p.Modules[0].Functions {
 		if f.Name == name {
@@ -92,6 +123,43 @@ func TestVerify(t *testing.T) {
 				src = strings.Replace(src, "except b2", "except b2(%0)", 1)
 			}
 			require.NotEqual(t, valid, src, c.name)
+
+			err := ssa.Verify(mustParse(t, src))
+
+			require.ErrorIs(t, err, ssa.ErrInvalid, c.name)
+			require.ErrorContains(t, err, c.code, c.name)
+		}
+	})
+
+	t.Run("accepts narrowed integers where machine arithmetic is allowed", func(t *testing.T) {
+		require.NoError(t, ssa.Verify(mustParse(t, narrowed)))
+	})
+
+	t.Run("reports narrowed integers where the representation rules are broken", func(t *testing.T) {
+		cases := []struct {
+			name string
+			edit [][2]string
+			code string
+		}{
+			{"narrowed global", [][2]string{{"global @g : int", "global @g : i32"}}, "SSA017"},
+			{"narrowed field", [][2]string{{"field x : int", "field x : i64"}}, "SSA017"},
+			{"narrowed result", [][2]string{{"func @f(%a: int) -> int", "func @f(%a: int) -> i32"}}, "SSA017"},
+			{"narrowed parameter", [][2]string{{"func @h(%x: int)", "func @h(%x: i32)"}}, "SSA017"},
+			{"narrowed container element", [][2]string{{"%2 = i322int %1 : int\n", "%2 = newlist %1 : list<i32>\n"}}, "SSA017"},
+			{"narrowed call argument", [][2]string{{"call @f(%x)", "call @f(%0)"}}, "SSA008"},
+			{"narrowed exception-edge argument", [][2]string{{"except b2(%x)", "except b2(%0)"}, {"b2(%y: int)", "b2(%y: i32)"}}, "SSA017"},
+			{"mixed representations", [][2]string{{"add %0, 1:i32 : i32", "add %0, 1 : i32"}}, "SSA007"},
+			{"conversion from the wrong type", [][2]string{{"int2i32 %a : i32", "int2i32 %0 : i32"}}, "SSA007"},
+			{"narrowed value boxed", [][2]string{{"%2 = i322int %1 : int\n", "%2 = box %1 : any\n"}}, "SSA017"},
+			{"narrowed value compared with is", [][2]string{{"%2 = i322int %1 : int\n", "%2 = is %1, %1 : i1\n"}}, "SSA017"},
+			{"constant outside i32", [][2]string{{"add %0, 1:i32", "add %0, 2147483648:i32"}}, "SSA015"},
+		}
+		for _, c := range cases {
+			src := narrowed
+			for _, e := range c.edit {
+				require.Contains(t, src, e[0], c.name)
+				src = strings.Replace(src, e[0], e[1], 1)
+			}
 
 			err := ssa.Verify(mustParse(t, src))
 

@@ -157,9 +157,10 @@ func TypeOf(v Value) Type {
 	return Type{}
 }
 
-// finish numbers anonymous parameters, blocks and results in order and
-// recomputes Preds and Succs.
-func (f *Function) finish() {
+// Renumber names anonymous parameters, numbers blocks and results in order and
+// recomputes Preds and Succs. The builder and the parser end with it, and a
+// pass that adds or removes instructions or blocks calls it before returning.
+func (f *Function) Renumber() {
 	n := 0
 	name := func(p *Param) {
 		if p.Name == "" {
@@ -190,6 +191,20 @@ func (f *Function) finish() {
 	for i, b := range f.Blocks {
 		b.Preds, b.Succs = preds[i], succs[i]
 	}
+}
+
+// Dominators returns the immediate dominator of every block of f, indexed by
+// Block.Index: the entry block is its own dominator and a block that the entry
+// block does not reach has -1. It reads Succs, so Renumber must be current.
+func (f *Function) Dominators() []int {
+	succs := make([][]int, len(f.Blocks))
+	for i, b := range f.Blocks {
+		for _, s := range b.Succs {
+			succs[i] = append(succs[i], s.Index)
+		}
+	}
+	idom, _ := dominators(succs)
+	return idom
 }
 
 // wiring returns the predecessors and successors that the edges of f imply,

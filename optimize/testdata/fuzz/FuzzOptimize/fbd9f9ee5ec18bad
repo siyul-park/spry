@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("def small():\n    for i in range(0):\n     for j in range(i):count=1\n    return\n(small(),nested(),triangle(5),")

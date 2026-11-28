@@ -16,13 +16,13 @@ import (
 // already reported itself (SystemExit, an uncaught exception).
 type exitStatus int
 
-func (e exitStatus) Error() string {
-	return fmt.Sprintf("exit status %d", int(e))
-}
-
 // genPrefix is what compiler.ErrGen's text starts with; the diagnostic keeps
 // the code and message after it.
 const genPrefix = "compiler: "
+
+func (e exitStatus) Error() string {
+	return fmt.Sprintf("exit status %d", int(e))
+}
 
 // execute runs the last stages of a program whose SSA is built: compile it at
 // the -X spry.opt level, print the asm dump, and run it with sys.argv set to

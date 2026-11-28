@@ -107,15 +107,6 @@ func TestStdin(t *testing.T) {
 	require.Equal(t, "spry: no command selected\n", text)
 }
 
-// exec runs a command line against the default units with a program on stdin
-// and returns the status and both streams.
-func exec(t *testing.T, stdin string, args ...string) (int, string, string) {
-	t.Helper()
-	var stdout, stderr bytes.Buffer
-	code := cli.Run(context.Background(), cli.Process{Args: args, Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Dir: t.TempDir()})
-	return code, stdout.String(), stderr.String()
-}
-
 func TestExecute(t *testing.T) {
 	t.Run("prints to stdout", func(t *testing.T) {
 		code, stdout, stderr := exec(t, "", "-c", "print(1 + 2, 'x')")
@@ -192,4 +183,13 @@ func TestExecuteArgv(t *testing.T) {
 	code, stdout, _ := exec(t, "", "-c", "print(1)", "a", "b")
 	require.Equal(t, cli.ExitOK, code)
 	require.Equal(t, "1\n", stdout)
+}
+
+// exec runs a command line against the default units with a program on stdin
+// and returns the status and both streams.
+func exec(t *testing.T, stdin string, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := cli.Run(context.Background(), cli.Process{Args: args, Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Dir: t.TempDir()})
+	return code, stdout.String(), stderr.String()
 }

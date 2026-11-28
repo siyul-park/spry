@@ -15,6 +15,10 @@ import (
 	"github.com/siyul-park/spry/internal/cpython"
 )
 
+// gen is the start of the diagnostic spry prints for a construct the compiler
+// does not lower yet.
+const gen = ": error GEN: "
+
 func TestRunErrors(t *testing.T) {
 	_, err := conformance.Run(context.Background(), nil, corpusDir, conformance.Case{})
 	require.Error(t, err)
@@ -45,10 +49,6 @@ func TestCPythonSelfCheck(t *testing.T) {
 		})
 	}
 }
-
-// gen is the start of the diagnostic spry prints for a construct the compiler
-// does not lower yet.
-const gen = ": error GEN: "
 
 // TestSpry runs the corpus through spry in-process. A case that stops on a
 // GEN diagnostic is skipped with the diagnostic as the reason; every other

@@ -109,14 +109,6 @@ func (x *xoptions) dumps(stage string) bool {
 	return false
 }
 
-// parseOptLevel parses one digit 0..3.
-func parseOptLevel(text string) (int, bool) {
-	if len(text) != 1 || text[0] < '0' || text[0] > '0'+maxOptLevel {
-		return 0, false
-	}
-	return int(text[0] - '0'), true
-}
-
 // optLevel is the level of the last spry.opt option, or the default.
 func (x *xoptions) optLevel() int {
 	if x == nil {
@@ -129,6 +121,14 @@ func (x *xoptions) optLevel() int {
 		}
 	}
 	return defaultOptLevel
+}
+
+// parseOptLevel parses one digit 0..3.
+func parseOptLevel(text string) (int, bool) {
+	if len(text) != 1 || text[0] < '0' || text[0] > '0'+maxOptLevel {
+		return 0, false
+	}
+	return int(text[0] - '0'), true
 }
 
 // exits reports whether spry.dump.exit was given.

@@ -6,4 +6,27 @@
 // functions and class descriptors that interp binds to the imports of compiled programs.
 // Allowed spry imports: none of the pipeline stages; it may import
 // github.com/siyul-park/minivm.
+//
+// A Runtime holds the per-interpreter state (the hash-consing table of
+// bigints and the writer of print) and the extern table: Lookup returns the
+// Signature and the minivm host function of an import by module and name.
+// Python-visible imports use the module and the name the stub gives them
+// (`builtins`, `len#0`). The typed fast paths and the int slow path that the
+// compiler selects by operand type are not visible to Python and live in
+// reserved modules, one per operand type:
+//
+//	spry.int    add sub mul floordiv mod pow lshift rshift and or xor neg abs invert
+//	            eq ne lt le gt ge str parse hash tofloat
+//	spry.str    len print
+//	spry.float  str
+//	spry.bool   str
+//	spry.none   str
+//
+// An int is an int word (ADR 0004): an i64 word, or a ref to a Bigint. A host
+// function reads one with Int and returns one from NewInt, which returns an
+// i64 word whenever the value fits int64. Parameters are borrowed for the
+// call and each KindRef result is one reference owned by the VM. A failure
+// is a *Raise (a builtin exception by class name and message) or an
+// *Exception (an instance built by compiled code, whose reference the
+// recovering code releases).
 package builtins

@@ -123,6 +123,14 @@ ADR 0013 fixes the model.
 
 `builtins` provides the host functions the imports bind to (ADR 0013): bigint operations, `str`, `bytes`, `list`, `dict` and `set` methods without opcodes, `print`, `repr`, `hash`, formatting, exceptions, `dynbinop`/`dyngetattr`/`dynsetattr`/`dyncall`. Hot ones are written directly against minivm's host-function interface; others are plain Go functions converted by the codec. The prelude functions of the `builtins` stub (`__sorted__`, `__min__`, `__max__`, `__sum__`, docs/typing.md) are Python and compiled with the program, because a host function cannot resume a coroutine and is slower than compiled code.
 
+| Item | Contract |
+|---|---|
+| `builtins.Runtime` | `NewRuntime(stdout)` is the per-interpreter state: the bigint table and the writer of `print`. `Lookup(module, name)` returns an `Extern`: the `builtins.Signature` and the `*interp.HostFunction` of an import. |
+| Reserved modules | Typed fast paths and the int slow path are not Python-visible and use `spry.int` (`add sub mul floordiv mod pow lshift rshift and or xor neg abs invert eq ne lt le gt ge str parse hash tofloat`), `spry.str` (`len print`), `spry.float`, `spry.bool` and `spry.none` (`str`). |
+| Int word | A parameter or result of `int` is `any`: an i64 word (inline, or a heap `I64` beyond 49 bits) or a ref to a `*builtins.Bigint`. `builtins.Int` reads one; `Runtime.NewInt` makes one, as an i64 word whenever the value fits int64 and otherwise as the bigint hash-consed in the table, which `Bigint.Close` leaves when the VM frees it. |
+| Ownership | Parameters are borrowed; each `KindRef` result is one reference owned by the VM. |
+| Failure | `*builtins.Raise{Class, Message}` raises a builtin exception that `interp` turns into an instance; `*builtins.Exception` carries an instance built by compiled code and owns one reference that the recovering code releases with `Release`. |
+
 ## Instrumentation
 
 With `WithInstrument`, the compiler adds host calls for the requested PEP 669 events at the points ADR 0017 lists, and a function-wide handler for `PY_UNWIND`. Without it, nothing is added.

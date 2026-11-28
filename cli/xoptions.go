@@ -18,16 +18,22 @@ const (
 	dumpAST    = "ast"
 	dumpTypes  = "types"
 	dumpSSA    = "ssa"
+	dumpASM    = "asm"
 
 	optionDump     = "spry.dump"
 	optionDumpExit = "spry.dump.exit"
+	optionOpt      = "spry.opt"
+
+	// defaultOptLevel is the level of -X spry.opt when none is given.
+	defaultOptLevel = 2
+	maxOptLevel     = 3
 )
 
 // dumpStages are the spry.dump stages the front end can print.
-var dumpStages = map[string]bool{dumpTokens: true, dumpAST: true, dumpTypes: true, dumpSSA: true}
+var dumpStages = map[string]bool{dumpTokens: true, dumpAST: true, dumpTypes: true, dumpSSA: true, dumpASM: true}
 
 // pipeline is the order in which the stages print.
-var pipeline = []string{dumpTokens, dumpAST, dumpTypes, dumpSSA}
+var pipeline = []string{dumpTokens, dumpAST, dumpTypes, dumpSSA, dumpASM}
 
 // XOptions is -X. It only contributes the flag: it selects no action, and the
 // units that run a program read the spry-only options from it. An option or
@@ -39,10 +45,14 @@ func XOptions() *cobra.Command {
 }
 
 // Accepts reports whether spry implements the option value: spry.dump with
-// the stages it can print, and spry.dump.exit.
+// the stages it can print, spry.dump.exit and spry.opt with a level 0..3.
 func (x *xoptions) Accepts(value string) bool {
 	if value == optionDumpExit {
 		return true
+	}
+	if level, ok := strings.CutPrefix(value, optionOpt+"="); ok {
+		_, ok := parseOptLevel(level)
+		return ok
 	}
 	list, ok := strings.CutPrefix(value, optionDump+"=")
 	if !ok {
@@ -97,6 +107,28 @@ func (x *xoptions) dumps(stage string) bool {
 		}
 	}
 	return false
+}
+
+// parseOptLevel parses one digit 0..3.
+func parseOptLevel(text string) (int, bool) {
+	if len(text) != 1 || text[0] < '0' || text[0] > '0'+maxOptLevel {
+		return 0, false
+	}
+	return int(text[0] - '0'), true
+}
+
+// optLevel is the level of the last spry.opt option, or the default.
+func (x *xoptions) optLevel() int {
+	if x == nil {
+		return defaultOptLevel
+	}
+	for i := len(x.values) - 1; i >= 0; i-- {
+		if text, ok := strings.CutPrefix(x.values[i], optionOpt+"="); ok {
+			level, _ := parseOptLevel(text)
+			return level
+		}
+	}
+	return defaultOptLevel
 }
 
 // exits reports whether spry.dump.exit was given.

@@ -13,10 +13,6 @@ import (
 )
 
 var (
-	// ErrNotImplemented is returned by every program source until phase P3
-	// lands execution.
-	ErrNotImplemented = errors.New("execution not implemented yet (phase P3)")
-
 	errNotOperand = errors.New("operand does not select this command")
 )
 
@@ -62,16 +58,16 @@ func Stdin() *cobra.Command {
 }
 
 // runCommand compiles the program text given to -c.
-func runCommand(cmd *cobra.Command, _ []string) error {
+func runCommand(cmd *cobra.Command, args []string) error {
 	text, err := cmd.Flags().GetString("command")
 	if err != nil {
 		return err
 	}
-	return compile(cmd, commandName, []byte(text))
+	return compile(cmd, commandName, []byte(text), append([]string{"-c"}, args...))
 }
 
 // runStdin compiles the program read from standard input.
-func runStdin(cmd *cobra.Command, _ []string) error {
+func runStdin(cmd *cobra.Command, args []string) error {
 	var src []byte
 	if stdin := processOf(cmd.Context()).Stdin; stdin != nil {
 		var err error
@@ -79,11 +75,20 @@ func runStdin(cmd *cobra.Command, _ []string) error {
 			return fmt.Errorf("can't read standard input: %w", err)
 		}
 	}
-	return compile(cmd, stdinName, src)
+	return compile(cmd, stdinName, src, stdinArgv(args))
 }
 
-// runFile mirrors CPython's messages for a script it cannot open, then reports
-// compiles it. Execution is missing until phase P3.
+// stdinArgv is sys.argv of a program read from standard input: "-" and what
+// follows it, or [""] when no operand was given.
+func stdinArgv(args []string) []string {
+	if len(args) == 0 {
+		return []string{""}
+	}
+	return args
+}
+
+// runFile mirrors CPython's messages for a script it cannot open, then
+// compiles and runs it; sys.argv[0] is the path as given.
 func runFile(cmd *cobra.Command, args []string) error {
 	path := args[0]
 	if !filepath.IsAbs(path) {
@@ -114,7 +119,7 @@ func runFile(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("can't read file '%s': %w", path, err)
 	}
-	return compile(cmd, path, src)
+	return compile(cmd, path, src, args)
 }
 
 func errnoText(err error) string {

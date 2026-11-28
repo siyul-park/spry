@@ -48,7 +48,8 @@ A program unit (`-c`, file, stdin) reads its source, then runs the stages in ord
 1. Parse (`parser.ParseFile`). A `SyntaxError` is printed as CPython does (below), exit 1. Dumps of `tokens` (before parsing) and `ast` (after a successful parse) are printed here. With `spry.dump.exit` and no later stage dumped (including no `spry.dump` at all), the program stops here with exit 0.
 2. Check (`types.Check` with `WithFS`). The import directory is the directory of the script for a file, and the working directory of the process for `-c` and stdin. The `types` dump is printed even when checking failed, if the result is partial. A compile-stage `SyntaxError` of the main module (for example `nonlocal x` at module level) is printed like a parse error; for `-c` and stdin it has no source line, as in CPython. Type diagnostics print one per line as `file:line:col: error TYPnnn: message`, with no `spry:` prefix, exit 1. A type error stops the run before the build whatever `spry.dump.exit` says. With `spry.dump.exit` and `types` as the last dumped stage, the program stops here with exit 0.
 3. Build (`ssa.Build`, which runs `ssa.Verify`). A failure is a bug in spry and prints `spry: internal error: <error>`, exit 1. The `ssa` dump (without positions) is printed here; with `spry.dump.exit` the program then exits 0.
-4. Execution is not implemented yet: the program prints `spry: execution not implemented yet (phase P3)` and exits 1. Planned for P3 (docs/interp.md): `optimize` at the `spry.opt` level, `compiler.Compile` (the `asm` dump prints here), `interp.New` and `Run`. `Run` returning `*interp.Exit` exits with its code; `*interp.Exception` prints its traceback to stderr and exits 1; any other error prints `spry: <error>` and exits 1.
+4. Compile (`compiler.Compile` with `WithLevel` set from `-X spry.opt`, default 2). SSA optimization (`optimize`) is skipped until that package has passes. A construct the compiler does not lower yet (`compiler.ErrGen`) is a diagnostic printed like a type diagnostic, `file: error GEN: message`, with no `spry:` prefix, exit 1; there is no separate status, so tools tell it from an uncaught exception by the `error GEN` text (the `spry.fallback` handling is a later step). The `asm` dump (`interp.Program.Print`) is printed here, to stderr; with `spry.dump.exit` the program then exits 0 without running. Any other compile failure is `spry: internal error: <error>`, exit 1.
+5. Run (`interp.New`, `Run`) with the process's stdin, stdout and stderr and `sys.argv`: `-c` gives `['-c', args...]`, a file gives the path as written then the args, stdin gives `['']` (or `['-', args...]` with an explicit `-`). `Run` returning nil or `*interp.Exit` with code 0 exits 0; `*interp.Exit` exits with its code mod 256; `*interp.Exception` prints its traceback to stderr and exits 1; any other error prints `spry: <error>` and exits 1.
 
 ## Syntax Errors
 
@@ -78,9 +79,9 @@ The wording of a message belongs to the stage that produced it (docs/frontend.md
 
 | Option | Status | Behavior |
 |---|---|---|
-| `-c cmd` | supported | Run `cmd`; `sys.argv[0] = '-c'`. `-cprint(1)` (attached) works. Parsed; execution pending (P3) |
-| `file` | supported | Run a script file. Parsed; execution pending (P3) |
-| `-` | supported | Read the program from stdin. Parsed; execution pending (P3) |
+| `-c cmd` | supported | Run `cmd`; `sys.argv[0] = '-c'`. `-cprint(1)` (attached) works. Compiled and run |
+| `file` | supported | Run a script file; `sys.argv[0]` is the path as given |
+| `-` | supported | Read the program from stdin and run it |
 | `-V`, `--version` | supported | Print `Python 3.14.0 (spry <version>)`; `-VV` prints extended build info. First token stays `Python` for tools that parse it |
 | `-h`, `-?`, `--help` | supported | Usage |
 | `--` | supported | End of options |
@@ -104,7 +105,7 @@ The wording of a message belongs to the stage that produced it (docs/frontend.md
 | `-u` | pending | Unbuffered stdout/stderr |
 | `-v` | pending | Verbose imports (`-vv` more) |
 | `-W arg` | pending | Warning filter (`action:message:category:module:lineno`) |
-| `-X opt` | partial | Implementation option (below). Only `spry.dump=tokens\|ast\|types\|ssa` and `spry.dump.exit` are accepted; any other `-X` value prints `spry: option -X is not supported yet` and exits 2 |
+| `-X opt` | partial | Implementation option (below). Only `spry.dump=tokens\|ast\|types\|ssa\|asm`, `spry.dump.exit` and `spry.opt=0..3` are accepted; any other `-X` value prints `spry: option -X is not supported yet` and exits 2 |
 | `-x` | pending | Skip first source line |
 | `--check-hash-based-pycs mode` | pending | `default`, `always`, `never` |
 
@@ -123,9 +124,9 @@ CPython options will be accepted and stored in `sys._xoptions` later. Today `-X`
 
 | Option | Values | Status | Meaning |
 |---|---|---|---|
-| `spry.dump` | `tokens`, `ast`, `types`, `ssa`, `asm` (comma list) | `tokens`, `ast`, `types`, `ssa` supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa) whatever the order in the list |
+| `spry.dump` | `tokens`, `ast`, `types`, `ssa`, `asm` (comma list) | all supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa, asm) whatever the order in the list |
 | `spry.dump.exit` | (flag) | supported | Stop after the last stage that was dumped (after parse when none was) and exit 0 instead of continuing. A syntax or type error still exits 1 |
-| `spry.opt` | `0`..`3` | pending | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; ADR 0013) |
+| `spry.opt` | `0`..`3` | supported (bytecode level only) | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; ADR 0013). Today only the bytecode level is applied: `optimize` has no passes. The last `spry.opt` wins; level 0 keeps locals and labels for the `asm` dump |
 | `spry.fallback` | `warn`, `error` | pending | Report or forbid `Any` fallbacks (docs/typing.md) |
 | `spry.emit` | path | pending | Write the minivm text program and its `.map` (source map, classes, imports, exports) to the path (P5, ADR 0014) |
 | `spry.verify` | (flag) | pending | Run `ssa.Verify` after every optimization pass |
@@ -136,6 +137,7 @@ Dump formats follow the CPython command line tools so that the oracle is `python
 - `ast` is the output of `python3.14 -m ast file`: `ast.Dump` with a 3-space indent and no attributes, plus a newline. It is printed only when the parse succeeds.
 - `types` is `types.Dump` (docs/typing.md): modules in import order with globals, classes and the specializations of each function, then `fallbacks N`. It is printed even when the check found errors.
 - `ssa` is `ssa.Print` without positions (docs/ssa.md). CPython has no such stages, so there is no oracle; the format is stable and covered by goldens.
+- `asm` is `interp.Program.Print` (docs/interp.md): the minivm text of every function with its source map markers. It is printed after the program compiles, so a `GEN` failure prints no dump.
 
 Goldens for `tokens` and `ast` are in `cli/testdata/dump` (`*.tokens`, `*.ast`), recorded from those commands (`go test ./cli -run TestXOptions -update`) and compared live when `python3.14` is installed.
 
@@ -163,7 +165,7 @@ Pending, together with `-E` and `-I`.
 | Code | Meaning |
 |---|---|
 | 0 | Success (`SystemExit(0)`/`None`, normal end) |
-| 1 | Uncaught exception; spry-specific: feature not implemented in this phase, a `TYP` diagnostic (the subset checker or an annotation mismatch), or `spry: internal error:` from the builder |
+| 1 | Uncaught exception; spry-specific: a `GEN` diagnostic (a construct the compiler does not lower yet), a `TYP` diagnostic (the subset checker or an annotation mismatch), or `spry: internal error:` from the builder |
 | 2 | Usage error, unsupported option, or script file cannot be opened: `spry: can't open file '/abs/path.py': [Errno 2] No such file or directory` |
 | `n` | `SystemExit(n)` for integer `n` is honored (mod 256) |
 | 130/143-style | Termination by signal follows the OS convention (128+signal) |
@@ -180,9 +182,9 @@ Pending, together with `-E` and `-I`.
 | P0 | Grammar, help, version, usage errors, file-not-found are final; options other than the supported ones report "not supported yet" |
 | P1 | `-X spry.dump=tokens\|ast` works (done), with `spry.dump.exit`; files, `-c` and stdin are parsed and report `SyntaxError` as CPython does (done); `-m ast` reserved |
 | P2 | Done: `-X spry.dump=types\|ssa` works; type diagnostics are produced and exit 1; imports resolve against the script directory |
-| P3 | Execution of files, `-c`, `-`, `-m` of compiled modules; `-X spry.dump=asm`, `spry.opt`, `spry.fallback`; `-m cProfile\|profile\|trace\|pdb` |
+| P3 | Execution of files, `-c` and `-` (done, for what the compiler lowers; `-m` pending); `-X spry.dump=asm` and `spry.opt` (done); `spry.fallback`; `-m cProfile\|profile\|trace\|pdb` |
 | P5 | Interactive mode (`-i`, REPL) and stdlib `-m` entry points |
 
 ## Testing
 
-`cli/testdata/golden` holds stdout, stderr and exit code. Cases whose behavior equals `python3.14` (usage errors, help, missing files) are recorded from it and compared live when it is installed; cases that depend on an unsupported option or print spry-only text are recorded from spry. `syntax-*` cases (files, `-c`, stdin with a syntax error from the scanner) run both in a work directory and are compared live with `python3.14`; their messages come from the scanner, so they do not depend on parser wording. `cli/testdata/stages/*.py` hold programs with `.types` and `.ssa` goldens recorded from spry itself (`go test ./cli -update`), since CPython has no such stages; the absolute directory is written as `$DIR`. The test also requires that `-X spry.dump=ssa,types` prints the two goldens in pipeline order. The `type-error-*`, `import-unknown-module` and `dump-ssa-exit` cases in `golden` print spry-only text and are recorded from spry. The `syntax-command-nonlocal` and `syntax-file-nonlocal` cases are compile-stage `SyntaxError`s recorded from `python3.14`; for `-c` and stdin they have no source line. Unit tests compose a root from one unit. See docs/testing.md.
+`cli/testdata/golden` holds stdout, stderr and exit code. Cases whose behavior equals `python3.14` (usage errors, help, missing files) are recorded from it and compared live when it is installed; cases that depend on an unsupported option or print spry-only text are recorded from spry. `syntax-*` cases (files, `-c`, stdin with a syntax error from the scanner) run both in a work directory and are compared live with `python3.14`; their messages come from the scanner, so they do not depend on parser wording. `cli/testdata/stages/*.py` hold programs with `.types` and `.ssa` goldens recorded from spry itself (`go test ./cli -update`), since CPython has no such stages; the absolute directory is written as `$DIR`. The test also requires that `-X spry.dump=ssa,types` prints the two goldens in pipeline order. The `exec-*` cases that equal CPython (`exec-command`, `exec-file`, `exec-stdin`) and `c-swallows-help` are recorded from `python3.14`. The `type-error-*`, `import-unknown-module` (a `GEN` diagnostic until exceptions are lowered) and `dump-ssa-exit` cases in `golden` print spry-only text and are recorded from spry. The `syntax-command-nonlocal` and `syntax-file-nonlocal` cases are compile-stage `SyntaxError`s recorded from `python3.14`; for `-c` and stdin they have no source line. Unit tests compose a root from one unit. See docs/testing.md.

@@ -212,7 +212,7 @@ The harness runs `spry <name>.py` and compares stdout and exit code with `.expec
 
 A hygiene test requires: every `.py` has `.expected`; every divergence has a non-empty reason; no orphan `.expected`; no `spry-skip` for a phase already complete. `cmd/genexpected` regenerates `.expected` with python3.14 and refuses to run if the interpreter is not 3.14.
 
-Before P3, conformance runs the hygiene test and, for every file, parses, type checks (`types.Check` with the file's directory as the import root), builds (`ssa.Build`) and verifies it. A type diagnostic or build error fails the case; no directive expects one yet.
+Conformance runs the hygiene test and, for every file, parses, type checks (`types.Check` with the file's directory as the import root), builds (`ssa.Build`) and verifies it. A type diagnostic or build error fails the case; no directive expects one yet. `TestSpry` then runs every file through `cli.Run` at each `-X spry.opt` level 0..3 and compares stdout and the exit status with `.expected`. A case that stops on a `GEN` diagnostic (a construct the compiler does not lower yet) is skipped with the diagnostic as the reason; any other difference fails. Programs the compiler lowers fully pass; the skips shrink as the backend grows.
 
 ## Fuzz
 

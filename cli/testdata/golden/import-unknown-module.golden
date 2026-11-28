@@ -1,4 +1,4 @@
 exit: 1
 --- stdout
 --- stderr
-spry: execution not implemented yet (phase P3)
+<string>: error GEN: type @ModuleNotFoundError is not supported yet

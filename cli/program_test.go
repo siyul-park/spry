@@ -13,15 +13,20 @@ import (
 	"github.com/siyul-park/spry/cli"
 )
 
-const notImplemented = "spry: execution not implemented yet (phase P3)\n"
-
 func TestCommand(t *testing.T) {
 	root := units(cli.Command())
-	for _, args := range [][]string{{"-c", "print(1)"}, {"-cprint(1)"}, {"-c", "pass", "a", "-z"}} {
-		code, stdout, stderr := run(t, root, args...)
-		require.Equal(t, cli.ExitFailure, code, args)
-		require.Empty(t, stdout)
-		require.Equal(t, notImplemented, stderr)
+	for _, tt := range []struct {
+		args   []string
+		stdout string
+	}{
+		{[]string{"-c", "print(1)"}, "1\n"},
+		{[]string{"-cprint(1)"}, "1\n"},
+		{[]string{"-c", "pass", "a", "-z"}, ""},
+	} {
+		code, stdout, stderr := run(t, root, tt.args...)
+		require.Equal(t, cli.ExitOK, code, tt.args)
+		require.Empty(t, stderr)
+		require.Equal(t, tt.stdout, stdout)
 	}
 	code, stdout, stderr := run(t, root, "-c", "x = (")
 	require.Equal(t, cli.ExitFailure, code)
@@ -50,9 +55,9 @@ func TestFile(t *testing.T) {
 		code   int
 		stderr string
 	}{
-		{"exists", []string{"ok.py"}, cli.ExitFailure, notImplemented},
-		{"absolute", []string{filepath.Join(dir, "ok.py")}, cli.ExitFailure, notImplemented},
-		{"arguments are not options", []string{"ok.py", "-z", "a"}, cli.ExitFailure, notImplemented},
+		{"exists", []string{"ok.py"}, cli.ExitOK, ""},
+		{"absolute", []string{filepath.Join(dir, "ok.py")}, cli.ExitOK, ""},
+		{"arguments are not options", []string{"ok.py", "-z", "a"}, cli.ExitOK, ""},
 		{"syntax error", []string{"bad.py"}, cli.ExitFailure, "  File \"" + filepath.Join(dir, "bad.py") + "\", line 1\n    x = (\n        ^\nSyntaxError: '(' was never closed\n"},
 		{"missing", []string{"no.py"}, cli.ExitUsage, "spry: can't open file '" + filepath.Join(dir, "no.py") + "': [Errno 2] No such file or directory\n"},
 		{"directory", []string{"pkg"}, cli.ExitFailure, "spry: can't find '__main__' module in '" + filepath.Join(dir, "pkg") + "'\n"},
@@ -94,10 +99,97 @@ func TestStdin(t *testing.T) {
 
 	for _, args := range [][]string{nil, {"-"}, {"-", "a"}, {"--"}} {
 		code, _, stderr := run(t, root, args...)
-		require.Equal(t, cli.ExitFailure, code, args)
-		require.Equal(t, notImplemented, stderr)
+		require.Equal(t, cli.ExitOK, code, args)
+		require.Empty(t, stderr)
 	}
 	code, _, text := run(t, root, "x.py")
 	require.Equal(t, cli.ExitFailure, code)
 	require.Equal(t, "spry: no command selected\n", text)
+}
+
+// exec runs a command line against the default units with a program on stdin
+// and returns the status and both streams.
+func exec(t *testing.T, stdin string, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := cli.Run(context.Background(), cli.Process{Args: args, Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Dir: t.TempDir()})
+	return code, stdout.String(), stderr.String()
+}
+
+func TestExecute(t *testing.T) {
+	t.Run("prints to stdout", func(t *testing.T) {
+		code, stdout, stderr := exec(t, "", "-c", "print(1 + 2, 'x')")
+		require.Equal(t, cli.ExitOK, code)
+		require.Equal(t, "3 x\n", stdout)
+		require.Empty(t, stderr)
+	})
+	t.Run("stdin program", func(t *testing.T) {
+		for _, args := range [][]string{nil, {"-"}} {
+			code, stdout, _ := exec(t, "print(7)\n", args...)
+			require.Equal(t, cli.ExitOK, code)
+			require.Equal(t, "7\n", stdout)
+		}
+	})
+	t.Run("an uncaught exception prints its traceback and exits 1", func(t *testing.T) {
+		code, stdout, stderr := exec(t, "", "-c", "print(1)\nprint(1 // 0)")
+		require.Equal(t, cli.ExitFailure, code)
+		require.Equal(t, "1\n", stdout)
+		require.Equal(t, "Traceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nZeroDivisionError: division by zero\n", stderr)
+	})
+	t.Run("a script exception shows its source line", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "boom.py")
+		require.NoError(t, os.WriteFile(path, []byte("x = 0\nprint(1 // x)\n"), 0o644))
+		var stderr bytes.Buffer
+		code := cli.Run(context.Background(), cli.Process{Args: []string{"boom.py"}, Stderr: &stderr, Dir: dir})
+		require.Equal(t, cli.ExitFailure, code)
+		require.Contains(t, stderr.String(), "File \""+path+"\", line 2, in <module>\n    print(1 // x)\n")
+		require.True(t, strings.HasSuffix(stderr.String(), "ZeroDivisionError: division by zero\n"))
+	})
+	t.Run("an unsupported construct is a GEN diagnostic", func(t *testing.T) {
+		code, stdout, stderr := exec(t, "", "-c", "x = [1]")
+		require.Equal(t, cli.ExitFailure, code)
+		require.Empty(t, stdout)
+		require.True(t, strings.HasPrefix(stderr, "<string>: error GEN: "), stderr)
+		require.NotContains(t, stderr, "compiler:")
+	})
+	t.Run("spry.opt", func(t *testing.T) {
+		for _, level := range []string{"0", "1", "2", "3"} {
+			code, stdout, stderr := exec(t, "", "-X", "spry.opt="+level, "-c", "print(6 * 7)")
+			require.Equal(t, cli.ExitOK, code, stderr)
+			require.Equal(t, "42\n", stdout, level)
+		}
+	})
+	t.Run("an invalid spry.opt value is unsupported", func(t *testing.T) {
+		code, stdout, _ := exec(t, "", "-X", "spry.opt=9x", "-X", "spry.opt=0", "-c", "print(1)")
+		require.Equal(t, cli.ExitUsage, code)
+		require.Empty(t, stdout)
+	})
+	t.Run("spry.dump=asm prints the program and still runs it", func(t *testing.T) {
+		code, stdout, stderr := exec(t, "", "-X", "spry.dump=asm", "-c", "print(1)")
+		require.Equal(t, cli.ExitOK, code)
+		require.Equal(t, "1\n", stdout)
+		require.True(t, strings.HasPrefix(stderr, "func __main__.<module>\n"), stderr)
+		require.Contains(t, stderr, "global.get")
+	})
+	t.Run("spry.dump=asm with spry.dump.exit does not run", func(t *testing.T) {
+		code, stdout, stderr := exec(t, "", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", "print(1)")
+		require.Equal(t, cli.ExitOK, code)
+		require.Empty(t, stdout)
+		require.Contains(t, stderr, "func __main__.<module>")
+	})
+	t.Run("spry.opt=0 keeps locals in the asm dump", func(t *testing.T) {
+		src := "def f(a: int) -> int:\n    b = a + 1\n    return b\nprint(f(1))\n"
+		_, _, o0 := exec(t, "", "-X", "spry.opt=0", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
+		_, _, o3 := exec(t, "", "-X", "spry.opt=3", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
+		require.NotEqual(t, o0, o3)
+	})
+}
+
+func TestExecuteArgv(t *testing.T) {
+	// sys.argv is not readable by programs yet; the arguments must not change
+	// the run.
+	code, stdout, _ := exec(t, "", "-c", "print(1)", "a", "b")
+	require.Equal(t, cli.ExitOK, code)
+	require.Equal(t, "1\n", stdout)
 }

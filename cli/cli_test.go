@@ -42,6 +42,10 @@ var (
 // compared against the recorded golden and, when python3.14 is available,
 // against a live CPython run.
 var goldenCases = []goldenCase{
+	{name: "c-swallows-help", args: []string{"-c", "pass", "-h", "-z"}},
+	{name: "exec-command", args: []string{"-c", "print(1)"}},
+	{name: "exec-stdin", args: nil},
+	{name: "exec-file", args: []string{"ok.py"}, files: map[string]string{"ok.py": "print(1)\n"}},
 	{name: "unknown-short", args: []string{"-z"}},
 	{name: "unknown-short-in-group", args: []string{"-Ez"}},
 	{name: "unknown-after-flag", args: []string{"-O", "-z"}},
@@ -102,7 +106,6 @@ var goldenCases = []goldenCase{
 // -u -v -x (interpreter options), -W, -X, -m, --help-env, --help-xoptions,
 // --help-all and --check-hash-based-pycs.
 var spryOnlyCases = []goldenCase{
-	{name: "c-swallows-help", args: []string{"-c", "pass", "-h", "-z"}},
 	{name: "m-swallows-flags", args: []string{"-m", "mod", "-z"}},
 	{name: "W-takes-next-dash-arg", args: []string{"-W", "-z", "-V"}},
 	{name: "version", args: []string{"-V"}},
@@ -118,10 +121,7 @@ var spryOnlyCases = []goldenCase{
 	{name: "type-error-file", args: []string{"a.py"}, files: map[string]string{"a.py": "x: int = 1\ny: str = x\n"}},
 	{name: "dump-ssa-exit", args: []string{"-X", "spry.dump=ssa", "-X", "spry.dump.exit", "-c", "print(1)"}},
 	{name: "import-unknown-module", args: []string{"-c", "import nosuchmod"}},
-	{name: "exec-command", args: []string{"-c", "print(1)"}},
 	{name: "exec-module", args: []string{"-m", "json.tool"}},
-	{name: "exec-stdin", args: nil},
-	{name: "exec-file", args: []string{"ok.py"}, files: map[string]string{"ok.py": "print(1)\n"}},
 	{name: "help-env", args: []string{"--help-env"}},
 	{name: "help-env-wins-over-version", args: []string{"-V", "--help-env"}},
 	{name: "help-xoptions", args: []string{"--help-xoptions"}},

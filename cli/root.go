@@ -173,6 +173,10 @@ func (r *Root) report(err error) int {
 		_, _ = io.WriteString(stderr, usageLine+usageHint)
 		return ExitUsage
 	}
+	var status exitStatus
+	if errors.As(err, &status) {
+		return int(status)
+	}
 	var syntax *syntaxError
 	if errors.As(err, &syntax) {
 		_, _ = io.WriteString(stderr, syntax.text)

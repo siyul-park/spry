@@ -26,13 +26,12 @@ const (
 )
 
 // compile runs the stages after reading the source of a program: parse,
-// type check and SSA construction. It prints the stage output that -X
+// type check, SSA construction and, unless it stops early, execution. It prints the stage output that -X
 // spry.dump asks for, in pipeline order, and reports a SyntaxError as CPython
 // does and a type diagnostic as "file:line:col: error TYPnnn: message". It
-// returns ErrNotImplemented when execution would be next. With spry.dump.exit
-// it stops after the last stage dumped (after parse when none is) and returns
-// nil.
-func compile(cmd *cobra.Command, name string, src []byte) error {
+// then compiles and runs the program (execute). With spry.dump.exit it stops
+// after the last stage dumped (after parse when none is) and returns nil.
+func compile(cmd *cobra.Command, name string, src []byte, argv []string) error {
 	x := xoptionsOf(cmd)
 	stderr := cmd.ErrOrStderr()
 	if x.dumps(dumpTokens) {
@@ -77,10 +76,11 @@ func compile(cmd *cobra.Command, name string, src []byte) error {
 			return fmt.Errorf("internal error: %w", err)
 		}
 	}
-	if x.exits() {
+	// SSA optimization is skipped: package optimize has no passes yet.
+	if x.exits() && last != dumpASM {
 		return nil
 	}
-	return ErrNotImplemented
+	return execute(cmd, name, prog, argv, x)
 }
 
 // programDir is the directory the program's imports are searched in first:

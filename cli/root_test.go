@@ -64,8 +64,8 @@ func TestRoot_Run(t *testing.T) {
 		{"unsupported beats version", []string{"-V", "-O"}, cli.ExitUsage, "", "spry: option -O is not supported yet\n"},
 		{"version before command", []string{"-V", "-c", "x"}, cli.ExitOK, "Python 3.14.0 (spry " + cli.Release + ")\n", ""},
 		{"flag unit beats operand unit", []string{"-V", "x.py"}, cli.ExitOK, "Python 3.14.0 (spry " + cli.Release + ")\n", ""},
-		{"-c takes the rest", []string{"-c", "pass", "-h", "-z"}, cli.ExitFailure, "", "spry: execution not implemented yet (phase P3)\n"},
-		{"stdin by default", nil, cli.ExitFailure, "", "spry: execution not implemented yet (phase P3)\n"},
+		{"-c takes the rest", []string{"-c", "pass", "-h", "-z"}, cli.ExitOK, "", ""},
+		{"stdin by default", nil, cli.ExitOK, "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,12 +1,16 @@
 package conformance_test
 
 import (
+	"bytes"
 	"context"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/siyul-park/spry/cli"
 	"github.com/siyul-park/spry/conformance"
 	"github.com/siyul-park/spry/internal/cpython"
 )
@@ -42,8 +46,29 @@ func TestCPythonSelfCheck(t *testing.T) {
 	}
 }
 
-// TestSpry runs the corpus through spry. It stays skipped until phase P3 makes
-// `spry file.py` execute programs.
+// gen is the start of the diagnostic spry prints for a construct the compiler
+// does not lower yet.
+const gen = ": error GEN: "
+
+// TestSpry runs the corpus through spry in-process. A case that stops on a
+// GEN diagnostic is skipped with the diagnostic as the reason; every other
+// difference from CPython fails.
 func TestSpry(t *testing.T) {
-	t.Skip("spry cannot execute programs before phase P3")
+	cases, err := conformance.Load(os.DirFS(corpusDir))
+	require.NoError(t, err)
+	for _, c := range cases {
+		t.Run(c.ID(), func(t *testing.T) {
+			path, err := filepath.Abs(filepath.Join(corpusDir, filepath.FromSlash(c.Path)))
+			require.NoError(t, err)
+			for _, level := range []string{"0", "1", "2", "3"} {
+				var stdout, stderr bytes.Buffer
+				code := cli.Run(context.Background(), cli.Process{Args: []string{"-X", "spry.opt=" + level, path}, Stdout: &stdout, Stderr: &stderr})
+				if _, reason, ok := strings.Cut(stderr.String(), gen); ok && code == cli.ExitFailure {
+					t.Skip("GEN: ", strings.TrimSpace(reason))
+				}
+				out := conformance.Outcome{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: code}
+				require.True(t, out.Passed(c.Expected), "spry.opt=%s: exit %d stdout %q stderr %q", level, code, out.Stdout, out.Stderr)
+			}
+		})
+	}
 }

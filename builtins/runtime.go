@@ -61,6 +61,7 @@ func NewRuntime(stdout io.Writer) *Runtime {
 	}
 	r := &Runtime{stdout: stdout, bigints: map[string]*Bigint{}, externs: map[string]Extern{}}
 	r.registerInt()
+	r.registerFloat()
 	r.registerStr()
 	return r
 }

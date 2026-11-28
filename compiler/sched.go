@@ -1,0 +1,329 @@
+package compiler
+
+import (
+	"slices"
+
+	vmtypes "github.com/siyul-park/minivm/types"
+
+	"github.com/siyul-park/spry/ssa"
+)
+
+// plan is the result of scheduling one function: which instructions emit no
+// code of their own, which values stay on the operand stack, and which local
+// each of the others lives in.
+type plan struct {
+	f      *ssa.Function
+	folded map[*ssa.Instr]*ssa.Instr // newtuple of a print call → the call
+	sunk   map[*ssa.Instr]bool       // emitted where its only user is, never stored
+	uses   map[ssa.Value]int
+	user   map[ssa.Value]*ssa.Instr
+	slots  map[ssa.Value]int // block parameters and stored results
+	types  []vmtypes.Type    // types of the slots after the parameters
+}
+
+// sinkable ops cannot raise and have no side effects, so emitting them at the
+// use does not reorder anything observable.
+var sinkable = map[ssa.Op]bool{
+	ssa.OpAdd: true, ssa.OpSub: true, ssa.OpMul: true, ssa.OpNeg: true, ssa.OpNot: true,
+	ssa.OpEq: true, ssa.OpNe: true, ssa.OpLt: true, ssa.OpLe: true, ssa.OpGt: true, ssa.OpGe: true,
+	ssa.OpSelect: true, ssa.OpConcat: true,
+}
+
+// readsOnce lists the ops that read each operand exactly once, in operand
+// order, so a value left on the stack can feed them.
+var readsOnce = map[ssa.Op]bool{
+	ssa.OpAdd: true, ssa.OpSub: true, ssa.OpMul: true, ssa.OpNeg: true, ssa.OpNot: true,
+	ssa.OpEq: true, ssa.OpNe: true, ssa.OpLt: true, ssa.OpLe: true, ssa.OpGt: true, ssa.OpGe: true,
+	ssa.OpSelect: true, ssa.OpConcat: true, ssa.OpFormat: true, ssa.OpCall: true,
+	ssa.OpStoreGlobal: true, ssa.OpRet: true, ssa.OpBr: true, ssa.OpJump: true,
+}
+
+func schedule(f *ssa.Function) *plan {
+	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
+		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{}}
+	p.fold()
+	for _, b := range f.Blocks {
+		for _, in := range b.Instrs {
+			if p.elided(in) {
+				continue
+			}
+			for _, v := range p.inputs(in) {
+				p.uses[v]++
+				p.user[v] = in
+			}
+		}
+	}
+	for _, b := range f.Blocks {
+		for _, in := range b.Instrs {
+			if d := p.elided(in); !d && p.canSink(b, in) {
+				p.sunk[in] = true
+			}
+		}
+	}
+	p.allocate()
+	return p
+}
+
+// fold marks the tuples of print calls that the compiler lowers from the
+// items themselves.
+func (p *plan) fold() {
+	count := map[*ssa.Instr]int{}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			for _, a := range in.Args {
+				if t, ok := resolve(a).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple {
+					count[t]++
+				}
+			}
+			for _, e := range in.Succs {
+				for _, a := range e.Args {
+					if t, ok := resolve(a).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple {
+						count[t] += 2
+					}
+				}
+			}
+		}
+	}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ssa.OpCall || in.Callee == nil || in.Callee.Blocks != nil || in.Callee.Source != "print" || len(in.Args) == 0 {
+				continue
+			}
+			if t, ok := resolve(in.Args[0]).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple && count[t] == 1 {
+				p.folded[t] = in
+			}
+		}
+	}
+}
+
+func (p *plan) canSink(b *ssa.Block, d *ssa.Instr) bool {
+	if !sinkable[d.Op] || !hasValue(d.Typ) || d.Typ.Kind == ssa.KindInt || p.uses[d] != 1 {
+		return false
+	}
+	u := p.user[d]
+	if u == nil || !readsOnce[u.Op] || !slices.Contains(b.Instrs, u) || slices.Index(b.Instrs, u) < slices.Index(b.Instrs, d) {
+		return false
+	}
+	switch u.Op {
+	case ssa.OpAdd, ssa.OpSub, ssa.OpMul, ssa.OpNeg, ssa.OpEq, ssa.OpNe, ssa.OpLt, ssa.OpLe, ssa.OpGt, ssa.OpGe:
+		for _, a := range u.Args {
+			if staticType(a).Kind == ssa.KindInt {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// allocate assigns locals by liveness: a linear scan over the hull of the
+// positions where each value is live, so values that never overlap share a
+// slot of the same type. Function parameters keep slots 0..n-1.
+func (p *plan) allocate() {
+	f := p.f
+	for i, prm := range f.Params {
+		p.slots[prm] = i
+	}
+	type span struct {
+		v      ssa.Value
+		lo, hi int
+	}
+	ids := map[ssa.Value]int{}
+	var spans []*span
+	track := func(v ssa.Value) {
+		if _, ok := ids[v]; ok {
+			return
+		}
+		if _, fixed := p.slots[v]; fixed || !p.stored(v) {
+			return
+		}
+		ids[v] = len(spans)
+		spans = append(spans, &span{v: v, lo: 1 << 30, hi: -1})
+	}
+	for _, b := range f.Blocks {
+		for _, prm := range b.Params {
+			track(prm)
+		}
+		for _, in := range b.Instrs {
+			track(in)
+		}
+	}
+	n := len(spans)
+	words := (n + 63) / 64
+	newSet := func() []uint64 { return make([]uint64, words) }
+	nb := len(f.Blocks)
+	use, def, in, out := make([][]uint64, nb), make([][]uint64, nb), make([][]uint64, nb), make([][]uint64, nb)
+	g := 0
+	start, end := make([]int, nb), make([]int, nb)
+	widen := func(v ssa.Value, pos int) {
+		if id, ok := ids[v]; ok {
+			s := spans[id]
+			s.lo, s.hi = min(s.lo, pos), max(s.hi, pos)
+		}
+	}
+	set := func(s []uint64, v ssa.Value) {
+		if id, ok := ids[v]; ok {
+			s[id/64] |= 1 << (id % 64)
+		}
+	}
+	has := func(s []uint64, v ssa.Value) bool {
+		id, ok := ids[v]
+		return ok && s[id/64]&(1<<(id%64)) != 0
+	}
+	for bi, b := range f.Blocks {
+		use[bi], def[bi], in[bi], out[bi] = newSet(), newSet(), newSet(), newSet()
+		start[bi] = 4 * g
+		for _, prm := range b.Params {
+			set(def[bi], prm)
+			widen(prm, start[bi])
+		}
+		for _, ins := range b.Instrs {
+			if !p.elided(ins) && !p.sunk[ins] {
+				for _, v := range p.reads(ins) {
+					if !has(def[bi], v) {
+						set(use[bi], v)
+					}
+					widen(v, 4*g+2)
+				}
+				set(def[bi], ins)
+				widen(ins, 4*g+3)
+			}
+			g++
+		}
+		end[bi] = 4*g - 1
+	}
+	for changed := true; changed; {
+		changed = false
+		for bi := nb - 1; bi >= 0; bi-- {
+			for _, s := range f.Blocks[bi].Succs {
+				for w := range out[bi] {
+					out[bi][w] |= in[s.Index][w]
+				}
+			}
+			for w := range in[bi] {
+				v := use[bi][w] | out[bi][w]&^def[bi][w]
+				if v != in[bi][w] {
+					in[bi][w], changed = v, true
+				}
+			}
+		}
+	}
+	for bi := range f.Blocks {
+		for id, s := range spans {
+			if in[bi][id/64]&(1<<(id%64)) != 0 {
+				s.lo, s.hi = min(s.lo, start[bi]), max(s.hi, start[bi])
+			}
+			if out[bi][id/64]&(1<<(id%64)) != 0 {
+				s.lo, s.hi = min(s.lo, end[bi]), max(s.hi, end[bi])
+			}
+		}
+	}
+	order := slices.Clone(spans)
+	slices.SortStableFunc(order, func(a, b *span) int { return a.lo - b.lo })
+	type live struct {
+		hi, slot int
+		key      string
+	}
+	var active []live
+	free := map[string][]int{}
+	next := len(f.Params)
+	for _, s := range order {
+		if s.hi < 0 {
+			continue
+		}
+		rest := active[:0]
+		for _, a := range active {
+			if a.hi < s.lo {
+				free[a.key] = append(free[a.key], a.slot)
+			} else {
+				rest = append(rest, a)
+			}
+		}
+		active = rest
+		t := mustVMType(ssa.TypeOf(s.v))
+		key := t.String()
+		slot := -1
+		if fl := free[key]; len(fl) > 0 {
+			slot, free[key] = fl[len(fl)-1], fl[:len(fl)-1]
+		} else {
+			slot = next
+			next++
+			p.types = append(p.types, t)
+		}
+		p.slots[s.v] = slot
+		active = append(active, live{s.hi, slot, key})
+	}
+}
+
+// reads is inputs with each sunk value replaced by what it reads.
+func (p *plan) reads(in *ssa.Instr) []ssa.Value {
+	var out []ssa.Value
+	var expand func(v ssa.Value)
+	expand = func(v ssa.Value) {
+		if d, ok := v.(*ssa.Instr); ok && p.sunk[d] {
+			for _, w := range p.inputs(d) {
+				expand(w)
+			}
+			return
+		}
+		out = append(out, v)
+	}
+	for _, v := range p.inputs(in) {
+		expand(v)
+	}
+	return out
+}
+
+// inputs lists the values an emitted instruction reads: its operands, with a
+// folded tuple replaced by its items, and the arguments of its edges.
+func (p *plan) inputs(in *ssa.Instr) []ssa.Value {
+	var out []ssa.Value
+	for i, a := range in.Args {
+		a = resolve(a)
+		if t, ok := a.(*ssa.Instr); ok && i == 0 && p.folded[t] == in {
+			for _, e := range t.Args {
+				out = append(out, resolve(e))
+			}
+			continue
+		}
+		out = append(out, a)
+	}
+	for _, e := range in.Succs {
+		for _, a := range e.Args {
+			out = append(out, resolve(a))
+		}
+	}
+	if in.Except != nil {
+		for _, a := range in.Except.Args {
+			out = append(out, resolve(a))
+		}
+	}
+	return out
+}
+
+// resolve looks through box, which emits nothing: an any slot holds the word
+// of the value it boxes.
+func resolve(v ssa.Value) ssa.Value {
+	for {
+		in, ok := v.(*ssa.Instr)
+		if !ok || in.Op != ssa.OpBox {
+			return v
+		}
+		v = in.Args[0]
+	}
+}
+
+// stored reports whether v lives in a local of its own.
+func (p *plan) stored(v ssa.Value) bool {
+	switch v := v.(type) {
+	case *ssa.Instr:
+		return !p.elided(v) && !p.sunk[v] && hasValue(v.Typ) && p.uses[v] > 0
+	case *ssa.Param:
+		return hasValue(v.Typ) && p.uses[v] > 0
+	}
+	return false
+}
+
+func (p *plan) elided(in *ssa.Instr) bool {
+	_, folded := p.folded[in]
+	return in.Op == ssa.OpBox || folded
+}

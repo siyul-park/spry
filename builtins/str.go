@@ -49,6 +49,8 @@ func FormatFloat(f float64) string {
 func (r *Runtime) registerStr() {
 	r.register(modStr, "len", Signature{[]string{"str"}, "int"}, r.length)
 	r.register(modStr, "print", Signature{[]string{"str"}, "none"}, r.print)
+	r.register(modStr, "write", Signature{[]string{"str"}, "none"}, r.write)
+	r.register(modStr, "repr", Signature{[]string{"str"}, "str"}, r.repr)
 	r.register(modFloat, "str", Signature{[]string{"f64"}, "str"}, r.floatStr)
 	r.register(modBool, "str", Signature{[]string{"i1"}, "str"}, r.boolStr)
 	r.register(modNone, "str", Signature{nil, "str"}, r.noneStr)
@@ -70,6 +72,24 @@ func (r *Runtime) print(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed,
 	}
 	_, err = io.WriteString(r.stdout, s+"\n")
 	return nil, err
+}
+
+// write writes s as it is: the end of print is already part of s.
+func (r *Runtime) write(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, err := strOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	_, err = io.WriteString(r.stdout, s)
+	return nil, err
+}
+
+func (r *Runtime) repr(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, err := strOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	return strResult(vm, reprStr(s))
 }
 
 func (r *Runtime) floatStr(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {

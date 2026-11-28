@@ -5,24 +5,30 @@ Package: `compiler` (imports `ssa`, `interp`, `builtins` and minivm). Entry poin
 ```go
 func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error)
 func WithLevel(level int) Option                    // minivm bytecode optimizer level, 0..3 (-X spry.opt)
-func WithInstrument(events ...interp.Event) Option // PEP 669 instrumentation (ADR 0017)
+func WithInstrument(events ...interp.Event) Option // planned: PEP 669 instrumentation (ADR 0017)
+
+var ErrGen error // an unsupported construct, or output minivm rejects
 ```
 
-The result is an `interp.Program` (ADR 0013): a minivm program built with `program.Builder` and `vmtypes.FunctionBuilder`, its source map (ADR 0014), class descriptors, imports and exports (ADR 0016). `program.Verify` runs on the output; a failure is a `GEN` error with a dump of the offending function. SSA-level optimization is `optimize`; after emission the compiler runs minivm's bytecode optimizer at `WithLevel`, which keeps source IDs (ADR 0013, ADR 0014). `-X spry.opt` sets both levels. Opcode names are minivm's ([instruction set](https://github.com/siyul-park/minivm/blob/main/docs/instruction-set.md)).
+The result is an `interp.Program` (ADR 0013): a minivm program built with `program.Builder` and `vmtypes.FunctionBuilder`, its source map (ADR 0014), class descriptors, imports and exports (ADR 0016). `program.Verify` runs on the output; a failure is a `GEN` error (wrapping `ErrGen`) with a dump of the program. SSA-level optimization is `optimize`; after emission the compiler runs minivm's bytecode optimizer at `WithLevel`, which keeps source IDs (ADR 0013, ADR 0014). `-X spry.opt` sets both levels. Opcode names are minivm's ([instruction set](https://github.com/siyul-park/minivm/blob/main/docs/instruction-set.md)).
 
-Status: planned for P3 (docs/roadmap.md). This document is the design the implementation follows.
+Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` words, `f64`, `str`, `none`), control flow, static calls, globals, the source map and the host calls of `print`, `str`, `repr`, `int`, `float`, `abs` and `len` of `str`. Everything else fails with an error wrapping `ErrGen` that names the operation or type: lists, tuples, dicts, sets, classes, closures, generators, exceptions (`raise`, exception edges, `landingpad`), iteration (`for x in range(...)` needs `iter<int>`), `dyn*`, `format` with a spec, and `WithInstrument`. Sections below say which parts are planned. The rest of this document is the design the implementation follows.
 
 ## Pipeline
 
 ```text
 ssa.Program (optimized)
-  → classes, imports, exports, function constants
+  → classes (planned), imports, exports (planned), function constants
   → per function: liveness, local allocation, block order, stack scheduling
   → instruction selection, with the source map recorded per instruction
-  → FunctionBuilder (labels, Try ranges, long-branch fallback, source IDs) → program.Builder
-  → minivm optimize at WithLevel → constant indices by function identity
+  → FunctionBuilder (labels, Try ranges (planned), source IDs) → program.Builder
+  → minivm optimize at WithLevel → constant indices by function name
   → program.Verify → interp.Program
 ```
+
+The entry function of the program (`Init` of `__main__`) is the top-level code of the minivm program, not a function constant: it is `interp.Func` 0 with `Const` -1, so Python shows no trampoline frame and the recursion limit counts the module frame once. Its `ret` is a jump to the end of the code (the top-level code cannot `RETURN`). Every other function with a body is one function constant named `module.name` (with the `#k` of a specialization), which is also the identity the compiler uses to find its constant index after minivm's optimizer renumbers the pool.
+
+Files: `compiler.go` (entry, options, program assembly, type mapping), `lower.go` (per-function emission: blocks, edges, constants), `sched.go` (use counts, stack scheduling, liveness and local allocation), `select.go` (instruction selection for `f64`, `str`, `i1`, calls, globals), `int.go` (int words), `builtin.go` (the Python builtins), `source.go` (source IDs and the position table).
 
 ## Type Mapping
 
@@ -51,16 +57,36 @@ ssa.Program (optimized)
 ADR 0004 fixes the representation and ADR 0015 the narrowing.
 
 - **Narrowed** (`i32`, `i64`): bare `I32_*`/`I64_*` operations, `I32_*` for array indices and lengths. Floor division and modulo add the sign correction to `I*_DIV_S`/`I*_REM_S`; a zero divisor still raises `ZeroDivisionError` (an explicit test, recorded as a trap site).
-- **Int words**: the fast path of ADR 0004 (two `REF_TEST $i64`, the operation, an overflow test) and a slow path calling the `builtins` int host function. A comparison of an int word with a narrowed value tests one operand only. `int2i64` is a `REF_CAST` the analysis proved; `i642int` emits nothing.
+- **Int words**: the fast path of ADR 0004 and a slow path calling the `builtins` int host function. A constant operand that fits `i64` needs no test. A constant that does not fit (a bigint literal) is built with `spry.int.parse` and the whole operation takes the host function. A comparison of an int word with a narrowed value tests one operand only (planned with ADR 0015). `int2i64` is a `REF_CAST` the analysis proved; `i642int` emits nothing.
 - The fast path's overflow test is `I64_ADD_OVF_S`/`SUB_OVF_S`/`MUL_OVF_S`, and `REF_TEST $i64` is native on ARM64, so the fast path never bridges.
+
+Shape of `a + b` with both operands in locals (every int-word operand is a local or a constant: a value that the fast path reads three times is never left on the stack):
+
+```text
+local.get a; ref.test $i64; local.get b; ref.test $i64; i32.and; i32.eqz; br_if slow
+local.get a; ref.cast $i64; local.get b; ref.cast $i64; i64.add_ovf_s
+br_if ovf                       ; the wrapped result stays below the flag
+done:  local.set r              ; (the result is stored, or consumed where the value is used)
+...
+ovf:   drop                     ; after the last block (cold)
+slow:  local.get a; local.get b; const.get spry.int.add; call; br done
+```
+
+The `REF_CAST` is there for minivm's verifier: it types a local of type `any` as a reference, which `i64.*` operands do not accept, and `REF_CAST` yields the unknown kind that they do. It never fails after the `REF_TEST`. Scratch locals that hold unboxed words are declared `i64`. The slow path of every operation is emitted after the last block, so the fast path has no jump over it, and it leaves one result on the stack at the join, whatever lies below.
+
+- `+ - *`: as above. `& | ^`, comparisons: no overflow branch. Unary `-` is `0 - a` checked; `~a` is `a ^ -1`.
+- `//` and `%`: the divisor is tested for 0 and -1 (`b + 1` unsigned at most 1; a constant other than those needs no test), then `I64_DIV_S`/`I64_REM_S` and the floor correction with `SELECT`, with no branch. Both ZeroDivisionError and `INT64_MIN // -1` go to the host function, so no VM trap stands for a Python exception yet and the compiler records no `Trap` source.
+- `<<`, `>>`: the count is tested in 0..62 (0..63 for `>>`), `<<` checks the result by shifting back; anything else is the host's.
+- `/` on ints: both operands within 2**53 and a nonzero divisor convert exactly, so `F64_DIV` is correctly rounded; otherwise `spry.int.truediv`. `**` on ints is always `spry.int.pow`.
+- `f64` `/` tests the divisor against 0.0 and the zero case calls `spry.float.truediv`, which raises; `//`, `%` and `**` on `f64` are `spry.float` host calls.
 
 ## Locals and Scheduling
 
-- SSA values used once by the next instruction stay on the operand stack; others get a local. A definition followed by its use is `LOCAL_TEE`.
-- Locals are allocated by liveness (interference over the block order), so module initializers stay under minivm's 256-local limit; block parameters share a local with their incoming values when they do not interfere, else edges get parallel copies resolved with temporaries.
-- A compare that only feeds a branch becomes `BR_IF`; `select` becomes `SELECT`.
+- A value stays on the operand stack when it is used once, by an operation in the same block that reads each operand once in order, and cannot raise (`f64`/`i1`/`str` arithmetic, comparisons, `select`, `concat`, `not`, `neg`; never an `int`, whose operands the fast path reads several times). The operation is emitted where it is used. Every other value gets a local, stored right after its definition (`LOCAL_SET`; a result nothing reads is dropped). `LOCAL_TEE` is not used yet.
+- Locals are allocated by liveness: a dataflow over the blocks gives, for each value, the hull of the positions where it is live, and a linear scan over those intervals shares a slot between values of one type that never overlap. A function that needs more than 256 locals is a `GEN` error. Block parameters get locals of their own; an edge assigns them with a parallel copy (every argument is pushed, then the parameters are set in reverse order, so no temporary is needed), leaving out copies that are already in place.
+- A compare that only feeds a branch is left on the stack and consumed by `BR_IF`; `select` becomes `SELECT`. A branch to the next block is a fall-through.
 - The operand stack is empty across every instruction that can raise into a handler, and the arguments of an exception edge are stored to the handler's locals before the raising instruction, because nothing runs after the throw on that edge. A protected range is `FunctionBuilder.Try(start, end, catch, 0)`.
-- Branches beyond minivm's signed 16-bit offset use a long-branch fallback (an inverted short branch over a jump through an intermediate block); there is no size error.
+- Branches beyond minivm's signed 16-bit offset are not handled yet: such a function is a `GEN` error. The design is an inverted short branch over a chain of jumps through intermediate blocks.
 
 ## Instruction Selection
 
@@ -81,9 +107,9 @@ ADR 0004 fixes the representation and ADR 0015 the narrowing.
 | `newtuple`, `unpack` | `STRUCT_NEW`, `STRUCT_GET` with a length check for sequences |
 | `newdict`, dict `index`, `setindex`, `delindex`, `len` | `MAP_NEW`, `MAP_LOOKUP` + `KeyError` raise on a miss, `MAP_SET`, `MAP_DELETE`, `MAP_LEN`; hashed-table helpers for structural keys |
 | `concat` on `str` | `STRING_CONCAT` |
-| `len` on `str` | `builtins` host function (code points; `STRING_LEN` is bytes) |
-| `call @f` | `CONST_GET f; CALL`; `RETURN_CALL` in tail position for self and mutual recursion |
-| `call` of an extern | `CONST_GET` of the import placeholder; `CALL` |
+| `len` on `str` | `spry.str.len` (code points; `STRING_LEN` is bytes) |
+| `call @f` | `CONST_GET f; CALL`. `RETURN_CALL` is not used: a Python tail call keeps its frame in tracebacks and counts toward `RecursionError` |
+| `call` of an extern | the typed host function chosen from the operand types (Builtins, below): `CONST_GET` of the import placeholder; `CALL` |
 | `callclosure` | `CALL` on the closure ref |
 | `callmethod` | exact receiver: static `CALL`; otherwise method table of the receiver's class id |
 | `makeclosure` | captured values, `CONST_GET f`, `CLOSURE_NEW`; inside, `UPVAL_GET`/`UPVAL_SET` |
@@ -94,7 +120,8 @@ ADR 0004 fixes the representation and ADR 0015 the narrowing.
 | `raise`, `reraise`, `landingpad` | `ERROR_NEW` around the instance + `THROW`; `THROW` of the caught `Error`; handler entry + landingpad helper (below) |
 | `isinstance %v, @C` | class id from field 0, compared with the class and subclass id range or ancestor table |
 | `typeof`, `classobj` | class object table indexed by class id |
-| `format`, `dyn*` | `builtins` host functions |
+| `format %v, ''` | the `str` conversion of the operand type; a constant is converted at compile time |
+| `dyn*` | `builtins` host functions (planned) |
 | `unreachable` | `UNREACHABLE` |
 
 Operations without a direct opcode (hashing, `repr`, bigint, formatting, sorting, most `str` methods) are host functions bound through imports.
@@ -119,6 +146,20 @@ ADR 0013 fixes the model.
 - `finally` and `with` are explicit in the CFG (`landingpad` … `reraise`).
 - `RecursionError` comes from minivm's frame and stack overflow traps; `interp` sets the limits to CPython's recursion limit.
 
+## Python builtins
+
+The stubs declare `print`, `repr`, `int`, `float`, `abs` and the like with `any` parameters and tuples, which the compiler does not materialize for scalars. It selects the typed host function from the static type of each operand instead of adding Python-level externs to the `builtins` table: the table keeps one function per operand type in the reserved modules, and the compiler owns the dispatch on `ssa.Function.Source`. `box` emits nothing (an `any` slot holds the word of the value), so the compiler looks through it.
+
+| Python | Lowering |
+|---|---|
+| `print(a, b, sep=, end=)` | the tuple of the call is not built; each item becomes a `str` (below), items and separators known at compile time are joined at compile time, the parts are joined with `STRING_CONCAT`, and one `spry.str.write` call writes them. `sep` and `end` must be constants, `file` must be `None` and `flush` `False`; otherwise a `GEN` error |
+| `str(x)`, `format(x, '')`, f-string field | `str` is the value, `spry.int.str`, `spry.float.str`, `spry.bool.str` or `spry.none.str` |
+| `repr(x)` | `spry.str.repr` for `str`, the `str` conversion for the other scalars |
+| `int(x)` | `str`: `spry.int.parse`; `f64`: `spry.float.toint`; `i1`: `I32_TO_I64_S`; `int`: the value; no base argument |
+| `float(x)` | `int`: `spry.int.tofloat`; `f64`: the value |
+| `abs(x)` | `spry.int.abs`, or `F64_ABS` |
+| `len(s)` on `str` | `spry.str.len` |
+
 ## Builtins
 
 `builtins` provides the host functions the imports bind to (ADR 0013): bigint operations, `str`, `bytes`, `list`, `dict` and `set` methods without opcodes, `print`, `repr`, `hash`, formatting, exceptions, `dynbinop`/`dyngetattr`/`dynsetattr`/`dyncall`. Hot ones are written directly against minivm's host-function interface; others are plain Go functions converted by the codec. The prelude functions of the `builtins` stub (`__sorted__`, `__min__`, `__max__`, `__sum__`, docs/typing.md) are Python and compiled with the program, because a host function cannot resume a coroutine and is slower than compiled code.
@@ -126,24 +167,28 @@ ADR 0013 fixes the model.
 | Item | Contract |
 |---|---|
 | `builtins.Runtime` | `NewRuntime(stdout)` is the per-interpreter state: the bigint table and the writer of `print`. `Lookup(module, name)` returns an `Extern`: the `builtins.Signature` and the `*interp.HostFunction` of an import. |
-| Reserved modules | Typed fast paths and the int slow path are not Python-visible and use `spry.int` (`add sub mul floordiv mod pow lshift rshift and or xor neg abs invert eq ne lt le gt ge str parse hash tofloat`), `spry.str` (`len print`), `spry.float`, `spry.bool` and `spry.none` (`str`). |
+| Reserved modules | Typed fast paths and the int slow path are not Python-visible and use `spry.int` (`add sub mul floordiv mod pow lshift rshift and or xor neg abs invert eq ne lt le gt ge str parse hash tofloat truediv`), `spry.str` (`len print write repr`), `spry.float` (`str truediv floordiv mod pow toint`), `spry.bool` and `spry.none` (`str`). |
 | Int word | A parameter or result of `int` is `any`: an i64 word (inline, or a heap `I64` beyond 49 bits) or a ref to a `*builtins.Bigint`. `builtins.Int` reads one; `Runtime.NewInt` makes one, as an i64 word whenever the value fits int64 and otherwise as the bigint hash-consed in the table, which `Bigint.Close` leaves when the VM frees it. |
 | Ownership | Parameters are borrowed; each `KindRef` result is one reference owned by the VM. |
 | Failure | `*builtins.Raise{Class, Message}` raises a builtin exception that `interp` turns into an instance; `*builtins.Exception` carries an instance built by compiled code and owns one reference that the recovering code releases with `Release`. |
 
 ## Instrumentation
 
-With `WithInstrument`, the compiler adds host calls for the requested PEP 669 events at the points ADR 0017 lists, and a function-wide handler for `PY_UNWIND`. Without it, nothing is added.
+Planned (ADR 0017; `WithInstrument` is not implemented yet). With `WithInstrument`, the compiler adds host calls for the requested PEP 669 events at the points ADR 0017 lists, and a function-wide handler for `PY_UNWIND`. Without it, nothing is added.
 
 ## Output and Dumps
 
-- `-X spry.dump=asm` prints `Program.Print`: the disassembly of each function with its qualified name, the source line before the first instruction of each line, and labels (`b3:`) when bytecode optimization is off.
+- `-X spry.dump=asm` prints `Program.Print`: the disassembly of each function with its qualified name, the source line before the first instruction of each line, and labels (`@b3:`) when bytecode optimization is off.
 - `-X spry.emit=<path>` (P5) writes the minivm text program (with positions) and `<path>.map` (functions, sources, classes, imports, exports).
+
+## Source Map
+
+Every emitted instruction carries the source ID of the SSA instruction it was selected from, including the slow paths and the edge copies of a `jump` or `br`; `Program.Sources` has one entry per SSA instruction that emitted code (`Trap` is `TrapNone` until the lowering of VM traps lands: ZeroDivisionError comes from host functions). `Func` has `Name` (the last component of the qualified name), `QualName` (`ssa.Function.Source`), `Module`, `File` and `Line` (from `ssa.Function.Pos`); at level 0 also `Locals` (the names of `Param.Var` and `Instr.Var`, with the slot each value was given; several names may share a slot) and `Labels` (`bN` at the ip of the first instruction of each block).
 
 ## Testing
 
-- Golden tests: `compiler/testdata/*.py` compiled at O0 and O2 to `.asm` listings (generated with `-update`). They assert the zero-cost contract: a loop over narrowed ints has no `REF_*`, a typed `list<f64>` loop has no boxing, a static call is `CONST_GET` + `CALL`, a generator consumer has no `RESUME`.
-- Execution tests compile a snippet, run it with `interp` and compare stdout, stderr and exit code with CPython-recorded output.
+- Golden tests: `compiler/testdata/*.py` compiled at O0 and O2 to `.asm` listings in one file (`; O0`, then `; O2`), generated with `go test ./compiler/... -update`. Assertions on the listings state the zero-cost contract: a static call is `CONST_GET` + `CALL`, an int add has two `REF_TEST`, one checked add and one cold host call, `f64` code has no `REF_*` and no `LOCAL_SET` for single-use values, a constant divisor has no zero test. Planned with narrowing and containers: a loop over narrowed ints has no `REF_*`, a typed `list<f64>` loop has no boxing, a generator consumer has no `RESUME`.
+- Execution tests (`compiler/testdata/exec/*.py` with `.expected`) compile each program at levels 0 to 3, run it with `interp` and compare stdout, the exit code (1 for an uncaught exception) and the traceback with `python3.14`. `.expected` is stdout, a line `exit: N`, then stderr; `-update` records it from python3.14 with the script directory stripped from paths. Caret lines (`^` and `~`) are dropped from both sides because `Exception.Format` draws only `^` (docs/interp.md).
 - Every ip of every function resolves to a source, at every level; `program.Verify` passes on all output.
 
 ## Related

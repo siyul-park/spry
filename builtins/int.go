@@ -56,6 +56,7 @@ func (r *Runtime) registerInt() {
 	r.register(modInt, "parse", Signature{[]string{"str"}, "int"}, r.parse)
 	r.register(modInt, "hash", intSig, r.hash)
 	r.register(modInt, "tofloat", Signature{[]string{"int"}, "f64"}, r.toFloat)
+	r.register(modInt, "truediv", Signature{[]string{"int", "int"}, "f64"}, r.trueDiv)
 }
 
 func (r *Runtime) binary(name string, op func(x, y *big.Int) (*big.Int, error)) {
@@ -139,6 +140,21 @@ func (r *Runtime) toFloat(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxe
 	f, _ := new(big.Float).SetInt(x).Float64()
 	if math.IsInf(f, 0) {
 		return nil, &Raise{"OverflowError", "int too large to convert to float"}
+	}
+	return []types.Boxed{types.BoxF64(f)}, nil
+}
+
+func (r *Runtime) trueDiv(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	x, y, err := intPair(vm, p)
+	if err != nil {
+		return nil, err
+	}
+	if y.Sign() == 0 {
+		return nil, zeroDivision
+	}
+	f, _ := new(big.Rat).SetFrac(x, y).Float64()
+	if math.IsInf(f, 0) {
+		return nil, &Raise{"OverflowError", "integer division result too large for a float"}
 	}
 	return []types.Boxed{types.BoxF64(f)}, nil
 }

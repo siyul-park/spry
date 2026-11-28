@@ -75,9 +75,10 @@ Exit criteria:
 
 minivm features P3 builds on (landed): frames on caught errors (minivm#355), native scalar `REF_TEST` (minivm#356), checked `*_OVF` arithmetic (minivm#357), source IDs kept by the bytecode optimizer (minivm#358) and insertion-ordered maps (minivm#359).
 
-Open minivm dependency; P3 does not wait for it and it lands as a follow-up commit:
+Open minivm dependencies; P3 does not wait for them and each lands as a follow-up commit:
 
 - minivm#374: value-keyed maps. Until then `tuple` keys of `dict` and `set` use the hashed table (ADR 0013).
+- minivm#377: branching cast. Until then the int word fast path tests and casts each operand separately (ADR 0004).
 
 ## P4 Optimize
 

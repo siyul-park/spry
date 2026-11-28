@@ -1,0 +1,13 @@
+start
+exit: 1
+Traceback (most recent call last):
+  File "recursion.py", line 6, in <module>
+    down(0)
+  File "recursion.py", line 2, in down
+    return down(n + 1)
+  File "recursion.py", line 2, in down
+    return down(n + 1)
+  File "recursion.py", line 2, in down
+    return down(n + 1)
+  [Previous line repeated 996 more times]
+RecursionError: maximum recursion depth exceeded

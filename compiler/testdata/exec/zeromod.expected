@@ -1,0 +1,9 @@
+1
+0.25
+exit: 1
+Traceback (most recent call last):
+  File "zeromod.py", line 11, in <module>
+    print(real(1.0, 0.0))
+  File "zeromod.py", line 6, in real
+    return a / b
+ZeroDivisionError: division by zero

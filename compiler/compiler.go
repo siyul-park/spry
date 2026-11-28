@@ -1,0 +1,304 @@
+package compiler
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/siyul-park/minivm/instr"
+	"github.com/siyul-park/minivm/optimize"
+	"github.com/siyul-park/minivm/program"
+	vmtypes "github.com/siyul-park/minivm/types"
+
+	"github.com/siyul-park/spry/ast"
+	"github.com/siyul-park/spry/builtins"
+	"github.com/siyul-park/spry/interp"
+	"github.com/siyul-park/spry/ssa"
+)
+
+// Option configures Compile.
+type Option func(*config)
+
+// unit is the state of one Compile call.
+type unit struct {
+	pb      *program.Builder
+	cfg     config
+	funcs   []*function // index+1 is the position in interp.Program.Funcs
+	byFunc  map[*ssa.Function]*function
+	globals map[*ssa.Global]int
+	imports map[string]*importDef
+	order   []*importDef
+	sources []interp.Source
+	entry   *function
+	prog    *program.Program
+}
+
+// function is an ssa function with a body and its minivm function constant.
+type function struct {
+	f     *ssa.Function
+	index int // index into interp.Program.Funcs
+	shell *vmtypes.Function
+	// locals and labels are recorded for unoptimized code only.
+	locals []interp.Local
+	labels []interp.Label
+}
+
+// importDef is an extern the program calls: a placeholder constant that the
+// linker replaces.
+type importDef struct {
+	module, name string
+	sig          builtins.Signature
+	shell        *vmtypes.Function
+}
+
+type config struct {
+	level int
+}
+
+// ErrGen reports a program that uses something the backend does not lower
+// yet, or an output that minivm rejects. The message starts with `GEN` and
+// names the operation or type.
+var ErrGen = errors.New("compiler: GEN")
+
+// WithLevel sets the level of minivm's bytecode optimizer, 0 to 3. At level 0
+// the program keeps its locals and block labels for debuggers. The default is
+// 0.
+func WithLevel(level int) Option {
+	return func(c *config) { c.level = level }
+}
+
+// Compile lowers p to an interp program: minivm bytecode, its source map,
+// imports and class descriptors. A construct the backend does not support
+// yet fails with an error wrapping ErrGen.
+func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error) {
+	var cfg config
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	if cfg.level < 0 || cfg.level > 3 {
+		return nil, fmt.Errorf("%w: optimization level %d is not in 0..3", ErrGen, cfg.level)
+	}
+	if p == nil || p.Entry == nil {
+		return nil, fmt.Errorf("%w: program has no entry", ErrGen)
+	}
+	u := &unit{pb: program.NewBuilder(), cfg: cfg, globals: map[*ssa.Global]int{}, imports: map[string]*importDef{}}
+	if err := u.compile(p); err != nil {
+		return nil, err
+	}
+	return u.link()
+}
+
+func (u *unit) compile(p *ssa.Program) (err error) {
+	defer recoverGen(&err)
+	u.byFunc = map[*ssa.Function]*function{}
+	if p.Entry.Blocks == nil {
+		gen("the entry has no body")
+	}
+	var globalTypes []vmtypes.Type
+	for _, m := range p.Modules {
+		for _, g := range m.Globals {
+			u.globals[g] = len(globalTypes)
+			t, err := vmType(g.Type)
+			if err != nil {
+				panic(fmt.Errorf("%w: global %s.%s: %w", ErrGen, m.Name, g.Name, err))
+			}
+			globalTypes = append(globalTypes, t)
+		}
+	}
+	u.pb.Globals(globalTypes...)
+	// The entry is the top-level code, so it comes first: Python shows no
+	// frame for a trampoline, and the recursion limit counts the module's.
+	order := []*ssa.Function{p.Entry}
+	for _, m := range p.Modules {
+		for _, f := range m.Functions {
+			if f.Blocks != nil && f != p.Entry {
+				order = append(order, f)
+			}
+		}
+	}
+	for _, f := range order {
+		{
+			if f.Generator || len(f.Captures) > 0 {
+				gen("function %s: generators and closures are not supported yet", qualified(f))
+			}
+			fn := &function{f: f, index: len(u.funcs), shell: &vmtypes.Function{Name: qualified(f)}}
+			typ, err := signatureOf(f)
+			if err != nil {
+				panic(fmt.Errorf("%w: function %s: %w", ErrGen, qualified(f), err))
+			}
+			fn.shell.Typ = typ
+			u.funcs = append(u.funcs, fn)
+			u.byFunc[f] = fn
+		}
+	}
+	u.entry = u.funcs[0]
+	for _, fn := range u.funcs {
+		newLowerer(u, fn).lower()
+	}
+	code, err := u.pb.Build()
+	if err != nil {
+		panic(fmt.Errorf("%w: program: %w", ErrGen, err))
+	}
+	top := u.entry.shell
+	code.Code, code.Locals, code.Handlers, code.Positions = top.Code, top.Locals, top.Handlers, top.Positions
+	u.prog = code
+	return nil
+}
+
+// link optimizes the program and assembles the artifact.
+func (u *unit) link() (*interp.Program, error) {
+	if u.cfg.level > 0 {
+		if _, err := optimize.New(optimize.Level(u.cfg.level)).Optimize(u.prog); err != nil {
+			return nil, fmt.Errorf("%w: optimize: %w", ErrGen, err)
+		}
+	}
+	if err := program.Verify(u.prog); err != nil {
+		return nil, fmt.Errorf("%w: verify: %w\n%s", ErrGen, err, u.prog)
+	}
+	consts := map[string]int{}
+	for i, c := range u.prog.Constants {
+		if fn, ok := c.(*vmtypes.Function); ok {
+			if _, dup := consts[fn.Name]; !dup {
+				consts[fn.Name] = i
+			}
+		}
+	}
+	var funcs []interp.Func
+	for _, fn := range u.funcs {
+		idx := -1
+		if fn != u.entry {
+			var ok bool
+			if idx, ok = consts[fn.shell.Name]; !ok {
+				return nil, fmt.Errorf("%w: function %s was removed by the optimizer", ErrGen, fn.shell.Name)
+			}
+		}
+		f := fn.f
+		funcs = append(funcs, interp.Func{
+			Const: idx, Name: f.Source[strings.LastIndex(f.Source, ".")+1:], QualName: f.Source, Module: f.Module.Name,
+			File: f.Pos.Filename, Line: f.Pos.Line, Locals: fn.locals, Labels: fn.labels,
+		})
+	}
+	var imports []interp.Import
+	for _, d := range u.order {
+		imports = append(imports, interp.Import{Const: consts[d.shell.Name], Module: d.module, Name: d.name, Type: d.sig})
+	}
+	return interp.NewProgram(u.prog, funcs, u.sources, nil, imports, nil)
+}
+
+// importOf returns the placeholder constant of the host function module.name.
+func (u *unit) importOf(module, name string, sig builtins.Signature) *vmtypes.Function {
+	key := module + "." + name
+	if d, ok := u.imports[key]; ok {
+		return d.shell
+	}
+	typ, err := builtins.FunctionType(sig)
+	if err != nil {
+		panic(fmt.Errorf("%w: import %s: %w", ErrGen, key, err))
+	}
+	body := instr.Marshal([]instr.Instruction{instr.MustNew(instr.UNREACHABLE)})
+	d := &importDef{module: module, name: name, sig: sig, shell: &vmtypes.Function{Typ: typ, Code: body, Name: key}}
+	u.imports[key] = d
+	u.order = append(u.order, d)
+	return d.shell
+}
+
+func qualified(f *ssa.Function) string {
+	return f.Module.Name + "." + f.Name
+}
+
+func signatureOf(f *ssa.Function) (*vmtypes.FunctionType, error) {
+	typ := &vmtypes.FunctionType{}
+	for _, p := range f.Params {
+		t, err := vmType(p.Typ)
+		if err != nil {
+			return nil, err
+		}
+		typ.Params = append(typ.Params, t)
+	}
+	if hasValue(f.Result) {
+		t, err := vmType(f.Result)
+		if err != nil {
+			return nil, err
+		}
+		typ.Returns = []vmtypes.Type{t}
+	}
+	return typ, nil
+}
+
+func mustVMType(t ssa.Type) vmtypes.Type {
+	vt, err := vmType(t)
+	if err != nil {
+		panic(fmt.Errorf("%w: %w", ErrGen, err))
+	}
+	return vt
+}
+
+// vmType maps an IR type to the minivm type of the slot that holds it.
+func vmType(t ssa.Type) (vmtypes.Type, error) {
+	if !t.Nullable {
+		switch t.Kind {
+		case ssa.KindI1:
+			return vmtypes.TypeI1(), nil
+		case ssa.KindI32:
+			return vmtypes.TypeI32(), nil
+		case ssa.KindInt, ssa.KindAny:
+			return vmtypes.TypeAny(), nil
+		case ssa.KindF64:
+			return vmtypes.TypeF64(), nil
+		case ssa.KindStr:
+			return vmtypes.TypeString(), nil
+		}
+	}
+	return nil, fmt.Errorf("type %s is not supported yet", t)
+}
+
+// hasValue reports whether a value of type t occupies a stack slot: none is
+// the unit and has no representation.
+func hasValue(t ssa.Type) bool {
+	return t.Kind != ssa.KindNone && t.Kind != ssa.KindInvalid
+}
+
+// staticType is the type a value has for lowering: a constant by its literal
+// and a boxed value as what it boxes.
+func staticType(v ssa.Value) ssa.Type {
+	switch v := resolve(v).(type) {
+	case *ssa.Const:
+		switch v.Value.(type) {
+		case ast.Int:
+			return ssa.Type{Kind: ssa.KindInt}
+		case ast.Float:
+			return ssa.Type{Kind: ssa.KindF64}
+		case ast.Bool:
+			return ssa.Type{Kind: ssa.KindI1}
+		case ast.Str:
+			return ssa.Type{Kind: ssa.KindStr}
+		case ast.None:
+			return ssa.Type{Kind: ssa.KindNone}
+		}
+		return v.Typ
+	default:
+		return ssa.TypeOf(v)
+	}
+}
+
+// intConst reports the value of an int constant that fits int64.
+func intConst(v ssa.Value) (int64, bool) {
+	c, ok := resolve(v).(*ssa.Const)
+	if !ok {
+		return 0, false
+	}
+	n, ok := c.Value.(ast.Int)
+	if !ok || n.N == nil || !n.N.IsInt64() {
+		return 0, false
+	}
+	return n.N.Int64(), true
+}
+
+func isBigConst(v ssa.Value) bool {
+	c, ok := resolve(v).(*ssa.Const)
+	if !ok {
+		return false
+	}
+	n, ok := c.Value.(ast.Int)
+	return ok && n.N != nil && !n.N.IsInt64()
+}

@@ -1,0 +1,327 @@
+package compiler_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/siyul-park/spry/compiler"
+	"github.com/siyul-park/spry/internal/cpython"
+	"github.com/siyul-park/spry/interp"
+	"github.com/siyul-park/spry/parser"
+	"github.com/siyul-park/spry/ssa"
+	"github.com/siyul-park/spry/token"
+	"github.com/siyul-park/spry/types"
+)
+
+var update = flag.Bool("update", false, "rewrite the testdata goldens; the .expected files need python3.14")
+
+var levels = []int{0, 2}
+
+var (
+	ipLine = regexp.MustCompile(`^(\d+):\t`)
+	carets = regexp.MustCompile(`(?m)^[ ~^]+\n`)
+)
+
+// funcBody is the part of listing that belongs to the function named name.
+func funcBody(listing, name string) string {
+	start := strings.Index(listing, "func "+name+"\n")
+	if start < 0 {
+		return ""
+	}
+	rest := listing[start+1:]
+	if end := strings.Index(rest, "\nfunc "); end >= 0 {
+		return rest[:end]
+	}
+	return rest
+}
+
+func localNames(f interp.Func) []string {
+	var out []string
+	for _, l := range f.Locals {
+		out = append(out, l.Name)
+	}
+	return out
+}
+
+// render is the .expected form: stdout, an exit line, then stderr without the
+// caret lines, which CPython draws differently (docs/interp.md).
+func render(stdout, stderr string, code int) string {
+	return stdout + "exit: " + strconv.Itoa(code) + "\n" + carets.ReplaceAllString(stderr, "")
+}
+
+func TestCompile(t *testing.T) {
+	t.Run("golden listings at O0 and O2", func(t *testing.T) {
+		files, err := filepath.Glob("testdata/*.py")
+		require.NoError(t, err)
+		require.NotEmpty(t, files)
+		for _, file := range files {
+			src, err := os.ReadFile(file)
+			require.NoError(t, err)
+			var got strings.Builder
+			for _, level := range levels {
+				got.WriteString("; O" + strconv.Itoa(level) + "\n")
+				got.WriteString(listing(t, filepath.Base(file), string(src), level))
+			}
+			golden := strings.TrimSuffix(file, ".py") + ".asm"
+			if *update {
+				require.NoError(t, os.WriteFile(golden, []byte(got.String()), 0o644))
+			}
+			want, err := os.ReadFile(golden)
+			require.NoError(t, err)
+			require.Equal(t, string(want), got.String(), file)
+		}
+	})
+
+	t.Run("runs like CPython 3.14", func(t *testing.T) {
+		files, err := filepath.Glob("testdata/exec/*.py")
+		require.NoError(t, err)
+		require.NotEmpty(t, files)
+		for _, file := range files {
+			src, err := os.ReadFile(file)
+			require.NoError(t, err)
+			golden := strings.TrimSuffix(file, ".py") + ".expected"
+			if *update {
+				require.NoError(t, os.WriteFile(golden, []byte(recorded(t, file)), 0o644))
+			}
+			want, err := os.ReadFile(golden)
+			require.NoError(t, err)
+			for _, level := range []int{0, 1, 2, 3} {
+				stdout, stderr, code := execute(t, filepath.Base(file), string(src), level)
+				require.Equal(t, string(want), render(stdout, stderr, code), "%s at O%d", file, level)
+			}
+		}
+	})
+
+	t.Run("resolves every instruction to a source", func(t *testing.T) {
+		files, err := filepath.Glob("testdata/exec/*.py")
+		require.NoError(t, err)
+		for _, file := range files {
+			src, err := os.ReadFile(file)
+			require.NoError(t, err)
+			for _, level := range []int{0, 1, 2, 3} {
+				p, err := compiler.Compile(build(t, filepath.Base(file), string(src)), compiler.WithLevel(level))
+				require.NoError(t, err, "%s at O%d", file, level)
+				var text bytes.Buffer
+				require.NoError(t, p.Print(&text))
+				fn := -1
+				for _, line := range strings.Split(text.String(), "\n") {
+					if strings.HasPrefix(line, "func ") {
+						fn++
+						continue
+					}
+					m := ipLine.FindStringSubmatch(line)
+					if m == nil {
+						continue
+					}
+					ip, _ := strconv.Atoi(m[1])
+					_, _, ok := p.Position(fn, ip)
+					require.True(t, ok, "%s at O%d: func %d ip %d has no source", file, level, fn, ip)
+				}
+			}
+		}
+	})
+
+	t.Run("keeps locals and labels at O0 only", func(t *testing.T) {
+		src := "def f(a):\n    i = 0\n    while i < a:\n        i = i + 1\n    return i\n\nprint(f(3))\n"
+		o0, err := compiler.Compile(build(t, "m.py", src))
+		require.NoError(t, err)
+		o2, err := compiler.Compile(build(t, "m.py", src), compiler.WithLevel(2))
+		require.NoError(t, err)
+
+		f0, f2 := funcNamed(t, o0, "f"), funcNamed(t, o2, "f")
+
+		require.Contains(t, localNames(f0), "a")
+		require.Contains(t, localNames(f0), "i")
+		require.NotEmpty(t, f0.Labels)
+		require.Equal(t, 1, f0.Line)
+		require.Equal(t, "m.py", f0.File)
+		require.Equal(t, "__main__", f0.Module)
+		require.Empty(t, f2.Locals)
+		require.Empty(t, f2.Labels)
+	})
+
+	t.Run("binds the host functions it calls as imports", func(t *testing.T) {
+		p, err := compiler.Compile(build(t, "m.py", "def f(a):\n    return a // 3 + a * a\n\nprint(f(2**64))\n"))
+		require.NoError(t, err)
+
+		var names []string
+		for _, imp := range p.Imports {
+			names = append(names, imp.Module+"."+imp.Name)
+		}
+
+		require.Contains(t, names, "spry.int.floordiv")
+		require.Contains(t, names, "spry.int.mul")
+		require.Contains(t, names, "spry.str.write")
+	})
+
+	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
+		for _, tt := range []struct{ name, src, want string }{
+			{"list", "x = [1, 2]\nprint(x[0])\n", "list<int>"},
+			{"exception", "raise ValueError('x')\n", "not supported yet"},
+			{"closure", "def f(a):\n    def g():\n        return a\n    return g()\n\nprint(f(1))\n", "closures"},
+			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
+			{"range loop", "for i in range(3):\n    print(i)\n", "iter<int>"},
+		} {
+			_, err := compiler.Compile(build(t, "m.py", tt.src))
+
+			require.ErrorIs(t, err, compiler.ErrGen, tt.name)
+			require.ErrorContains(t, err, tt.want, tt.name)
+		}
+	})
+
+	t.Run("rejects a program without an entry and a bad level", func(t *testing.T) {
+		_, err := compiler.Compile(&ssa.Program{})
+		require.ErrorIs(t, err, compiler.ErrGen)
+		_, err = compiler.Compile(build(t, "m.py", "x = 1\n"), compiler.WithLevel(4))
+		require.ErrorIs(t, err, compiler.ErrGen)
+	})
+
+	t.Run("zero cost: a static call is a function constant and CALL", func(t *testing.T) {
+		out := asm0(t, "def f(a):\n    return a\n\nprint(f(1))\n")
+
+		require.Regexp(t, `const\.get 0x[0-9A-F]{4}\n\d+:\tcall\n`, out)
+		require.NotContains(t, out, "closure")
+	})
+
+	t.Run("zero cost: an int add tests two words, adds checked and joins a cold slow path", func(t *testing.T) {
+		out := asm0(t, "def f(a, b):\n    return a + b\n\nprint(f(1, 2))\n")
+
+		body := funcBody(out, "__main__.f")
+		require.Equal(t, 2, strings.Count(body, "ref.test"))
+		require.Equal(t, 1, strings.Count(body, "i64.add_ovf_s"))
+		require.Contains(t, body, "i32.and")
+		require.Less(t, strings.Index(body, "i64.add_ovf_s"), strings.Index(body, "call"), "the host call is after the fast path")
+		require.Equal(t, 1, strings.Count(body, "call"), "one host call: the slow path")
+	})
+
+	t.Run("zero cost: a constant operand needs one type test", func(t *testing.T) {
+		out := asm0(t, "def f(a):\n    return a + 1\n\nprint(f(1))\n")
+
+		require.Equal(t, 1, strings.Count(funcBody(out, "__main__.f"), "ref.test"))
+	})
+
+	t.Run("zero cost: f64 arithmetic is unboxed and has no reference operation", func(t *testing.T) {
+		out := asm0(t, "def f(x, y):\n    return x * y + x - y\n\nprint(f(1.5, 2.5))\n")
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "f64.mul")
+		require.NotContains(t, body, "ref.")
+		require.NotContains(t, body, "call")
+		require.NotContains(t, body, "local.set", "values used once stay on the stack")
+	})
+
+	t.Run("zero cost: a comparison that feeds a branch is the branch condition", func(t *testing.T) {
+		out := asm0(t, "def f(x, y):\n    if x < y:\n        return 1.5\n    return 2.5\n\nprint(f(1.5, 2.5))\n")
+
+		require.Regexp(t, `f64\.lt\n\d+:\t(i32\.eqz\n\d+:\t)?br_if`, funcBody(out, "__main__.f"))
+	})
+
+	t.Run("zero cost: a constant divisor needs no zero test", func(t *testing.T) {
+		out := asm0(t, "def f(a):\n    return a // 3\n\nprint(f(10))\n")
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "i64.div_s")
+		require.NotContains(t, body, "i64.le_u")
+	})
+}
+
+func TestWithLevel(t *testing.T) {
+	src := "def f(a, b):\n    return a * b + 1\n\nprint(f(6, 7))\n"
+
+	o0 := listing(t, "m.py", src, 0)
+	o3 := listing(t, "m.py", src, 3)
+
+	require.NotEqual(t, o0, o3)
+	for _, level := range []int{0, 1, 2, 3} {
+		stdout, _, code := execute(t, "m.py", src, level)
+		require.Equal(t, "43\n", stdout)
+		require.Zero(t, code)
+	}
+}
+
+// asm0 is the O0 listing of src.
+func asm0(t *testing.T, src string) string {
+	t.Helper()
+	return listing(t, "m.py", src, 0)
+}
+
+// listing is the Program.Print text of src compiled at level.
+func listing(t *testing.T, name, src string, level int) string {
+	t.Helper()
+	p, err := compiler.Compile(build(t, name, src), compiler.WithLevel(level))
+	require.NoError(t, err)
+	var out bytes.Buffer
+	require.NoError(t, p.Print(&out))
+	return out.String()
+}
+
+// execute compiles src at level and runs it, returning its stdout and the
+// text CPython's excepthook would write to stderr (empty when it finishes).
+func execute(t *testing.T, name, src string, level int) (stdout, stderr string, code int) {
+	t.Helper()
+	p, err := compiler.Compile(build(t, name, src), compiler.WithLevel(level))
+	require.NoError(t, err)
+	var out bytes.Buffer
+	vm, err := interp.New(p, interp.WithStdout(&out), interp.WithSource(func(string) ([]byte, bool) { return []byte(src), true }))
+	require.NoError(t, err)
+	defer vm.Close()
+	err = vm.Run(context.Background())
+	var exc *interp.Exception
+	if errors.As(err, &exc) {
+		var errOut bytes.Buffer
+		require.NoError(t, exc.Format(&errOut))
+		return out.String(), errOut.String(), 1
+	}
+	var exit *interp.Exit
+	if errors.As(err, &exit) {
+		return out.String(), "", exit.Code
+	}
+	require.NoError(t, err)
+	return out.String(), "", 0
+}
+
+// recorded runs file with python3.14 from its directory.
+func recorded(t *testing.T, file string) string {
+	t.Helper()
+	python, err := cpython.Lookup()
+	require.NoError(t, err)
+	res, err := cpython.Run(context.Background(), python, filepath.Dir(file), nil, filepath.Base(file))
+	require.NoError(t, err)
+	dir, err := filepath.Abs(filepath.Dir(file))
+	require.NoError(t, err)
+	return render(res.Stdout, strings.ReplaceAll(res.Stderr, dir+"/", ""), res.ExitCode)
+}
+
+func funcNamed(t *testing.T, p *interp.Program, name string) interp.Func {
+	t.Helper()
+	for _, f := range p.Funcs {
+		if f.Name == name {
+			return f
+		}
+	}
+	require.FailNow(t, "no function "+name)
+	return interp.Func{}
+}
+
+// build parses, checks and builds the SSA of src as the file name.
+func build(t *testing.T, name, src string) *ssa.Program {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, name, strings.NewReader(src))
+	require.NoError(t, err)
+	mod, info, err := types.Check(fset, name, file)
+	require.NoError(t, err)
+	prog, err := ssa.Build(fset, mod, info)
+	require.NoError(t, err)
+	return prog
+}

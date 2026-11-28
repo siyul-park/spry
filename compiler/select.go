@@ -1,0 +1,254 @@
+package compiler
+
+import (
+	"github.com/siyul-park/minivm/instr"
+
+	"github.com/siyul-park/spry/ast"
+	"github.com/siyul-park/spry/builtins"
+	"github.com/siyul-park/spry/ssa"
+)
+
+// Signatures of the host functions the compiler binds (builtins, doc.go).
+var (
+	sigStrInt     = builtins.Signature{Params: []string{"str"}, Result: "int"}
+	sigInt1       = builtins.Signature{Params: []string{"int"}, Result: "int"}
+	sigInt2       = builtins.Signature{Params: []string{"int", "int"}, Result: "int"}
+	sigIntCmp     = builtins.Signature{Params: []string{"int", "int"}, Result: "i1"}
+	sigIntStr     = builtins.Signature{Params: []string{"int"}, Result: "str"}
+	sigIntF64     = builtins.Signature{Params: []string{"int"}, Result: "f64"}
+	sigIntDivF64  = builtins.Signature{Params: []string{"int", "int"}, Result: "f64"}
+	sigF64Op      = builtins.Signature{Params: []string{"f64", "f64"}, Result: "f64"}
+	sigF64Int     = builtins.Signature{Params: []string{"f64"}, Result: "int"}
+	sigF64Str     = builtins.Signature{Params: []string{"f64"}, Result: "str"}
+	sigBoolStr    = builtins.Signature{Params: []string{"i1"}, Result: "str"}
+	sigNoneStr    = builtins.Signature{Result: "str"}
+	sigStrNone    = builtins.Signature{Params: []string{"str"}, Result: "none"}
+	sigStrStr     = builtins.Signature{Params: []string{"str"}, Result: "str"}
+	sigStrLen     = builtins.Signature{Params: []string{"str"}, Result: "int"}
+	f64Arith      = map[ssa.Op]instr.Opcode{ssa.OpAdd: instr.F64_ADD, ssa.OpSub: instr.F64_SUB, ssa.OpMul: instr.F64_MUL}
+	f64Compare    = map[ssa.Op]instr.Opcode{ssa.OpEq: instr.F64_EQ, ssa.OpNe: instr.F64_NE, ssa.OpLt: instr.F64_LT, ssa.OpLe: instr.F64_LE, ssa.OpGt: instr.F64_GT, ssa.OpGe: instr.F64_GE}
+	strCompare    = map[ssa.Op]instr.Opcode{ssa.OpEq: instr.STRING_EQ, ssa.OpNe: instr.STRING_NE, ssa.OpLt: instr.STRING_LT, ssa.OpLe: instr.STRING_LE, ssa.OpGt: instr.STRING_GT, ssa.OpGe: instr.STRING_GE}
+	boolCompare   = map[ssa.Op]instr.Opcode{ssa.OpEq: instr.I32_EQ, ssa.OpNe: instr.I32_NE, ssa.OpLt: instr.I32_LT_S, ssa.OpLe: instr.I32_LE_S, ssa.OpGt: instr.I32_GT_S, ssa.OpGe: instr.I32_GE_S}
+	hostFloatName = map[ssa.Op]string{ssa.OpTrueDiv: "truediv", ssa.OpFloorDiv: "floordiv", ssa.OpMod: "mod", ssa.OpPow: "pow"}
+)
+
+// value emits in and leaves its result, if it has one, on the operand stack.
+func (l *lowerer) value(in *ssa.Instr) {
+	switch in.Op {
+	case ssa.OpAdd, ssa.OpSub, ssa.OpMul:
+		l.arith(in)
+	case ssa.OpTrueDiv, ssa.OpFloorDiv, ssa.OpMod, ssa.OpPow:
+		l.divide(in)
+	case ssa.OpLShift, ssa.OpRShift:
+		l.shift(in)
+	case ssa.OpAnd, ssa.OpOr, ssa.OpXor:
+		l.bitwise(in)
+	case ssa.OpNeg:
+		l.neg(in)
+	case ssa.OpInvert:
+		l.intUnary(in, "invert", func(s *site, a ssa.Value) {
+			l.pushWord(a)
+			l.emit(instr.I64_CONST, ^uint64(0))
+			l.emit(instr.I64_XOR)
+		})
+	case ssa.OpNot:
+		l.push(in.Args[0])
+		l.emit(instr.I32_EQZ)
+	case ssa.OpEq, ssa.OpNe, ssa.OpLt, ssa.OpLe, ssa.OpGt, ssa.OpGe:
+		l.compare(in)
+	case ssa.OpIs, ssa.OpIsNot:
+		l.identity(in)
+	case ssa.OpInt2F64:
+		l.intToFloat(in)
+	case ssa.OpF642Int:
+		l.push(in.Args[0])
+		l.hostCall("spry.float", "toint", sigF64Int)
+	case ssa.OpSelect:
+		l.push(in.Args[1])
+		l.push(in.Args[2])
+		l.push(in.Args[0])
+		l.emit(instr.SELECT)
+	case ssa.OpConcat:
+		l.push(in.Args[0])
+		l.push(in.Args[1])
+		l.emit(instr.STRING_CONCAT)
+	case ssa.OpLen:
+		if staticType(in.Args[0]).Kind != ssa.KindStr {
+			l.unsupported(in, "len of "+staticType(in.Args[0]).String())
+		}
+		l.push(in.Args[0])
+		l.hostCall("spry.str", "len", sigStrLen)
+	case ssa.OpFormat:
+		if s, ok := resolve(in.Args[1]).(*ssa.Const); !ok || s.Value != ast.Str("") {
+			l.unsupported(in, "format spec")
+		}
+		l.toStr(in.Args[0])
+	case ssa.OpCall:
+		l.call(in)
+	case ssa.OpLoadGlobal:
+		l.emit(instr.GLOBAL_GET, uint64(l.u.globals[in.Global]))
+	case ssa.OpStoreGlobal:
+		l.push(in.Args[0])
+		l.emit(instr.GLOBAL_SET, uint64(l.u.globals[in.Global]))
+	default:
+		l.unsupported(in, "operation")
+	}
+}
+
+func (l *lowerer) arith(in *ssa.Instr) {
+	switch in.Typ.Kind {
+	case ssa.KindInt:
+		l.intArith(in)
+	case ssa.KindF64:
+		l.push(in.Args[0])
+		l.push(in.Args[1])
+		l.emit(f64Arith[in.Op])
+	default:
+		l.unsupported(in, "operands of type "+in.Typ.String())
+	}
+}
+
+func (l *lowerer) neg(in *ssa.Instr) {
+	switch in.Typ.Kind {
+	case ssa.KindInt:
+		l.intNeg(in)
+	case ssa.KindF64:
+		l.push(in.Args[0])
+		l.emit(instr.F64_NEG)
+	default:
+		l.unsupported(in, "operand of type "+in.Typ.String())
+	}
+}
+
+func (l *lowerer) compare(in *ssa.Instr) {
+	switch staticType(in.Args[0]).Kind {
+	case ssa.KindInt:
+		l.intCompare(in)
+		return
+	case ssa.KindF64:
+		l.operands(in, f64Compare[in.Op])
+	case ssa.KindStr:
+		l.operands(in, strCompare[in.Op])
+	case ssa.KindI1:
+		l.operands(in, boolCompare[in.Op])
+	default:
+		l.unsupported(in, "operands of type "+staticType(in.Args[0]).String())
+	}
+}
+
+func (l *lowerer) identity(in *ssa.Instr) {
+	if staticType(in.Args[0]).Kind != ssa.KindI1 {
+		l.unsupported(in, "identity of "+staticType(in.Args[0]).String())
+	}
+	op := instr.I32_EQ
+	if in.Op == ssa.OpIsNot {
+		op = instr.I32_NE
+	}
+	l.operands(in, op)
+}
+
+func (l *lowerer) operands(in *ssa.Instr, op instr.Opcode) {
+	l.push(in.Args[0])
+	l.push(in.Args[1])
+	l.emit(op)
+}
+
+// divide lowers truediv, floordiv, mod and pow.
+func (l *lowerer) divide(in *ssa.Instr) {
+	switch t := staticType(in.Args[0]).Kind; {
+	case t == ssa.KindF64:
+		l.floatDivide(in)
+	case t == ssa.KindInt && in.Op == ssa.OpTrueDiv:
+		l.intTrueDiv(in)
+	case t == ssa.KindInt && in.Op == ssa.OpPow:
+		l.hostInt(in, "pow")
+	case t == ssa.KindInt:
+		l.intFloorDivMod(in)
+	default:
+		l.unsupported(in, "operands of type "+staticType(in.Args[0]).String())
+	}
+}
+
+// floatDivide divides with a zero test whose slow path raises in the host.
+func (l *lowerer) floatDivide(in *ssa.Instr) {
+	name := hostFloatName[in.Op]
+	if in.Op != ssa.OpTrueDiv {
+		l.push(in.Args[0])
+		l.push(in.Args[1])
+		l.hostCall("spry.float", name, sigF64Op)
+		return
+	}
+	s := l.newSite()
+	l.push(in.Args[1])
+	l.emit(instr.F64_CONST, 0)
+	l.emit(instr.F64_EQ)
+	s.toSlow()
+	l.push(in.Args[0])
+	l.push(in.Args[1])
+	l.emit(instr.F64_DIV)
+	s.finish(func() {
+		l.push(in.Args[0])
+		l.push(in.Args[1])
+		l.hostCall("spry.float", name, sigF64Op)
+	})
+}
+
+func (l *lowerer) intToFloat(in *ssa.Instr) {
+	a := in.Args[0]
+	slow := func() {
+		l.push(a)
+		l.hostCall("spry.int", "tofloat", sigIntF64)
+	}
+	if !l.isWordable(a) {
+		slow()
+		return
+	}
+	s := l.newSite()
+	l.guard(s, a)
+	l.pushWord(a)
+	l.emit(instr.I64_TO_F64_S)
+	s.finish(slow)
+}
+
+// toStr leaves str(v) on the stack, for a value of a scalar type.
+func (l *lowerer) toStr(v ssa.Value) {
+	if c, ok := resolve(v).(*ssa.Const); ok {
+		if s, ok := constText(c); ok {
+			l.constGet(vmString(s))
+			return
+		}
+	}
+	switch staticType(v).Kind {
+	case ssa.KindStr:
+		l.push(v)
+	case ssa.KindInt:
+		l.push(v)
+		l.hostCall("spry.int", "str", sigIntStr)
+	case ssa.KindF64:
+		l.push(v)
+		l.hostCall("spry.float", "str", sigF64Str)
+	case ssa.KindI1:
+		l.push(v)
+		l.hostCall("spry.bool", "str", sigBoolStr)
+	case ssa.KindNone:
+		l.hostCall("spry.none", "str", sigNoneStr)
+	default:
+		gen("%s: str() of %s is not supported yet", qualified(l.f), staticType(v))
+	}
+}
+
+func (l *lowerer) hostCall(module, name string, sig builtins.Signature) {
+	l.callConst(l.u.importOf(module, name, sig))
+}
+
+func (l *lowerer) call(in *ssa.Instr) {
+	callee := in.Callee
+	if callee.Blocks == nil {
+		l.extern(in)
+		return
+	}
+	for _, a := range in.Args {
+		l.push(a)
+	}
+	l.callConst(l.u.byFunc[callee].shell)
+}

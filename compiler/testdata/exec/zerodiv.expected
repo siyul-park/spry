@@ -1,0 +1,9 @@
+before
+3
+exit: 1
+Traceback (most recent call last):
+  File "zerodiv.py", line 7, in <module>
+    print(div(1, 0))
+  File "zerodiv.py", line 2, in div
+    return a // b
+ZeroDivisionError: division by zero

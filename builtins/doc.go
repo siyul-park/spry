@@ -19,9 +19,9 @@
 // reserved modules, one per operand type:
 //
 //	spry.int    add sub mul floordiv mod pow lshift rshift and or xor neg abs invert
-//	            eq ne lt le gt ge str parse hash tofloat
-//	spry.str    len print
-//	spry.float  str
+//	            eq ne lt le gt ge str parse hash tofloat truediv
+//	spry.str    len print write repr
+//	spry.float  str truediv floordiv mod pow toint
 //	spry.bool   str
 //	spry.none   str
 //

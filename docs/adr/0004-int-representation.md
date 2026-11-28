@@ -30,6 +30,7 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 
 - Correct Python integer semantics everywhere, including `**`, `//`, `%` and conversions.
 - An unnarrowed operation costs two kind tests, the checked operation and two branches: about nine dispatches in the threaded tier. On ARM64 the JIT checks `REF_TEST` by the NaN-box tag (minivm#356) and lowers `I64_ADD_OVF_S`/`SUB` to `ADDS`/`SUBS` with a flag test and `MUL` to an `SMULH` comparison (minivm#357), so no operation bridges to Go.
+- minivm's verifier types a local of type `any` as a reference and rejects it as an `i64.*` operand, so the fast path casts each operand with `REF_CAST $i64` after the `REF_TEST` (it cannot fail there); scratch locals of unboxed words are declared `i64`. minivm#377 (a branching cast, `BR_ON_CAST_FAIL`) folds the test and the cast into one instruction per operand.
 - Values between 2^48 and 2^63 allocate a heap `I64` on every operation (minivm's wide-i64 path). This cliff is documented, not hidden.
 - Containers of `int` hold int words; `list[int]` is an array of `any`. Narrowed element types for containers are not in P3. As map keys, inline words and heap `I64` cells compare by value in minivm; bigints compare by value because `builtins` hash-conses them (ADR 0013).
 - The encoding touches `compiler` and `builtins` only; docs/compiler.md isolates it.

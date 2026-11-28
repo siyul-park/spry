@@ -35,6 +35,15 @@ var (
 // value emits in and leaves its result, if it has one, on the operand stack.
 func (l *lowerer) value(in *ssa.Instr) {
 	switch in.Op {
+	case ssa.OpInt2I32, ssa.OpInt2I64, ssa.OpI322Int, ssa.OpI642Int, ssa.OpI322I64, ssa.OpI642I32, ssa.OpClampI64:
+		l.convert(in)
+		return
+	}
+	if m, ok := l.narrowed(in); ok {
+		l.narrow(in, m)
+		return
+	}
+	switch in.Op {
 	case ssa.OpAdd, ssa.OpSub, ssa.OpMul:
 		l.arith(in)
 	case ssa.OpTrueDiv, ssa.OpFloorDiv, ssa.OpMod, ssa.OpPow:

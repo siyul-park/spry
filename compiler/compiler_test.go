@@ -17,6 +17,7 @@ import (
 	"github.com/siyul-park/spry/compiler"
 	"github.com/siyul-park/spry/internal/cpython"
 	"github.com/siyul-park/spry/interp"
+	"github.com/siyul-park/spry/optimize"
 	"github.com/siyul-park/spry/parser"
 	"github.com/siyul-park/spry/ssa"
 	"github.com/siyul-park/spry/token"
@@ -109,7 +110,7 @@ func TestCompile(t *testing.T) {
 			src, err := os.ReadFile(file)
 			require.NoError(t, err)
 			for _, level := range []int{0, 1, 2, 3} {
-				p, err := compiler.Compile(build(t, filepath.Base(file), string(src)), compiler.WithLevel(level))
+				p, err := compiler.Compile(optimized(t, filepath.Base(file), string(src), level), compiler.WithLevel(level))
 				require.NoError(t, err, "%s at O%d", file, level)
 				var text bytes.Buffer
 				require.NoError(t, p.Print(&text))
@@ -135,7 +136,7 @@ func TestCompile(t *testing.T) {
 		src := "def f(a):\n    i = 0\n    while i < a:\n        i = i + 1\n    return i\n\nprint(f(3))\n"
 		o0, err := compiler.Compile(build(t, "m.py", src))
 		require.NoError(t, err)
-		o2, err := compiler.Compile(build(t, "m.py", src), compiler.WithLevel(2))
+		o2, err := compiler.Compile(optimized(t, "m.py", src, 2), compiler.WithLevel(2))
 		require.NoError(t, err)
 
 		f0, f2 := funcNamed(t, o0, "f"), funcNamed(t, o2, "f")
@@ -233,6 +234,48 @@ func TestCompile(t *testing.T) {
 		require.Contains(t, body, "i64.div_s")
 		require.NotContains(t, body, "i64.le_u")
 	})
+
+	t.Run("zero cost: a narrowed loop is bare i32 operations", func(t *testing.T) {
+		out := listing(t, "m.py", "def f():\n    x = 0\n    for i in range(10):\n        x = i * i + 3\n    return x\n\nprint(f())\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		for _, op := range []string{"i32.mul", "i32.add", "i32.lt_s"} {
+			require.Contains(t, body, op)
+		}
+		require.NotContains(t, body, "ref.", "no kind test, cast or box inside the loop")
+		require.NotContains(t, body, "_ovf_", "no overflow test")
+		require.NotContains(t, body, "call", "no host call")
+	})
+
+	t.Run("zero cost: only the accumulator of a narrowed loop is an int word", func(t *testing.T) {
+		out := listing(t, "m.py", "def f():\n    s = 0\n    for i in range(10):\n        s += i\n    return s\n\nprint(f())\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "i32.lt_s", "the index compares as i32")
+		require.Contains(t, body, "i32.add", "the index steps as i32")
+		require.Equal(t, 1, strings.Count(body, "ref.test"), "one test: the accumulator")
+		require.Equal(t, 1, strings.Count(body, "i64.add_ovf_s"))
+		require.Equal(t, 1, strings.Count(body, "i32.to_i64_s"), "the index becomes a word")
+	})
+
+	t.Run("narrowed floor division tests a variable divisor and not a constant one", func(t *testing.T) {
+		variable := funcBody(listing(t, "m.py", "def f(n):\n    t = 0\n    for d in range(-3, 4):\n        t += 100 // d\n    return t\n\nprint(f(1))\n", 2), "__main__.f")
+		constant := funcBody(listing(t, "m.py", "def f():\n    t = 0\n    for i in range(-3, 4):\n        t += i // 3\n    return t\n\nprint(f())\n", 2), "__main__.f")
+
+		require.Contains(t, variable, "i32.div_s")
+		require.Contains(t, variable, "unreachable", "the cold block raises through the host")
+		require.Contains(t, constant, "i32.div_s")
+		require.NotContains(t, constant, "unreachable")
+		require.Contains(t, constant, "select", "the sign correction has no branch")
+	})
+
+	t.Run("a counted loop with an unbounded stop clamps it to i64 once", func(t *testing.T) {
+		body := funcBody(listing(t, "m.py", "def f(n):\n    k = 0\n    for i in range(n):\n        k = i + 1\n    return k\n\nprint(f(3))\n", 2), "__main__.f")
+
+		require.Equal(t, 2, strings.Count(body, "select"), "two saturating selects, in the preheader")
+		require.Contains(t, body, "i64.lt_s", "the index compares as i64")
+		require.Equal(t, 1, strings.Count(body, "call"), "the bigint stop is clamped by the host")
+	})
 }
 
 func TestWithLevel(t *testing.T) {
@@ -258,7 +301,7 @@ func asm0(t *testing.T, src string) string {
 // listing is the Program.Print text of src compiled at level.
 func listing(t *testing.T, name, src string, level int) string {
 	t.Helper()
-	p, err := compiler.Compile(build(t, name, src), compiler.WithLevel(level))
+	p, err := compiler.Compile(optimized(t, name, src, level), compiler.WithLevel(level))
 	require.NoError(t, err)
 	var out bytes.Buffer
 	require.NoError(t, p.Print(&out))
@@ -269,7 +312,7 @@ func listing(t *testing.T, name, src string, level int) string {
 // text CPython's excepthook would write to stderr (empty when it finishes).
 func execute(t *testing.T, name, src string, level int) (stdout, stderr string, code int) {
 	t.Helper()
-	p, err := compiler.Compile(build(t, name, src), compiler.WithLevel(level))
+	p, err := compiler.Compile(optimized(t, name, src, level), compiler.WithLevel(level))
 	require.NoError(t, err)
 	var out bytes.Buffer
 	vm, err := interp.New(p, interp.WithStdout(&out), interp.WithSource(func(string) ([]byte, bool) { return []byte(src), true }))
@@ -311,6 +354,15 @@ func funcNamed(t *testing.T, p *interp.Program, name string) interp.Func {
 	}
 	require.FailNow(t, "no function "+name)
 	return interp.Func{}
+}
+
+// optimized is build followed by the SSA optimizer at level, verified after
+// every pass, as the command line runs them.
+func optimized(t testing.TB, name, src string, level int) *ssa.Program {
+	t.Helper()
+	prog := build(t, name, src)
+	require.NoError(t, optimize.Run(prog, level, optimize.WithVerify()))
+	return prog
 }
 
 // build parses, checks and builds the SSA of src as the file name.

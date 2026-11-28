@@ -9,6 +9,7 @@ import (
 
 	"github.com/siyul-park/spry/compiler"
 	"github.com/siyul-park/spry/interp"
+	"github.com/siyul-park/spry/optimize"
 	"github.com/siyul-park/spry/ssa"
 )
 
@@ -24,16 +25,20 @@ func (e exitStatus) Error() string {
 	return fmt.Sprintf("exit status %d", int(e))
 }
 
-// execute runs the last stages of a program whose SSA is built: compile it at
-// the -X spry.opt level, print the asm dump, and run it with sys.argv set to
-// argv. SSA optimization is not applied yet: package optimize has no passes.
+// execute runs the last stages of a program whose SSA is built: optimize it
+// (optimize.Run) and compile it at the -X spry.opt level, print the asm dump,
+// and run it with sys.argv set to argv. Level 0 skips both optimizers.
 //
 // A construct the compiler does not lower yet is reported like a type
 // diagnostic, "file: error GEN: message", exit 1. SystemExit exits with its
 // code (mod 256) and any other uncaught exception prints its traceback to
 // stderr, exit 1.
 func execute(cmd *cobra.Command, name string, prog *ssa.Program, argv []string, x *xoptions) error {
-	out, err := compiler.Compile(prog, compiler.WithLevel(x.optLevel()))
+	level := x.optLevel()
+	if err := optimize.Run(prog, level); err != nil {
+		return fmt.Errorf("internal error: %w", err)
+	}
+	out, err := compiler.Compile(prog, compiler.WithLevel(level))
 	if err != nil {
 		return genFailure(name, err)
 	}

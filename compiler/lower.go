@@ -27,8 +27,8 @@ type lowerer struct {
 	labels []instr.Label
 	starts []int // index of the first instruction of each block
 	cold   []func()
-	temps  []int // word scratch slots
-	cursor int
+	temps  map[string]*scratchPool // scratch slots by type
+	extra  []vmtypes.Type          // types of the scratch slots, in slot order
 	nslots int
 	end    instr.Label // the end of the top-level code, which cannot RETURN
 }
@@ -42,6 +42,13 @@ type copyPair struct {
 	slot int
 }
 
+// scratchPool is the scratch slots of one type: those of one instruction are
+// taken in order and released by the next.
+type scratchPool struct {
+	slots []int
+	used  int
+}
+
 // maxLocals is minivm's limit: a local operand is one byte.
 const maxLocals = 256
 
@@ -49,7 +56,7 @@ const maxLocals = 256
 const maxConst = math.MaxUint16
 
 func newLowerer(u *unit, fn *function) *lowerer {
-	return &lowerer{u: u, fn: fn, f: fn.f, srcOf: map[*ssa.Instr]uint32{}}
+	return &lowerer{u: u, fn: fn, f: fn.f, srcOf: map[*ssa.Instr]uint32{}, temps: map[string]*scratchPool{}}
 }
 
 func recoverGen(err *error) {
@@ -96,9 +103,7 @@ func (l *lowerer) lower() {
 		l.emit(instr.NOP)
 	}
 	l.fb.Locals(l.p.types...)
-	for range l.temps {
-		l.fb.Locals(vmtypes.TypeI64())
-	}
+	l.fb.Locals(l.extra...)
 	if l.nslots > maxLocals {
 		gen("function %s needs %d locals, minivm allows %d", qualified(f), l.nslots, maxLocals)
 	}
@@ -142,15 +147,26 @@ func (l *lowerer) debugInfo(ips []int) {
 	}
 }
 
-// temp returns a scratch slot that holds an int word; the slots of one
-// instruction are released by the next.
+// temp returns a scratch slot that holds an int word.
 func (l *lowerer) temp() int {
-	if l.cursor == len(l.temps) {
-		l.temps = append(l.temps, l.nslots)
+	return l.scratch(vmtypes.TypeI64())
+}
+
+// scratch returns a scratch slot of type t; the slots of one instruction are
+// released by the next.
+func (l *lowerer) scratch(t vmtypes.Type) int {
+	pool, ok := l.temps[t.String()]
+	if !ok {
+		pool = &scratchPool{}
+		l.temps[t.String()] = pool
+	}
+	if pool.used == len(pool.slots) {
+		pool.slots = append(pool.slots, l.nslots)
+		l.extra = append(l.extra, t)
 		l.nslots++
 	}
-	l.cursor++
-	return l.temps[l.cursor-1]
+	pool.used++
+	return pool.slots[pool.used-1]
 }
 
 func (l *lowerer) stmt(in *ssa.Instr, bi int) {
@@ -191,7 +207,9 @@ func (l *lowerer) top() bool {
 // begin makes in the source of the instructions that follow.
 func (l *lowerer) begin(in *ssa.Instr) {
 	l.cur = l.source(in)
-	l.cursor = 0
+	for _, pool := range l.temps {
+		pool.used = 0
+	}
 }
 
 // store takes the result of in off the stack.
@@ -328,8 +346,10 @@ func (l *lowerer) pushConst(c *ssa.Const) {
 			l.pushBool(false)
 		case ssa.KindStr:
 			l.constGet(vmtypes.String(""))
-		case ssa.KindInt:
+		case ssa.KindInt, ssa.KindI64:
 			l.emit(instr.I64_CONST, 0)
+		case ssa.KindI32:
+			l.emit(instr.I32_CONST, 0)
 		default:
 			l.emit(instr.REF_NULL)
 		}
@@ -339,7 +359,7 @@ func (l *lowerer) pushConst(c *ssa.Const) {
 	case ast.Int:
 		switch {
 		case c.Typ.Kind == ssa.KindI32:
-			l.emit(instr.I32_CONST, uint64(v.N.Int64()))
+			machine32.konstOf(l, v.N.Int64())
 		case v.N.IsInt64():
 			l.emit(instr.I64_CONST, uint64(v.N.Int64()))
 		default:

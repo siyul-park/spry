@@ -151,6 +151,18 @@ func TestExecute(t *testing.T) {
 			require.Equal(t, "42\n", stdout, level)
 		}
 	})
+	t.Run("spry.opt runs the SSA optimizer: level 0 keeps int words, level 1 narrows a range loop", func(t *testing.T) {
+		const src = "def f():\n    x = 0\n    for i in range(10):\n        x = i * 2\n    return x\n\nprint(f())\n"
+		_, _, o0 := exec(t, "", "-X", "spry.opt=0", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
+		_, _, o1 := exec(t, "", "-X", "spry.opt=1", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
+
+		require.NotContains(t, o0, "i32.lt_s")
+		require.Contains(t, o1, "i32.lt_s")
+		for _, level := range []string{"0", "1", "2", "3"} {
+			_, stdout, _ := exec(t, "", "-X", "spry.opt="+level, "-c", src)
+			require.Equal(t, "18\n", stdout, level)
+		}
+	})
 	t.Run("an invalid spry.opt value is unsupported", func(t *testing.T) {
 		code, stdout, _ := exec(t, "", "-X", "spry.opt=9x", "-X", "spry.opt=0", "-c", "print(1)")
 		require.Equal(t, cli.ExitUsage, code)

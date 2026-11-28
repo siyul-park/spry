@@ -18,7 +18,7 @@
 // compiler selects by operand type are not visible to Python and live in
 // reserved modules, one per operand type:
 //
-//	spry.int    add sub mul floordiv mod pow lshift rshift and or xor neg abs invert
+//	spry.int    add sub mul floordiv mod pow lshift rshift and or xor neg abs invert clamp62
 //	            eq ne lt le gt ge str parse hash tofloat truediv
 //	spry.str    len print write repr
 //	spry.float  str truediv floordiv mod pow toint

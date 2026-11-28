@@ -1,0 +1,10 @@
+before
+5 0
+10 0
+exit: 1
+Traceback (most recent call last):
+  File "narrowzero.py", line 7, in <module>
+    scan()
+  File "narrowzero.py", line 3, in scan
+    print(10 // d, -10 % d)
+ZeroDivisionError: division by zero

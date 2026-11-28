@@ -25,6 +25,14 @@ type jitMode struct {
 	jit  int // interp.WithJIT: -1 threaded only, 1 compile at once
 }
 
+// intLoop is one kernel: its step, whether it is the mixed one and whether
+// the loop is a range loop.
+type intLoop struct {
+	name, step string
+	mix        bool
+	ranged     bool
+}
+
 // intLoopN is the iteration count of one timed run; it amortizes the JIT
 // compile of the loop (docs/benchmarks.md, In-process benchmarks).
 const intLoopN = 2_000_000
@@ -35,26 +43,34 @@ const handJITScale = 20
 
 // intLoops are the kernels of the ADR 0004 fast-path benchmark. add is the
 // sum loop; mix adds a multiply and a floor division. Both stay below 2^48,
-// so every operation takes the int word fast path.
-var intLoops = []struct{ name, step string }{
-	{"add", "s += i"},
-	{"mix", "s += i * 3 + i // 7"},
+// so every operation takes the int word fast path. The range kernels run the
+// same loops as `for i in range(intLoopN)`, whose index intrange narrows to
+// i32 (ADR 0015); only the accumulator stays an int word.
+var intLoops = []intLoop{
+	{"add", "s += i", false, false},
+	{"mix", "s += i * 3 + i // 7", true, false},
+	{"range-add", "s += i", false, true},
+	{"range-mix", "s += i * 3 + i // 7", true, true},
 }
 
 var jitModes = []jitMode{{"threaded", -1}, {"jit", 1}}
 
-func intLoopSource(step string) string {
+func intLoopSource(k intLoop) string {
+	step := k.step
+	if k.ranged {
+		return "def f() -> int:\n    s = 0\n    for i in range(" + strconv.Itoa(intLoopN) + "):\n        " + step + "\n    return s\n\nprint(f())\n"
+	}
 	return "def f(n: int) -> int:\n    s = 0\n    i = 0\n    while i < n:\n        " + step + "\n        i += 1\n    return s\n\nprint(f(" + strconv.Itoa(intLoopN) + "))\n"
 }
 
 // intLoopSum is the value the kernels print, computed in Go.
-func intLoopSum(name string, n int) int64 {
+func intLoopSum(mix bool, n int) int64 {
 	var s int64
 	for i := int64(0); i < int64(n); i++ {
-		if name == "add" {
-			s += i
-		} else {
+		if mix {
 			s += i*3 + i/7
+		} else {
+			s += i
 		}
 	}
 	return s
@@ -62,14 +78,14 @@ func intLoopSum(name string, n int) int64 {
 
 // handLoop assembles the loop with bare i64 locals and unchecked operations:
 // what the narrowing of ADR 0015 produces, the lower bound for the int words.
-func handLoop(name string, n int) *program.Program {
+func handLoop(mix bool, n int) *program.Program {
 	b := vmtypes.NewFunctionBuilder(&vmtypes.FunctionType{Params: []vmtypes.Type{vmtypes.TypeI64()}, Returns: []vmtypes.Type{vmtypes.TypeI64()}}).
 		Locals(vmtypes.TypeI64(), vmtypes.TypeI64())
 	loop, done := b.Label(), b.Label()
 	op := func(c instr.Opcode, operands ...uint64) instr.Instruction { return instr.MustNew(c, operands...) }
 	b.Append(op(instr.I64_CONST, 0), op(instr.LOCAL_SET, 1), op(instr.I64_CONST, 0), op(instr.LOCAL_SET, 2))
 	b.Bind(loop).Append(op(instr.LOCAL_GET, 2), op(instr.LOCAL_GET, 0), op(instr.I64_GE_S)).BrIf(done)
-	if name == "add" {
+	if !mix {
 		b.Append(op(instr.LOCAL_GET, 1), op(instr.LOCAL_GET, 2), op(instr.I64_ADD), op(instr.LOCAL_SET, 1))
 	} else {
 		b.Append(op(instr.LOCAL_GET, 1), op(instr.LOCAL_GET, 2), op(instr.I64_CONST, 3), op(instr.I64_MUL), op(instr.I64_ADD),
@@ -121,13 +137,13 @@ func labelOf(m prof.Metric, key string) string {
 // the hand-assembled bare i64 loop, each threaded and under the JIT.
 func BenchmarkIntFastPath(b *testing.B) {
 	for _, k := range intLoops {
-		want := strconv.FormatInt(intLoopSum(k.name, intLoopN), 10) + "\n"
-		src := intLoopSource(k.step)
+		want := strconv.FormatInt(intLoopSum(k.mix, intLoopN), 10) + "\n"
+		src := intLoopSource(k)
 		for _, m := range jitModes {
 			for _, level := range []int{0, 2} {
 				b.Run(fmt.Sprintf("%s/spry-O%d/%s", k.name, level, m.name), func(b *testing.B) {
 					skipUnlessJIT(b, m)
-					p, err := compiler.Compile(build(b, "bench.py", src), compiler.WithLevel(level))
+					p, err := compiler.Compile(optimized(b, "bench.py", src, level), compiler.WithLevel(level))
 					require.NoError(b, err)
 					require.Equal(b, want, runSpry(b, p, interp.WithJIT(m.jit)))
 					benchSpry(b, p, m)
@@ -139,7 +155,7 @@ func BenchmarkIntFastPath(b *testing.B) {
 				if m.jit >= 0 {
 					n *= handJITScale
 				}
-				benchHand(b, handLoop(k.name, n), m, intLoopSum(k.name, n), n)
+				benchHand(b, handLoop(k.mix, n), m, intLoopSum(k.mix, n), n)
 			})
 		}
 	}
@@ -157,7 +173,7 @@ func TestIntFastPathJIT(t *testing.T) {
 	}
 	t.Run("hand-assembled i64 loop compiles", func(t *testing.T) {
 		profiler := prof.New()
-		vm, err := vminterp.New(handLoop("add", intLoopN), vminterp.WithThreshold(1), vminterp.WithProfiler(profiler))
+		vm, err := vminterp.New(handLoop(false, intLoopN), vminterp.WithThreshold(1), vminterp.WithProfiler(profiler))
 		require.NoError(t, err)
 		require.NoError(t, vm.Run(context.Background()))
 		require.NoError(t, vm.Close())
@@ -170,15 +186,20 @@ func TestIntFastPathJIT(t *testing.T) {
 	for _, k := range intLoops {
 		for _, level := range []int{0, 2} {
 			t.Run(fmt.Sprintf("%s/O%d", k.name, level), func(t *testing.T) {
-				p, err := compiler.Compile(build(t, "bench.py", intLoopSource(k.step)), compiler.WithLevel(level))
+				p, err := compiler.Compile(optimized(t, "bench.py", intLoopSource(k), level), compiler.WithLevel(level))
 				require.NoError(t, err)
 				profiler := prof.New()
 
 				got := runSpry(t, p, interp.WithJIT(1), interp.WithProfiler(profiler))
 
-				require.Equal(t, strconv.FormatInt(intLoopSum(k.name, intLoopN), 10)+"\n", got)
+				require.Equal(t, strconv.FormatInt(intLoopSum(k.mix, intLoopN), 10)+"\n", got)
 				compiled, entries, exits := nativeStats(profiler)
 				t.Logf("compiled=%v native entries=%v exits=%v", compiled, entries, exits)
+				for _, m := range profiler.Metrics() {
+					if strings.Contains(m.Name, "jit") {
+						t.Logf("  %s %v %v", m.Name, m.Labels, m.Value)
+					}
+				}
 				require.Zero(t, exits["bridge"], "an operation bridged to Go: %v", exits)
 			})
 		}

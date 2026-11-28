@@ -241,6 +241,8 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return vmtypes.TypeI1(), nil
 		case ssa.KindI32:
 			return vmtypes.TypeI32(), nil
+		case ssa.KindI64:
+			return vmtypes.TypeI64(), nil
 		case ssa.KindInt, ssa.KindAny:
 			return vmtypes.TypeAny(), nil
 		case ssa.KindF64:
@@ -265,6 +267,9 @@ func staticType(v ssa.Value) ssa.Type {
 	case *ssa.Const:
 		switch v.Value.(type) {
 		case ast.Int:
+			if isNarrow(v.Typ.Kind) {
+				return v.Typ
+			}
 			return ssa.Type{Kind: ssa.KindInt}
 		case ast.Float:
 			return ssa.Type{Kind: ssa.KindF64}

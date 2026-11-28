@@ -26,7 +26,8 @@ type plan struct {
 var sinkable = map[ssa.Op]bool{
 	ssa.OpAdd: true, ssa.OpSub: true, ssa.OpMul: true, ssa.OpNeg: true, ssa.OpNot: true,
 	ssa.OpEq: true, ssa.OpNe: true, ssa.OpLt: true, ssa.OpLe: true, ssa.OpGt: true, ssa.OpGe: true,
-	ssa.OpSelect: true, ssa.OpConcat: true,
+	ssa.OpSelect: true, ssa.OpConcat: true, ssa.OpI322I64: true, ssa.OpI642I32: true,
+	ssa.OpAnd: true, ssa.OpOr: true, ssa.OpXor: true,
 }
 
 // readsOnce lists the ops that read each operand exactly once, in operand
@@ -34,7 +35,8 @@ var sinkable = map[ssa.Op]bool{
 var readsOnce = map[ssa.Op]bool{
 	ssa.OpAdd: true, ssa.OpSub: true, ssa.OpMul: true, ssa.OpNeg: true, ssa.OpNot: true,
 	ssa.OpEq: true, ssa.OpNe: true, ssa.OpLt: true, ssa.OpLe: true, ssa.OpGt: true, ssa.OpGe: true,
-	ssa.OpSelect: true, ssa.OpConcat: true, ssa.OpFormat: true, ssa.OpCall: true,
+	ssa.OpSelect: true, ssa.OpConcat: true, ssa.OpFormat: true, ssa.OpI322I64: true, ssa.OpI642I32: true,
+	ssa.OpAnd: true, ssa.OpOr: true, ssa.OpXor: true, ssa.OpCall: true,
 	ssa.OpStoreGlobal: true, ssa.OpRet: true, ssa.OpBr: true, ssa.OpJump: true,
 }
 

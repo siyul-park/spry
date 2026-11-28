@@ -76,7 +76,6 @@ func compile(cmd *cobra.Command, name string, src []byte, argv []string) error {
 			return fmt.Errorf("internal error: %w", err)
 		}
 	}
-	// SSA optimization is skipped: package optimize has no passes yet.
 	if x.exits() && last != dumpASM {
 		return nil
 	}

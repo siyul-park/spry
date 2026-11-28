@@ -1,0 +1,12 @@
+before
+8 8
+4 16
+2 32
+1 64
+exit: 1
+Traceback (most recent call last):
+  File "narrowshift.py", line 7, in <module>
+    scan()
+  File "narrowshift.py", line 3, in scan
+    print(1 << k, 64 >> k)
+ValueError: negative shift count

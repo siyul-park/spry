@@ -145,10 +145,10 @@ func __main__.<module>
 ; floats.py:0
 0000:	global.get 0x0000
 0003:	local.tee 0x00
-0005:	const.get 0x000B
+0005:	const.get 0x0009
 0008:	i32.ne
 0009:	br_if L0097
-0012:	const.get 0x000C
+0012:	const.get 0x000A
 0015:	global.set 0x0000
 0018:	const.get 0x0000
 0021:	global.set 0x0001
@@ -208,58 +208,30 @@ L0031:
 
 func __main__.spin
 ; floats.py:7
-0000:	i64.const 0x0000000000000000
-0009:	local.get 0x00
-0011:	local.set 0x02
-0013:	local.set 0x01
-L0015:
-0015:	local.get 0x01
-0017:	ref.test 0x0000
-0020:	i32.eqz
-0021:	br_if L0092
-0024:	local.get 0x01
-0026:	ref.cast 0x0000
-0029:	i64.const 0x0000000000000003
-0038:	i64.lt_s
-L0039:
-0039:	i32.eqz
-0040:	br_if L0089
+0000:	i32.const 0x00000000
+0005:	local.get 0x00
+0007:	local.set 0x02
+0009:	local.set 0x01
+L0011:
+0011:	local.get 0x01
+0013:	i32.const 0x00000003
+0018:	i32.lt_s
+0019:	const.get 0x0009
+0022:	i32.eq
+0023:	br_if L0053
 ; floats.py:9
-0043:	local.get 0x01
-0045:	ref.test 0x0000
-0048:	i32.eqz
-0049:	br_if L0111
-0052:	local.get 0x01
-0054:	ref.cast 0x0000
-0057:	i64.const 0x0000000000000001
-0066:	i64.add_ovf_s
-0067:	br_if L0110
-L0070:
-0070:	local.set 0x01
+0026:	local.get 0x01
+0028:	i32.const 0x00000001
+0033:	i32.add
 ; floats.py:8
-0072:	local.get 0x02
-0074:	f64.const 0x3FF8000000000000
-0083:	f64.mul
+0034:	local.get 0x02
+0036:	f64.const 0x3FF8000000000000
+0045:	f64.mul
 ; floats.py:9
-0084:	local.set 0x02
-0086:	br L0015
-L0089:
+0046:	local.set 0x02
+0048:	local.set 0x01
+0050:	br L0011
+L0053:
 ; floats.py:10
-0089:	local.get 0x02
-0091:	return
-L0092:
-; floats.py:7
-0092:	local.get 0x01
-0094:	i64.const 0x0000000000000003
-0103:	const.get 0x0009
-0106:	call
-0107:	br L0039
-L0110:
-; floats.py:9
-0110:	drop
-L0111:
-0111:	local.get 0x01
-0113:	i64.const 0x0000000000000001
-0122:	const.get 0x000A
-0125:	call
-0126:	br L0070
+0053:	local.get 0x02
+0055:	return

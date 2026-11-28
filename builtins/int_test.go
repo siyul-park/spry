@@ -141,6 +141,37 @@ func TestIntUnary(t *testing.T) {
 	}
 }
 
+func TestIntClamp62(t *testing.T) {
+	rt := builtins.NewRuntime(nil)
+
+	tests := []struct{ x, want string }{
+		{"0", "0"},
+		{"-5", "-5"},
+		{"4611686018427387904", "4611686018427387904"},
+		{"4611686018427387905", "4611686018427387904"},
+		{"9223372036854775807", "4611686018427387904"},
+		{"-4611686018427387904", "-4611686018427387904"},
+		{"-4611686018427387905", "-4611686018427387904"},
+		{"-9223372036854775808", "-4611686018427387904"},
+		{"18446744073709551616", "4611686018427387904"},
+		{"-18446744073709551616", "-4611686018427387904"},
+		{"1000000000000000000000000000000", "4611686018427387904"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.x, func(t *testing.T) {
+			vm := newVM(t)
+
+			got, err := call(t, rt, vm, "spry.int", "clamp62", intWord(t, rt, vm, tt.x))
+
+			require.NoError(t, err)
+			x, err := builtins.Int(vm, got[0])
+			require.NoError(t, err)
+			require.Equal(t, tt.want, x.String())
+			require.False(t, isWide(t, vm, got[0]), "the result fits int64")
+		})
+	}
+}
+
 func TestIntCompare(t *testing.T) {
 	rt := builtins.NewRuntime(nil)
 

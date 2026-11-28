@@ -269,11 +269,12 @@ func (l *lowerer) newSite() *site {
 }
 
 // guard branches to the slow path unless every operand is an i64 word. A
-// constant that fits is known to be one.
+// constant that fits and the conversion of a narrowed value are known to be
+// one.
 func (l *lowerer) guard(s *site, vs ...ssa.Value) {
 	n := 0
 	for _, v := range vs {
-		if _, ok := intConst(v); ok {
+		if _, ok := intConst(v); ok || isWord(v) {
 			continue
 		}
 		l.push(v)
@@ -328,4 +329,11 @@ func (l *lowerer) pushWord(v ssa.Value) {
 
 func (l *lowerer) isWordable(v ssa.Value) bool {
 	return !isBigConst(v)
+}
+
+// isWord reports whether v is the int of a narrowed value, which is an i64
+// word whatever its magnitude.
+func isWord(v ssa.Value) bool {
+	in, ok := resolve(v).(*ssa.Instr)
+	return ok && (in.Op == ssa.OpI322Int || in.Op == ssa.OpI642Int)
 }

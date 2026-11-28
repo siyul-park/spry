@@ -25,6 +25,8 @@ var (
 	intIntSig  = Signature{[]string{"int", "int"}, "int"}
 	compareSig = Signature{[]string{"int", "int"}, "i1"}
 
+	clampMax   = new(big.Int).Lsh(big.NewInt(1), 62)
+	clampMin   = new(big.Int).Neg(clampMax)
 	bigModulus = big.NewInt(hashModulus)
 	bigOne     = big.NewInt(1)
 )
@@ -46,6 +48,7 @@ func (r *Runtime) registerInt() {
 	r.unary("neg", func(x *big.Int) (*big.Int, error) { return x.Neg(x), nil })
 	r.unary("abs", func(x *big.Int) (*big.Int, error) { return x.Abs(x), nil })
 	r.unary("invert", func(x *big.Int) (*big.Int, error) { return x.Not(x), nil })
+	r.unary("clamp62", clamp62)
 	r.compare("eq", func(c int) bool { return c == 0 })
 	r.compare("ne", func(c int) bool { return c != 0 })
 	r.compare("lt", func(c int) bool { return c < 0 })
@@ -173,6 +176,18 @@ func intPair(vm *interp.Interpreter, p []types.Boxed) (x, y *big.Int, err error)
 	}
 	y, err = Int(vm, p[1])
 	return x, y, err
+}
+
+// clamp62 saturates x at plus or minus 2^62: the stop of a counted loop that
+// the compiler narrowed to i64 (ADR 0015).
+func clamp62(x *big.Int) (*big.Int, error) {
+	switch {
+	case x.Cmp(clampMax) > 0:
+		return new(big.Int).Set(clampMax), nil
+	case x.Cmp(clampMin) < 0:
+		return new(big.Int).Set(clampMin), nil
+	}
+	return x, nil
 }
 
 func floorDiv(x, y *big.Int) (*big.Int, error) {

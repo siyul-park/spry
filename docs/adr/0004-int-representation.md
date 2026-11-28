@@ -37,9 +37,11 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 
 ## Measurements
 
-`BenchmarkIntFastPath` (`compiler/int_bench_test.go`, docs/benchmarks.md) runs `s += i` (add) and `s += i * 3 + i // 7` (mix) in a Python function for 2,000,000 iterations, compiled by spry, against the same loop hand-assembled with bare `i64` locals and unchecked `I64_*` (the form ADR 0015 will produce). Every value stays below 2^48, so each operation takes the fast path. Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge. Median of 5 runs, ns per loop iteration; the JIT figure for the hand loop includes its compile, amortized over 40,000,000 iterations.
+`BenchmarkIntFastPath` (`compiler/int_bench_test.go`, docs/benchmarks.md) runs `s += i` (add) and `s += i * 3 + i // 7` (mix) in a Python function for 2,000,000 iterations, compiled by spry, against the same loop hand-assembled with bare `i64` locals and unchecked `I64_*` (the form ADR 0015 produces). Every value stays below 2^48, so each operation takes the fast path. Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge. Median of 5 runs, ns per loop iteration; the JIT figure for the hand loop includes its compile, amortized over 40,000,000 iterations. O0 compiles every `int` as an int word; O2 also runs `optimize` (`intrange`, ADR 0015), which narrows the index of the `while` loops (bounded by a clamped `n`) and of the `range` loops (`for i in range(2000000)`, an `i32`); the accumulator `s` is unbounded and stays an int word in all of them.
 
 Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28), CPython 3.14.10.
+
+Before narrowing (step 7, no `optimize`):
 
 | Loop | Variant | Threaded | JIT (arm64) |
 |---|---|---|---|
@@ -52,13 +54,29 @@ Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28), CP
 | mix | hand `i64` | 31.4 | 0.60 |
 | mix | CPython 3.14 | 35.7 | n/a |
 
+With narrowing (`optimize.Run` before `Compile`, `isWord` operands untested; same machine, a second run of the hand loops in the same session):
+
+| Loop | Variant | Threaded | JIT (arm64) |
+|---|---|---|---|
+| add (`while`) | spry O0 | 105.1 | 103.1 |
+| add (`while`) | spry O2 narrowed | 51.6 | 51.6 |
+| mix (`while`) | spry O0 | 251.4 | 251.6 |
+| mix (`while`) | spry O2 narrowed | 163.7 | 163.9 |
+| range-add | spry O0 | 87.4 | 87.6 |
+| range-add | spry O2 narrowed | 53.2 | 53.2 |
+| range-add | hand `i64` | 11.8 | 0.47 |
+| range-mix | spry O0 | 234.4 | 234.5 |
+| range-mix | spry O2 narrowed | 100.2 | 100.2 |
+| range-mix | hand `i64` | 30.8 | 0.56 |
+
 Findings:
 
-- Threaded, the fast path is 8.6x (add) and 8.4x (mix) the narrowed lower bound, and about 5.7x and 7.4x slower than CPython. The loop body is about 45 dispatches against 12.
-- The JIT does not compile the spry function: `vm_jit_compiles_total{outcome=unsupported}` is 1 per tier, with no native entry and no exit, so JIT and threaded timings are equal. The hand loop compiles and runs natively (0.5 ns per iteration). The translator fails at the first `i64.*` operation that consumes a `REF_CAST` result (`i64.lt_s`, `i64.add_ovf_s`): it gives the cast result its operand's kind, not the cast type's (minivm `internal/transform/walk.go`), filed as minivm#378. Native `REF_TEST`/`REF_CAST` (minivm#356, #361) lower the checks but not this typing, so `any` locals cannot feed `i64` operations in a compiled function. minivm#378 (a scalar cast result has the scalar kind, and a scalar and an `any` merge as `any` at a join) removes it; minivm#377 (`BR_ON_CAST_FAIL`) also shortens the threaded path. Nothing was observed to bridge, because nothing runs natively.
+- Threaded, the fast path is 8.6x (add) and 8.4x (mix) the narrowed lower bound, and about 5.7x and 7.4x slower than CPython, before narrowing. The loop body is about 45 dispatches against 12.
+- Narrowing the index removes the index tests and casts: add falls from 105 to 52 ns (4.4x the lower bound), range-mix from 234 to 100 ns (3.3x). The remaining cost is the accumulator, whose update is one `REF_TEST`, two `REF_CAST`, a checked add and the store of the word (about 28 dispatches per iteration for range-add). The `while` mix loop narrows only the additions: `i * 3` can exceed 64 bits for a clamped `i`, so it stays an int-word operation (163 ns); the `range` loop with a constant stop bounds `i`, so its multiply and floor division are `I32_*` (100 ns).
+- The JIT still does not compile the loops that keep an int-word accumulator: `vm_jit_compiles_total{outcome=unsupported}` is 1 per tier, no native entry, so JIT and threaded timings are equal. The translator fails at the first `i64.*` operation that consumes a `REF_CAST` result (`i64.add_ovf_s`): it gives the cast result its operand's kind, not the cast type's (minivm `internal/transform/walk.go`), filed as minivm#378. A function whose loop is fully narrowed does compile and run natively, with the check that matters here: `for i in range(2000000): x = i * 3 + 1` (an `i32` loop that returns one `i322int`) compiles, enters native code once and exits once by deopt, and the loop `for i in range(n)` with the clamped `i64` index (a `REF_TEST`/`REF_CAST` in the preheader only) compiles and exits only at safepoints, none bridging to Go. Native `REF_TEST`/`REF_CAST` (minivm#356, #361) lower the checks but not this typing, so `any` locals cannot feed `i64` operations in a compiled function. minivm#378 (a scalar cast result has the scalar kind, and a scalar and an `any` merge as `any` at a join) removes it; minivm#377 (`BR_ON_CAST_FAIL`) also shortens the threaded path.
 - A second likely blocker, not yet reached: at each join the fast path leaves an `i64` on the stack and the slow path (a host call) leaves an `any`; minivm merges facts only of equal kind, so the join needs both paths in an `any` slot.
 
-Result: the criterion fails on both counts, so the status stays Proposed. The encoding is not changed. The cost is carried by the unnarrowed path only; narrowing (ADR 0015) removes it where ranges are proven, and acceptance waits for minivm#378 (or a compiler sequence minivm accepts) and a rerun of the benchmark that meets the criterion.
+Result: the criterion (threaded within 3x of the narrowed lower bound, the JIT compiles the loop, nothing bridges) still fails: range-mix is 3.3x and range-add 4.5x threaded, and the accumulator keeps the loop out of the JIT. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator; it moves with minivm#378 and with an accumulator the analysis can bound (a `sum` of a narrowed range, interprocedural narrowing in P4).
 
 ## Alternatives
 

@@ -33,8 +33,10 @@ func (l *lowerer) extern(in *ssa.Instr) {
 		l.toFloat(in)
 	case "abs":
 		l.abs(in)
+	case "list", "tuple":
+		l.toSeq(in)
 	default:
-		l.unsupported(in, "builtin "+callee.Name)
+		l.method(in)
 	}
 }
 

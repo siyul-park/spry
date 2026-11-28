@@ -249,9 +249,47 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return vmtypes.TypeF64(), nil
 		case ssa.KindStr:
 			return vmtypes.TypeString(), nil
+		case ssa.KindList:
+			elem, err := itemType(t.Elems[0])
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", t, err)
+			}
+			return vmtypes.NewArrayType(elem), nil
+		case ssa.KindTuple:
+			return tupleType(t)
 		}
 	}
 	return nil, fmt.Errorf("type %s is not supported yet", t)
+}
+
+// tupleType maps a variadic tuple to an array of its item type and a fixed
+// tuple to a struct with a field per item.
+func tupleType(t ssa.Type) (vmtypes.Type, error) {
+	if t.Variadic {
+		elem, err := itemType(t.Elems[0])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", t, err)
+		}
+		return vmtypes.NewArrayType(elem), nil
+	}
+	fields := make([]vmtypes.StructField, len(t.Elems))
+	for i, e := range t.Elems {
+		et, err := itemType(e)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", t, err)
+		}
+		fields[i] = vmtypes.NewStructField(et)
+	}
+	return vmtypes.NewStructType(fields...), nil
+}
+
+// itemType is the type of an item of a list or tuple: None is the null ref of
+// an any, which also stands for the item of an empty list.
+func itemType(t ssa.Type) (vmtypes.Type, error) {
+	if t.Kind == ssa.KindNone {
+		return vmtypes.TypeAny(), nil
+	}
+	return vmType(t)
 }
 
 // hasValue reports whether a value of type t occupies a stack slot: none is

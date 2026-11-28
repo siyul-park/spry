@@ -19,6 +19,11 @@ type plan struct {
 	user   map[ssa.Value]*ssa.Instr
 	slots  map[ssa.Value]int // block parameters and stored results
 	types  []vmtypes.Type    // types of the slots after the parameters
+
+	via     map[*ssa.Instr]ssa.Value  // int conversions only used as container indices → the narrowed value
+	virtual map[*ssa.Instr]bool       // unpack whose items are read straight from the sequence
+	cursor  map[*ssa.Instr]*ssa.Param // iter → the i32 position it advances
+	idx     map[*ssa.Instr]int        // iter → the slot of that position
 }
 
 // sinkable ops cannot raise and have no side effects, so emitting them at the
@@ -42,8 +47,10 @@ var readsOnce = map[ssa.Op]bool{
 
 func schedule(f *ssa.Function) *plan {
 	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
-		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{}}
+		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{},
+		via: map[*ssa.Instr]ssa.Value{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
 	p.fold()
+	p.lookThrough()
 	for _, b := range f.Blocks {
 		for _, in := range b.Instrs {
 			if p.elided(in) {
@@ -99,6 +106,12 @@ func (p *plan) fold() {
 }
 
 func (p *plan) canSink(b *ssa.Block, d *ssa.Instr) bool {
+	if d.Op == ssa.OpNext {
+		// next advances its iterator: it may only move to the branch right after it.
+		u := p.user[d]
+		i := slices.Index(b.Instrs, d)
+		return p.uses[d] == 1 && u != nil && u.Op == ssa.OpBr && i+1 < len(b.Instrs) && b.Instrs[i+1] == u
+	}
 	if !sinkable[d.Op] || !hasValue(d.Typ) || d.Typ.Kind == ssa.KindInt || p.uses[d] != 1 {
 		return false
 	}
@@ -219,6 +232,13 @@ func (p *plan) allocate() {
 			}
 		}
 	}
+	for _, s := range slices.Clone(spans) {
+		if in, ok := s.v.(*ssa.Instr); ok && in.Op == ssa.OpIter && s.hi >= 0 {
+			d := &ssa.Param{Typ: ssa.Type{Kind: ssa.KindI32}}
+			p.cursor[in] = d
+			spans = append(spans, &span{v: d, lo: s.lo, hi: s.hi})
+		}
+	}
 	order := slices.Clone(spans)
 	slices.SortStableFunc(order, func(a, b *span) int { return a.lo - b.lo })
 	type live struct {
@@ -241,7 +261,7 @@ func (p *plan) allocate() {
 			}
 		}
 		active = rest
-		t := mustVMType(ssa.TypeOf(s.v))
+		t := slotType(s.v)
 		key := t.String()
 		slot := -1
 		if fl := free[key]; len(fl) > 0 {
@@ -252,6 +272,13 @@ func (p *plan) allocate() {
 			p.types = append(p.types, t)
 		}
 		p.slots[s.v] = slot
+		if d, ok := s.v.(*ssa.Param); ok {
+			for in, c := range p.cursor {
+				if c == d {
+					p.idx[in] = slot
+				}
+			}
+		}
 		active = append(active, live{s.hi, slot, key})
 	}
 }
@@ -287,7 +314,7 @@ func (p *plan) inputs(in *ssa.Instr) []ssa.Value {
 			}
 			continue
 		}
-		out = append(out, a)
+		out = append(out, p.operand(a, i, in))
 	}
 	for _, e := range in.Succs {
 		for _, a := range e.Args {
@@ -300,6 +327,23 @@ func (p *plan) inputs(in *ssa.Instr) []ssa.Value {
 		}
 	}
 	return out
+}
+
+// operand is the value an instruction reads for its operand i: a conversion
+// that is elided and an unpack that is not materialized stand for what they
+// read.
+func (p *plan) operand(a ssa.Value, i int, in *ssa.Instr) ssa.Value {
+	t, ok := a.(*ssa.Instr)
+	if !ok {
+		return a
+	}
+	if v, ok := p.via[t]; ok {
+		return v
+	}
+	if p.virtual[t] && i == 0 && in.Op == ssa.OpIndex {
+		return resolve(t.Args[0])
+	}
+	return a
 }
 
 // resolve looks through box, which emits nothing: an any slot holds the word
@@ -327,5 +371,6 @@ func (p *plan) stored(v ssa.Value) bool {
 
 func (p *plan) elided(in *ssa.Instr) bool {
 	_, folded := p.folded[in]
-	return in.Op == ssa.OpBox || folded
+	_, via := p.via[in]
+	return in.Op == ssa.OpBox || folded || via
 }

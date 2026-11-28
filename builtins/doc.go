@@ -19,8 +19,13 @@
 // reserved modules, one per operand type:
 //
 //	spry.int    add sub mul floordiv mod pow lshift rshift and or xor neg abs invert clamp62
-//	            eq ne lt le gt ge str parse hash tofloat truediv
-//	spry.str    len print write repr
+//	            eq ne lt le gt ge str parse hash tofloat truediv index
+//	spry.str    len print write repr index slice contains mul chr chars split join replace
+//	            startswith endswith find strindex count center ljust rjust zfill upper lower
+//	            capitalize title strip lstrip rstrip isdigit isalpha isspace
+//	spry.seq    slice add mul eq contains count index pop insert extend reverse unpack
+//	spry.repr   value
+//	spry.fmt    int float str
 //	spry.float  str truediv floordiv mod pow toint
 //	spry.bool   str
 //	spry.none   str

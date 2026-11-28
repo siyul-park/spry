@@ -1,0 +1,65 @@
+package compiler
+
+import (
+	"github.com/siyul-park/spry/ssa"
+)
+
+// lookThrough finds the values that need no code of their own because every
+// user reads through them: the int conversion of a narrowed index, which
+// ARRAY_GET takes as the i32 itself, and the unpack whose items are read one
+// by one from the sequence.
+func (p *plan) lookThrough() {
+	total := map[*ssa.Instr]int{}
+	index := map[*ssa.Instr]int{} // uses as the index operand of a list or tuple
+	items := map[*ssa.Instr]int{} // uses as the sequence of an index by a constant
+	note := func(v ssa.Value, m map[*ssa.Instr]int) {
+		if d, ok := resolve(v).(*ssa.Instr); ok {
+			m[d]++
+		}
+	}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			for i, a := range in.Args {
+				note(a, total)
+				if (in.Op == ssa.OpIndex || in.Op == ssa.OpSetIndex) && i == 1 && arrayLike(staticType(in.Args[0])) {
+					note(a, index)
+				}
+				if in.Op == ssa.OpIndex && i == 0 {
+					if _, ok := intConst(in.Args[1]); ok {
+						note(a, items)
+					}
+				}
+			}
+			for _, e := range in.Succs {
+				for _, a := range e.Args {
+					note(a, total)
+				}
+			}
+			if in.Except != nil {
+				for _, a := range in.Except.Args {
+					note(a, total)
+				}
+			}
+		}
+	}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			switch in.Op {
+			case ssa.OpI322Int, ssa.OpI642Int:
+				if total[in] > 0 && total[in] == index[in] {
+					p.via[in] = resolve(in.Args[0])
+				}
+			case ssa.OpUnpack:
+				if t := staticType(in.Args[0]); arrayLike(t) && total[in] > 0 && total[in] == items[in] {
+					p.virtual[in] = true
+				}
+			}
+		}
+	}
+}
+
+// arrayLike reports whether values of t are minivm arrays of their items
+// that code indexes directly: lists and variadic tuples.
+func arrayLike(t ssa.Type) bool {
+	return !t.Nullable && (t.Kind == ssa.KindList || t.Kind == ssa.KindTuple && t.Variadic)
+}

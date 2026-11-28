@@ -23,6 +23,8 @@ func TestFunctionType(t *testing.T) {
 	}{
 		{"scalars", builtins.Signature{Params: []string{"int", "f64", "i1", "str"}, Result: "int"},
 			&types.FunctionType{Params: []types.Type{types.TypeAny(), types.TypeF64(), types.TypeI1(), types.TypeString()}, Returns: []types.Type{types.TypeAny()}}, false},
+		{"i32 and any", builtins.Signature{Params: []string{"i32", "any"}, Result: "any"},
+			&types.FunctionType{Params: []types.Type{types.TypeI32(), types.TypeAny()}, Returns: []types.Type{types.TypeAny()}}, false},
 		{"none result", builtins.Signature{Params: []string{"str"}, Result: "none"},
 			&types.FunctionType{Params: []types.Type{types.TypeString()}}, false},
 		{"unmapped parameter", builtins.Signature{Params: []string{"list<str>"}, Result: "none"}, nil, true},

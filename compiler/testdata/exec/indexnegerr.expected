@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "indexnegerr.py", line 2, in <module>
+    print(xs[-4])
+IndexError: list index out of range

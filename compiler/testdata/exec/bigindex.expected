@@ -1,0 +1,6 @@
+3 1
+exit: 1
+Traceback (most recent call last):
+  File "bigindex.py", line 4, in <module>
+    print(xs[n])
+IndexError: cannot fit 'int' into an index-sized integer

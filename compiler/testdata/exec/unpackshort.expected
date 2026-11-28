@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "unpackshort.py", line 1, in <module>
+    a, b, c = [1, 2]
+ValueError: not enough values to unpack (expected 3, got 2)

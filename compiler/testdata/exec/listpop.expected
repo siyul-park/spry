@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "listpop.py", line 3, in <module>
+    xs.pop()
+IndexError: pop from empty list

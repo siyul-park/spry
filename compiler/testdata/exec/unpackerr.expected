@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "unpackerr.py", line 1, in <module>
+    a, b = [1, 2, 3]
+ValueError: too many values to unpack (expected 2, got 3)

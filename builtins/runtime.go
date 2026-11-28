@@ -63,6 +63,10 @@ func NewRuntime(stdout io.Writer) *Runtime {
 	r.registerInt()
 	r.registerFloat()
 	r.registerStr()
+	r.registerSeq()
+	r.registerRepr()
+	r.registerStrMethods()
+	r.registerFormat()
 	return r
 }
 
@@ -115,6 +119,10 @@ func vmType(t string) (types.Type, error) {
 		return types.TypeI1(), nil
 	case "str":
 		return types.TypeString(), nil
+	case "i32":
+		return types.TypeI32(), nil
+	case "any":
+		return types.TypeAny(), nil
 	}
 	return nil, fmt.Errorf("builtins: no minivm type for %q", t)
 }

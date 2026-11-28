@@ -1,0 +1,6 @@
+b
+exit: 1
+Traceback (most recent call last):
+  File "stridx.py", line 3, in <module>
+    print(s[3])
+IndexError: string index out of range

@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "assignerr.py", line 2, in <module>
+    xs[3] = 1
+IndexError: list assignment index out of range

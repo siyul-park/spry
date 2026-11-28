@@ -167,11 +167,12 @@ func TestCompile(t *testing.T) {
 
 	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
-			{"list", "x = [1, 2]\nprint(x[0])\n", "list<int>"},
+			{"dict", "x = {1: 2}\nprint(x[1])\n", "dict<int,int>"},
 			{"exception", "raise ValueError('x')\n", "not supported yet"},
 			{"closure", "def f(a):\n    def g():\n        return a\n    return g()\n\nprint(f(1))\n", "closures"},
 			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
-			{"iter loop", "for c in 'ab':\n    print(c)\n", "iter<str>"},
+			{"iter loop", "for k in {1: 2}:\n    print(k)\n", "dict<int,int>"},
+			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
 
@@ -275,6 +276,77 @@ func TestCompile(t *testing.T) {
 		require.Equal(t, 2, strings.Count(body, "select"), "two saturating selects, in the preheader")
 		require.Contains(t, body, "i64.lt_s", "the index compares as i64")
 		require.Equal(t, 1, strings.Count(body, "call"), "the bigint stop is clamped by the host")
+	})
+}
+
+func TestCompileContainers(t *testing.T) {
+	t.Run("zero cost: a loop over list<f64> has no boxing and no host call", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[float]) -> float:\n    s = 0.0\n    for x in xs:\n        s += x * x\n    return s\n\nprint(f([1.5]))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "array.get")
+		require.Contains(t, body, "array.len")
+		require.Contains(t, body, "f64.mul")
+		require.NotContains(t, body, "ref.")
+		require.NotContains(t, body, "call", "no host call per iteration")
+	})
+
+	t.Run("zero cost: a loop over list<int> calls the host only on the slow path of the add", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[int]) -> int:\n    t = 0\n    for x in xs:\n        t += x\n    return t\n\nprint(f([1]))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		hot := body[:strings.Index(body, "return")]
+		require.Contains(t, hot, "array.get")
+		require.NotContains(t, hot, "call", "the iteration has no host call; the add's slow path is after the return")
+		require.Equal(t, 1, strings.Count(body, "call"))
+	})
+
+	t.Run("zero cost: a narrowed index is the operand of ARRAY_GET", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[float]) -> float:\n    s = 0.0\n    for i in range(10):\n        s += xs[i]\n    return s\n\nprint(f([1.0] * 10))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "array.get")
+		require.Contains(t, body, "select", "a negative index is normalized without a branch")
+		require.NotContains(t, body, "ref.")
+		require.NotContains(t, body, "i64.")
+		require.NotContains(t, body, "call")
+	})
+
+	t.Run("zero cost: unpacking a list reads the items from the list", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[float]) -> float:\n    a, b = xs\n    return a + b\n\nprint(f([1.0, 2.0]))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.Equal(t, 2, strings.Count(body, "array.get"))
+		require.NotContains(t, body, "struct.new")
+		require.NotContains(t, body, "array.new")
+	})
+
+	t.Run("a fixed tuple is a struct", func(t *testing.T) {
+		out := asm0(t, "def f(a: int, b: str):\n    t = (a, b)\n    return t[1]\n\nprint(f(1, 'x'))\n")
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "struct.new")
+		require.Contains(t, body, "struct.get")
+	})
+
+	t.Run("a list index records the IndexError a VM trap stands for", func(t *testing.T) {
+		p, err := compiler.Compile(optimized(t, "m.py", "xs = [1]\nxs[0] = xs[0]\n", 2), compiler.WithLevel(2))
+		require.NoError(t, err)
+
+		var got []interp.Trap
+		for _, s := range p.Sources {
+			if s.Trap != interp.TrapNone {
+				got = append(got, s.Trap)
+			}
+		}
+		require.ElementsMatch(t, []interp.Trap{interp.TrapListIndex, interp.TrapListAssign}, got)
+	})
+
+	t.Run("a str iterates over its code points through an array", func(t *testing.T) {
+		out := asm0(t, "for c in 'añ':\n    print(c)\n")
+
+		require.Contains(t, out, "string.encode_utf32")
+		require.Contains(t, out, "array.get")
 	})
 }
 

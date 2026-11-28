@@ -49,6 +49,7 @@ func (r *Runtime) registerInt() {
 	r.unary("abs", func(x *big.Int) (*big.Int, error) { return x.Abs(x), nil })
 	r.unary("invert", func(x *big.Int) (*big.Int, error) { return x.Not(x), nil })
 	r.unary("clamp62", clamp62)
+	r.unary("index", func(x *big.Int) (*big.Int, error) { return nil, errIndexSize })
 	r.compare("eq", func(c int) bool { return c == 0 })
 	r.compare("ne", func(c int) bool { return c != 0 })
 	r.compare("lt", func(c int) bool { return c < 0 })

@@ -190,6 +190,11 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 		l.emit(instr.UNREACHABLE)
 	case ssa.OpRaise, ssa.OpReraise:
 		l.unsupported(in, "exceptions")
+	case ssa.OpUnpack:
+		if in.Except != nil {
+			l.unsupported(in, "exception edges")
+		}
+		l.unpack(in)
 	default:
 		if in.Except != nil {
 			l.unsupported(in, "exception edges")

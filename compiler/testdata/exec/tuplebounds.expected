@@ -1,0 +1,8 @@
+2
+exit: 1
+Traceback (most recent call last):
+  File "tuplebounds.py", line 5, in <module>
+    print(f((1, 2), 2))
+  File "tuplebounds.py", line 2, in f
+    return t[i]
+IndexError: tuple index out of range

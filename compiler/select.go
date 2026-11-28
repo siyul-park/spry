@@ -82,16 +82,39 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.push(in.Args[1])
 		l.emit(instr.STRING_CONCAT)
 	case ssa.OpLen:
-		if staticType(in.Args[0]).Kind != ssa.KindStr {
-			l.unsupported(in, "len of "+staticType(in.Args[0]).String())
-		}
-		l.push(in.Args[0])
-		l.hostCall("spry.str", "len", sigStrLen)
+		l.length(in)
 	case ssa.OpFormat:
-		if s, ok := resolve(in.Args[1]).(*ssa.Const); !ok || s.Value != ast.Str("") {
-			l.unsupported(in, "format spec")
+		s, ok := resolve(in.Args[1]).(*ssa.Const)
+		if !ok || !isStrConst(s) {
+			l.unsupported(in, "format with a computed spec")
 		}
-		l.toStr(in.Args[0])
+		if spec := string(s.Value.(ast.Str)); spec != "" {
+			l.formatSpec(in, spec)
+		} else {
+			l.toStr(in.Args[0])
+		}
+	case ssa.OpNewList, ssa.OpNewTuple:
+		l.newItems(in)
+	case ssa.OpIndex:
+		l.index(in)
+	case ssa.OpSetIndex:
+		l.setIndex(in)
+	case ssa.OpAppend:
+		l.appendItem(in)
+	case ssa.OpSlice:
+		l.slice(in)
+	case ssa.OpIn, ssa.OpNotIn:
+		l.contains(in)
+	case ssa.OpCast:
+		l.cast(in)
+	case ssa.OpUnbox:
+		l.unbox(in)
+	case ssa.OpIter:
+		l.iter(in)
+	case ssa.OpNext:
+		l.next(in)
+	case ssa.OpCurrent:
+		l.current(in)
 	case ssa.OpCall:
 		l.call(in)
 	case ssa.OpLoadGlobal:
@@ -241,6 +264,11 @@ func (l *lowerer) toStr(v ssa.Value) {
 		l.hostCall("spry.bool", "str", sigBoolStr)
 	case ssa.KindNone:
 		l.hostCall("spry.none", "str", sigNoneStr)
+	case ssa.KindList, ssa.KindTuple:
+		if t := staticType(v); t.Nullable {
+			gen("%s: str() of %s is not supported yet", qualified(l.f), t)
+		}
+		l.reprContainer(v)
 	default:
 		gen("%s: str() of %s is not supported yet", qualified(l.f), staticType(v))
 	}
@@ -260,4 +288,9 @@ func (l *lowerer) call(in *ssa.Instr) {
 		l.push(a)
 	}
 	l.callConst(l.u.byFunc[callee].shell)
+}
+
+func isStrConst(c *ssa.Const) bool {
+	_, ok := c.Value.(ast.Str)
+	return ok
 }

@@ -1,0 +1,6 @@
+3
+exit: 1
+Traceback (most recent call last):
+  File "indexerr.py", line 4, in <module>
+    print(xs[i])
+IndexError: list index out of range

@@ -1,0 +1,179 @@
+package builtins
+
+import (
+	"strings"
+
+	"github.com/siyul-park/minivm/interp"
+	"github.com/siyul-park/minivm/types"
+)
+
+// shape is a parsed IR type: just what repr needs.
+type shape struct {
+	kind     string // int f64 i1 str none any list tuple
+	elems    []*shape
+	variadic bool
+	nullable bool
+}
+
+const modRepr = "spry.repr"
+
+var anyShape = &shape{kind: "any"}
+
+// registerRepr binds the repr and str of lists and tuples: the compiler passes
+// the IR type of the operand as text, because a list and a variadic tuple are
+// both arrays.
+func (r *Runtime) registerRepr() {
+	r.register(modRepr, "value", Signature{[]string{"any", "str"}, "str"}, func(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+		desc, err := strOf(vm, p[1])
+		if err != nil {
+			return nil, err
+		}
+		s, err := reprOf(vm, p[0], desc)
+		if err != nil {
+			return nil, err
+		}
+		return strResult(vm, s)
+	})
+}
+
+// reprOf is repr() of w, a value of the IR type desc.
+func reprOf(vm *interp.Interpreter, w types.Boxed, desc string) (string, error) {
+	return reprShape(vm, w, parseShape(desc))
+}
+
+// parseShape reads an IR type such as `list<tuple<int,str>>` or `tuple<int...>`.
+func parseShape(s string) *shape {
+	sh, _ := parseShapeAt(s)
+	return sh
+}
+
+func parseShapeAt(s string) (*shape, string) {
+	end := strings.IndexAny(s, "<>,.?")
+	if end < 0 {
+		end = len(s)
+	}
+	sh := &shape{kind: s[:end]}
+	rest := s[end:]
+	if strings.HasPrefix(rest, "<") {
+		rest = rest[1:]
+		for rest != "" && rest[0] != '>' {
+			var e *shape
+			e, rest = parseShapeAt(rest)
+			sh.elems = append(sh.elems, e)
+			if strings.HasPrefix(rest, "...") {
+				sh.variadic, rest = true, rest[3:]
+			}
+			rest = strings.TrimPrefix(rest, ",")
+		}
+		rest = strings.TrimPrefix(rest, ">")
+	}
+	if strings.HasPrefix(rest, "?") {
+		sh.nullable, rest = true, rest[1:]
+	}
+	switch sh.kind {
+	case "int", "f64", "i1", "str", "none", "list", "tuple":
+	default:
+		sh.kind, sh.elems = "any", nil
+	}
+	return sh, rest
+}
+
+func reprShape(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error) {
+	if w.Kind() == types.KindRef && w.Ref() == 0 {
+		return "None", nil
+	}
+	switch sh.kind {
+	case "none":
+		return "None", nil
+	case "f64":
+		if w.Kind() != types.KindF64 {
+			return "", ErrOperand
+		}
+		return FormatFloat(w.F64()), nil
+	case "i1":
+		return boolText(w.Bool()), nil
+	case "int":
+		x, err := Int(vm, w)
+		if err != nil {
+			return "", err
+		}
+		return x.String(), nil
+	case "str":
+		s, err := strOf(vm, w)
+		return reprStr(s), err
+	case "list":
+		return reprItems(vm, w, "[", "]", sh, false)
+	case "tuple":
+		return reprItems(vm, w, "(", ")", sh, true)
+	}
+	return reprDynamic(vm, w)
+}
+
+// reprDynamic is repr of a word of unknown type: an array is a list and a
+// struct a tuple.
+func reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
+	switch w.Kind() {
+	case types.KindF64:
+		return FormatFloat(w.F64()), nil
+	case types.KindI1:
+		return boolText(w.Bool()), nil
+	case types.KindI32:
+		return reprShape(vm, types.BoxI64(int64(w.I32())), &shape{kind: "int"})
+	case types.KindI64:
+		return reprShape(vm, w, &shape{kind: "int"})
+	}
+	if w.Kind() != types.KindRef {
+		return "", ErrOperand
+	}
+	v, err := vm.Load(w.Ref())
+	if err != nil {
+		return "", err
+	}
+	switch v := v.(type) {
+	case types.String:
+		return reprStr(string(v)), nil
+	case types.I64, *Bigint:
+		return reprShape(vm, w, &shape{kind: "int"})
+	case *types.Struct:
+		return reprItems(vm, w, "(", ")", anyShape, true)
+	}
+	return reprItems(vm, w, "[", "]", anyShape, false)
+}
+
+func reprItems(vm *interp.Interpreter, w types.Boxed, open, close string, sh *shape, tuple bool) (string, error) {
+	_, ws, err := seqOf(vm, w)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString(open)
+	for i := 0; i < ws.n; i++ {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		e := anyShape
+		switch {
+		case tuple && !sh.variadic && i < len(sh.elems):
+			e = sh.elems[i]
+		case len(sh.elems) > 0 && (!tuple || sh.variadic):
+			e = sh.elems[0]
+		}
+		s, err := reprShape(vm, ws.at(i), e)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(s)
+	}
+	if tuple && ws.n == 1 {
+		b.WriteString(",")
+	}
+	b.WriteString(close)
+	return b.String(), nil
+}
+
+func boolText(b bool) string {
+	if b {
+		return "True"
+	}
+	return "False"
+}

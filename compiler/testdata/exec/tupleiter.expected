@@ -1,0 +1,8 @@
+6 2.0 5 4
+exit: 1
+Traceback (most recent call last):
+  File "tupleiter.py", line 17, in <module>
+    print(h([1], 5))
+  File "tupleiter.py", line 14, in h
+    return xs[i]
+IndexError: list index out of range

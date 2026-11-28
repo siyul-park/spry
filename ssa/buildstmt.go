@@ -39,7 +39,9 @@ func (f *fbuild) stmt(st ast.Stmt) {
 	case *ast.While:
 		f.whileStmt(st)
 	case *ast.For:
-		f.forStmt(st)
+		if !f.countedFor(st) {
+			f.forStmt(st)
+		}
 	case *ast.Break:
 		if n := len(f.loops); n > 0 {
 			f.leave(f.loops[n-1].depth, f.loops[n-1].brk, nil)
@@ -119,6 +121,28 @@ func (f *fbuild) forStmt(st *ast.For) {
 	f.stmts(st.OrElse)
 	f.jump(exit)
 	f.merge(exit)
+}
+
+// countedFor lowers a for over range(...) as a counted loop, and reports
+// whether the iterable is one.
+func (f *fbuild) countedFor(st *ast.For) bool {
+	c, ok := f.rangeLoop(st.Iter)
+	if !ok {
+		return false
+	}
+	exit := f.newBlock()
+	if c.head != nil {
+		f.assign(st.Target, c.cur, nil)
+		f.loops = append(f.loops, &loopCtx{brk: exit, cont: c.next, depth: len(f.regions)})
+		f.stmts(st.Body)
+		f.loops = f.loops[:len(f.loops)-1]
+		c.finish(f)
+		f.start(c.done)
+		f.stmts(st.OrElse)
+		f.jump(exit)
+	}
+	f.merge(exit)
+	return true
 }
 
 func (f *fbuild) assignStmt(st *ast.Assign) {

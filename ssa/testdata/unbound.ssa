@@ -59,23 +59,24 @@ b0:
 
 func @late() -> int source "late" {
 b0:
-  %0 = call @builtins:range(0, 0, 1) : iter<int>
-  jump b1(False, undef:int)
-b1(%p0: i1, %p1: int):
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(0, False, undef:int)
+b1(%p0: int, %p1: i1, %p2: int):
+  %0 = lt %p0, 0 : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  jump b1(True, %2)
+  jump b3
 b3:
-  jump b4
+  %1 = add %p0, 1 : int
+  jump b1(%1, True, %p0)
 b4:
-  br %p0, b5, b6
+  jump b5
 b5:
-  ret %p1
+  br %p1, b6, b7
 b6:
-  %3 = call @builtins:UnboundLocalError("name 'i' is not bound") : @UnboundLocalError
-  raise %3
+  ret %p2
+b7:
+  %2 = call @builtins:UnboundLocalError("name 'i' is not bound") : @UnboundLocalError
+  raise %2
 }
 
 module builtins
@@ -83,7 +84,5 @@ module builtins
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 
 extern func @UnboundLocalError(%msg: str) -> @UnboundLocalError source "UnboundLocalError"
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 entry @__main__:<module>

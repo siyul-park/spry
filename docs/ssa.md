@@ -69,7 +69,7 @@ Notation: `%v = op operands : type`. Every instruction that defines a value prin
 
 Operations on typed values never dispatch at runtime. The builder picks the specific instruction from `types.Info`; only the `dyn*` operations work on `any`.
 
-Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variants. Planned for P3 (ADR 0015): the `intrange` pass of `optimize` retypes bounded `int` values to the machine types `i32` and `i64` with conversions `int2i32`, `i322int`, `int2i64`, `i642int`, and the builder lowers `for x in range(...)` to a counted loop. `switch` arrives with P4.
+Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variants. Planned for P3 (ADR 0015): the `intrange` pass of `optimize` retypes bounded `int` values to the machine types `i32` and `i64` with conversions `int2i32`, `i322int`, `int2i64`, `i642int`, and the builder lowers `for x in range(...)` to a counted loop (Lowering Conventions, Counted loops). `switch` arrives with P4.
 
 ## Lowering Conventions
 
@@ -80,7 +80,18 @@ What the builder (`ssa.Build`) emits, which the verifier cannot check but the co
 - **Specializations.** Each `types.Spec` is a function. A function with more than one specialization is named `name#k` (`k` counts in specialization order); `Source` stays the qualified Python name. Two functions with the same qualified name in a module (lambdas) get `$n` suffixes.
 - **Closures and cells.** A variable captured by a nested function lives in a `cell<T>` created by `newcell undef` and passed as a capture parameter. A variable that may be unbound when read has a second `cell<i1>` named `x$bound`; a read of an unbound free variable raises `NameError: cannot access free variable ...`.
 - **Types.** The empty tuple type has `Elems` nil, so it prints and reads back equal. Big integer constants are canonical (`big.Int` normalized), so `Parse(Print(p))` equals `p`.
-- **Iteration.** Every `for`, comprehension and unpacking goes through `iter` / `next` / `current`. An iterator of a class of the program is advanced by calling its `__next__` inside a handler region for `StopIteration`; builtin iterators and generators use the extern or `resume`.
+- **Counted loops.** A `for` statement or comprehension generator whose iterable is a call of the builtin `range` (the name resolves to the builtin, no keywords, one to three arguments of type `int`) has no iterator. The arguments are evaluated once, in order, before the loop. The shape is
+
+  ```text
+  b0:   jump H(start)
+  H(%i: int):   %c = lt %i, stop ; br %c, body, done      (gt for a negative step)
+  body: <assign target from %i> ... jump L
+  L:    %n = add %i, step ; jump H(%n)
+  done: <else clause> ... exit
+  ```
+
+  `H` is the only loop header and `%i` is its first parameter, so `%i` is the induction variable, bounded by `stop` on the body edge and stepped by `step` on the one back edge from the latch `L`; `continue` jumps to `L`, `break` to the exit. Any other parameter of `H` is a Python variable carried around the loop. The target is assigned `%i` on each entry to the body, so after the loop it keeps the last value (unbound if the body never ran). A constant step fixes the comparison (`lt` for positive, `gt` for negative); a step of 0 raises `ValueError: range() arg 3 must not be zero` where `range` is called and no loop is built. A step known only at run time is tested for 0 once before the loop, and the header computes `select (gt step, 0), lt, gt` as its condition. A comprehension over `range` uses the same shape (its `if` conditions branch to `L`); the first generator of a generator expression is passed in as an iterator and keeps `iter`.
+- **Iteration.** Every other `for`, comprehension and unpacking goes through `iter` / `next` / `current`. An iterator of a class of the program is advanced by calling its `__next__` inside a handler region for `StopIteration`; builtin iterators and generators use the extern or `resume`.
 - **Virtual calls and bridges.** A call of an overridable method is a `callmethod` on the slot; every implementation in a slot takes the parameters of the first and returns the join of the results. An override whose IR signature differs is entered through a generated bridge function that converts.
 - **User `__eq__`/`__hash__`.** A container operation whose items are instances of a class that defines `__eq__` or `__hash__` is built as a `dyn*` call (host containers compare by identity), and the site is noted as a fallback.
 - **`finally` and `with`.** The `finally` body is built again for each way out (fall through, `return`, `break`, `continue`, exception); `with` calls `__exit__` from the exception edge and, if the result is truthy, swallows the exception (`jump` to the end) and otherwise `reraise`s it.

@@ -200,83 +200,84 @@ b10:
   %109 = index %107, -1 : str
   storeglobal @last_item, %109
   %110 = newlist : list<list<int>>
-  %111 = call @builtins:range(0, 3, 1) : iter<int>
-  jump b11
-b11:
-  %112 = next %111 : i1
-  br %112, b12, b13
+  jump b11(0)
+b11(%p0: int):
+  %111 = lt %p0, 3 : i1
+  br %111, b12, b14
 b12:
-  %113 = current %111 : int
-  %114 = newlist 0 : list<int>
-  %115 = box %114 : any
-  %116 = call @builtins:list.__mul__(%115, 3) : list<any>
-  %117 = cast %116 : list<int>
-  append %110, %117
-  jump b11
+  %112 = newlist 0 : list<int>
+  %113 = box %112 : any
+  %114 = call @builtins:list.__mul__(%113, 3) : list<any>
+  %115 = cast %114 : list<int>
+  append %110, %115
+  jump b13
 b13:
-  storeglobal @grid, %110
-  %118 = loadglobal @grid : list<list<int>>
-  %119 = index %118, 1 : list<int>
-  setindex %119, 2, 5
-  %120 = newlist : list<str>
-  storeglobal @empty, %120
-  %121 = loadglobal @empty : list<str>
-  append %121, 'a'
-  %122 = loadglobal @xs : list<int>
-  %123 = box %122 : any
-  %124 = call @builtins:tuple(%123) : tuple<int...>
-  storeglobal @t, %124
-  %125 = loadglobal @xs : list<int>
-  %126 = slice %125, None, None, None : list<int>
-  storeglobal @copy, %126
-  %127 = loadglobal @xs : list<int>
-  %128 = box %127 : any
-  %129 = call @builtins:enumerate.__init__(%128, 0) : iter<tuple<int,int>>
-  jump b14
+  %116 = add %p0, 1 : int
+  jump b11(%116)
 b14:
-  %130 = next %129 : i1
-  br %130, b15, b16
+  storeglobal @grid, %110
+  %117 = loadglobal @grid : list<list<int>>
+  %118 = index %117, 1 : list<int>
+  setindex %118, 2, 5
+  %119 = newlist : list<str>
+  storeglobal @empty, %119
+  %120 = loadglobal @empty : list<str>
+  append %120, 'a'
+  %121 = loadglobal @xs : list<int>
+  %122 = box %121 : any
+  %123 = call @builtins:tuple(%122) : tuple<int...>
+  storeglobal @t, %123
+  %124 = loadglobal @xs : list<int>
+  %125 = slice %124, None, None, None : list<int>
+  storeglobal @copy, %125
+  %126 = loadglobal @xs : list<int>
+  %127 = box %126 : any
+  %128 = call @builtins:enumerate.__init__(%127, 0) : iter<tuple<int,int>>
+  jump b15
 b15:
-  %131 = current %129 : tuple<int,int>
-  %132 = index %131, 0 : int
-  storeglobal @i, %132
-  %133 = index %131, 1 : int
-  storeglobal @v, %133
-  %134 = loadglobal @n : int
-  %135 = loadglobal @i : int
-  %136 = loadglobal @v : int
-  %137 = mul %135, %136 : int
-  %138 = add %134, %137 : int
-  storeglobal @n, %138
-  jump b14
+  %129 = next %128 : i1
+  br %129, b16, b17
 b16:
-  jump b17
+  %130 = current %128 : tuple<int,int>
+  %131 = index %130, 0 : int
+  storeglobal @i, %131
+  %132 = index %130, 1 : int
+  storeglobal @v, %132
+  %133 = loadglobal @n : int
+  %134 = loadglobal @i : int
+  %135 = loadglobal @v : int
+  %136 = mul %134, %135 : int
+  %137 = add %133, %136 : int
+  storeglobal @n, %137
+  jump b15
 b17:
-  %139 = loadglobal @xs : list<int>
-  %140 = box %139 : any
-  %141 = loadglobal @copy : list<int>
-  %142 = box %141 : any
-  %143 = call @builtins:zip.__new__#1(%140, %142) : iter<tuple<int,int>>
   jump b18
 b18:
-  %144 = next %143 : i1
-  br %144, b19, b20
+  %138 = loadglobal @xs : list<int>
+  %139 = box %138 : any
+  %140 = loadglobal @copy : list<int>
+  %141 = box %140 : any
+  %142 = call @builtins:zip.__new__#1(%139, %141) : iter<tuple<int,int>>
+  jump b19
 b19:
-  %145 = current %143 : tuple<int,int>
-  %146 = index %145, 0 : int
-  storeglobal @a, %146
-  %147 = index %145, 1 : int
-  storeglobal @b, %147
-  %148 = loadglobal @n : int
-  %149 = loadglobal @a : int
-  %150 = loadglobal @b : int
-  %151 = sub %149, %150 : int
-  %152 = add %148, %151 : int
-  storeglobal @n, %152
-  jump b18
+  %143 = next %142 : i1
+  br %143, b20, b21
 b20:
-  jump b21
+  %144 = current %142 : tuple<int,int>
+  %145 = index %144, 0 : int
+  storeglobal @a, %145
+  %146 = index %144, 1 : int
+  storeglobal @b, %146
+  %147 = loadglobal @n : int
+  %148 = loadglobal @a : int
+  %149 = loadglobal @b : int
+  %150 = sub %148, %149 : int
+  %151 = add %147, %150 : int
+  storeglobal @n, %151
+  jump b19
 b21:
+  jump b22
+b22:
   ret
 }
 
@@ -313,8 +314,6 @@ extern func @list(%a: any) -> list<str> source "list"
 extern func @set.add(%self: any, %element: any) -> none source "set.add"
 
 extern func @set.discard(%self: any, %element: any) -> none source "set.discard"
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 extern func @tuple(%a: any) -> tuple<int...> source "tuple"
 

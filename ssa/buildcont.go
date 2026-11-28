@@ -280,6 +280,25 @@ func (f *fbuild) dynMethod(recv Value, name string, args ...Value) Value {
 	return f.val(OpDynCall, tyAny, vals...)
 }
 
+// compCounted runs the generators from i on as the counted loop c over range,
+// which replaces iter, next and current.
+func (f *fbuild) compCounted(gens []*ast.Comprehension, i int, emit func(), c *counter) {
+	if c.head == nil {
+		f.merge(c.done)
+		return
+	}
+	f.assign(gens[i].Target, c.cur, nil)
+	for _, cond := range gens[i].Ifs {
+		pass := f.newBlock()
+		f.cond(cond, pass, c.next)
+		f.seal(pass)
+		f.start(pass)
+	}
+	f.compLoop(gens, i+1, emit)
+	c.finish(f)
+	f.merge(c.done)
+}
+
 // compLoop runs the generators from i on, and emit for each combination of
 // their items that passes the conditions.
 func (f *fbuild) compLoop(gens []*ast.Comprehension, i int, emit func()) {
@@ -292,6 +311,12 @@ func (f *fbuild) compLoop(gens []*ast.Comprehension, i int, emit func()) {
 	it := f.preIter
 	if i == 0 {
 		f.preIter = nil
+	}
+	if it == nil {
+		if c, ok := f.rangeLoop(g.Iter); ok {
+			f.compCounted(gens, i, emit, c)
+			return
+		}
 	}
 	if i > 0 || it == nil {
 		it = f.iterValue(types.Site{Node: g.Iter, Kind: types.SiteIter}, f.expr(g.Iter), item)

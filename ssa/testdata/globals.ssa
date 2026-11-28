@@ -31,23 +31,24 @@ b2:
   storeglobal @LIMIT, 3
   storeglobal @label, 'n'
   %1 = loadglobal @LIMIT : int
-  %2 = call @builtins:range(0, %1, 1) : iter<int>
-  jump b3
-b3:
-  %3 = next %2 : i1
-  br %3, b4, b5
+  jump b3(0)
+b3(%p0: int):
+  %2 = lt %p0, %1 : i1
+  br %2, b4, b6
 b4:
-  %4 = current %2 : int
-  storeglobal @i, %4
-  %5 = loadglobal @i : int
-  %6 = call @bump(%5) : int
-  jump b3
+  storeglobal @i, %p0
+  %3 = loadglobal @i : int
+  %4 = call @bump(%3) : int
+  jump b5
 b5:
-  jump b6
+  %5 = add %p0, 1 : int
+  jump b3(%5)
 b6:
-  %7 = call @show() : str
-  %8 = call @builtins:NameError("name '__name__' is not defined") : @NameError
-  raise %8
+  jump b7
+b7:
+  %6 = call @show() : str
+  %7 = call @builtins:NameError("name '__name__' is not defined") : @NameError
+  raise %7
 }
 
 func @bump(%by: int) -> int source "bump" {
@@ -69,8 +70,6 @@ b0:
 }
 
 module builtins
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 

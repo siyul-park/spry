@@ -170,7 +170,7 @@ func TestCompile(t *testing.T) {
 			{"exception", "raise ValueError('x')\n", "not supported yet"},
 			{"closure", "def f(a):\n    def g():\n        return a\n    return g()\n\nprint(f(1))\n", "closures"},
 			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
-			{"range loop", "for i in range(3):\n    print(i)\n", "iter<int>"},
+			{"iter loop", "for c in 'ab':\n    print(c)\n", "iter<str>"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
 

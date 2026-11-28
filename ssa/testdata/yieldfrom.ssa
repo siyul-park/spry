@@ -23,20 +23,21 @@ b2:
 
 func @inner(%n: int) -> int yield int send none source "inner" {
 b0:
-  %0 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %0 = lt %p0, %n : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  %3 = yield %2 : none
-  jump b1
+  %1 = yield %p0 : none
+  jump b3
 b3:
-  jump b4
+  %2 = add %p0, 1 : int
+  jump b1(%2)
 b4:
-  %4 = mul %n, 10 : int
-  ret %4
+  jump b5
+b5:
+  %3 = mul %n, 10 : int
+  ret %3
 }
 
 func @outer(%n: int) -> none yield int send any source "outer" {

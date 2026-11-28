@@ -43,22 +43,23 @@ b2:
 func @squares(%n: int) -> list<int> source "squares" {
 b0:
   %0 = newlist : list<int>
-  %1 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %2 = next %1 : i1
-  br %2, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %1 = lt %p0, %n : i1
+  br %1, b2, b4
 b2:
-  %3 = current %1 : int
-  %4 = mod %3, 2 : int
-  %5 = eq %4, 0 : i1
-  br %5, b4, b1
+  %2 = mod %p0, 2 : int
+  %3 = eq %2, 0 : i1
+  br %3, b5, b3
 b3:
-  ret %0
+  %4 = add %p0, 1 : int
+  jump b1(%4)
 b4:
-  %6 = mul %3, %3 : int
-  append %0, %6
-  jump b1
+  ret %0
+b5:
+  %5 = mul %p0, %p0 : int
+  append %0, %5
+  jump b3
 }
 
 func @pairs(%xs: list<int>, %ys: list<int>) -> list<tuple<int,int>> source "pairs" {
@@ -95,17 +96,18 @@ b7:
 func @table(%n: int) -> dict<int,str> source "table" {
 b0:
   %0 = newdict : dict<int,str>
-  %1 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %2 = next %1 : i1
-  br %2, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %1 = lt %p0, %n : i1
+  br %1, b2, b4
 b2:
-  %3 = current %1 : int
-  %4 = format %3, '' : str
-  setindex %0, %3, %4
-  jump b1
+  %2 = format %p0, '' : str
+  setindex %0, %p0, %2
+  jump b3
 b3:
+  %3 = add %p0, 1 : int
+  jump b1(%3)
+b4:
   ret %0
 }
 
@@ -129,28 +131,30 @@ b3:
 func @nested(%n: int) -> list<list<int>> source "nested" {
 b0:
   %0 = newlist : list<list<int>>
-  %1 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %2 = next %1 : i1
-  br %2, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %1 = lt %p0, %n : i1
+  br %1, b2, b4
 b2:
-  %3 = current %1 : int
-  %4 = newlist : list<int>
-  %5 = call @builtins:range(0, %3, 1) : iter<int>
-  jump b4
+  %2 = newlist : list<int>
+  jump b5(0)
 b3:
-  ret %0
+  %3 = add %p0, 1 : int
+  jump b1(%3)
 b4:
-  %6 = next %5 : i1
-  br %6, b5, b6
-b5:
-  %7 = current %5 : int
-  append %4, %7
-  jump b4
+  ret %0
+b5(%p1: int):
+  %4 = lt %p1, %p0 : i1
+  br %4, b6, b8
 b6:
-  append %0, %4
-  jump b1
+  append %2, %p1
+  jump b7
+b7:
+  %5 = add %p1, 1 : int
+  jump b5(%5)
+b8:
+  append %0, %2
+  jump b3
 }
 
 func @total(%xs: list<int>) -> int source "total" {
@@ -211,21 +215,22 @@ func @capture(%n: int) -> int source "capture" {
 b0:
   %0 = newlist : list<func() -> int>
   %1 = newcell undef:int : cell<int>
-  %2 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %3 = next %2 : i1
-  br %3, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %2 = lt %p0, %n : i1
+  br %2, b2, b4
 b2:
-  %4 = current %2 : int
-  storecell %1, %4
-  %5 = makeclosure @capture.<locals>.listcomp.<locals>.<lambda> [%1] : func() -> int
-  append %0, %5
-  jump b1
+  storecell %1, %p0
+  %3 = makeclosure @capture.<locals>.listcomp.<locals>.<lambda> [%1] : func() -> int
+  append %0, %3
+  jump b3
 b3:
-  %6 = index %0, 0 : func() -> int
-  %7 = callclosure %6() : int
-  ret %7
+  %4 = add %p0, 1 : int
+  jump b1(%4)
+b4:
+  %5 = index %0, 0 : func() -> int
+  %6 = callclosure %5() : int
+  ret %6
 }
 
 func @capture.<locals>.listcomp.<locals>.<lambda>() [%i: cell<int>] -> int source "capture.<locals>.listcomp.<locals>.<lambda>" {
@@ -237,8 +242,6 @@ b0:
 module builtins
 
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 extern func @set.add(%a: set<int>, %b: int) -> none source "set.add"
 

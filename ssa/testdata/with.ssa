@@ -127,68 +127,69 @@ b6:
 
 func @leave(%log: list<any>, %n: int) -> list<any>? source "leave" {
 b0:
-  %0 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1
-b1:
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(0)
+b1(%p0: int):
+  %0 = lt %p0, %n : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  %3 = alloc @__main__.Ctx : @__main__.Ctx
-  %4 = call @Ctx.__init__(%3, %log) : none
-  %5 = call @Ctx.__enter__(%3) : @__main__.Ctx
-  %6 = eq %2, 1 : i1
-  br %6, b6, b7
+  %1 = alloc @__main__.Ctx : @__main__.Ctx
+  %2 = call @Ctx.__init__(%1, %log) : none
+  %3 = call @Ctx.__enter__(%1) : @__main__.Ctx
+  %4 = eq %p0, 1 : i1
+  br %4, b7, b8
 b3:
-  jump b4
+  %5 = add %p0, 1 : int
+  jump b1(%5)
 b4:
-  %7 = alloc @__main__.Ctx : @__main__.Ctx
-  %8 = call @Ctx.__init__(%7, %log) : none
-  %9 = call @Ctx.__enter__(%7) : @__main__.Ctx
-  %10 = cast %log : list<any>? -> normal b17, except b14
-b5:
-  jump b1
-b6:
-  jump b9
-b7:
-  jump b8
-b8:
-  %11 = eq %2, 3 : i1
-  br %11, b10, b11
-b9:
-  %12 = call @Ctx.__exit__#0(%3, None, None, None) : i1
-  jump b1
-b10:
-  jump b13
-b11:
-  jump b12
-b12:
-  %13 = box %2 : any
-  append %log, %13
-  %14 = call @Ctx.__exit__#0(%3, None, None, None) : i1
   jump b5
+b5:
+  %6 = alloc @__main__.Ctx : @__main__.Ctx
+  %7 = call @Ctx.__init__(%6, %log) : none
+  %8 = call @Ctx.__enter__(%6) : @__main__.Ctx
+  %9 = cast %log : list<any>? -> normal b18, except b15
+b6:
+  jump b3
+b7:
+  jump b10
+b8:
+  jump b9
+b9:
+  %10 = eq %p0, 3 : i1
+  br %10, b11, b12
+b10:
+  %11 = call @Ctx.__exit__#0(%1, None, None, None) : i1
+  jump b3
+b11:
+  jump b14
+b12:
+  jump b13
 b13:
-  %15 = call @Ctx.__exit__#0(%3, None, None, None) : i1
-  jump b4
+  %12 = box %p0 : any
+  append %log, %12
+  %13 = call @Ctx.__exit__#0(%1, None, None, None) : i1
+  jump b6
 b14:
-  %16 = landingpad : any
-  jump b15
+  %14 = call @Ctx.__exit__#0(%1, None, None, None) : i1
+  jump b5
 b15:
-  %17 = typeof %16 : any
-  %18 = dyngetattr %16.__traceback__ : any
-  %19 = call @Ctx.__exit__#1(%7, %17, %16, %18) : i1
-  br %19, b19, b20
-b16:
-  ret None:list<any>?
-b17:
-  jump b18
-b18:
-  %20 = call @Ctx.__exit__#0(%7, None, None, None) : i1
-  ret %10
-b19:
+  %15 = landingpad : any
   jump b16
+b16:
+  %16 = typeof %15 : any
+  %17 = dyngetattr %15.__traceback__ : any
+  %18 = call @Ctx.__exit__#1(%6, %16, %15, %17) : i1
+  br %18, b20, b21
+b17:
+  ret None:list<any>?
+b18:
+  jump b19
+b19:
+  %19 = call @Ctx.__exit__#0(%6, None, None, None) : i1
+  ret %9
 b20:
-  reraise %16
+  jump b17
+b21:
+  reraise %15
 }
 
 func @two(%log: list<any>) -> list<any> source "two" {
@@ -229,7 +230,5 @@ module builtins
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 
 extern func @BaseException.__init__(%args: tuple<any...>) -> @ValueError source "BaseException.__init__"
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 entry @__main__:<module>

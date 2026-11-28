@@ -29,73 +29,77 @@ b2:
 
 func @squares(%n: int) -> int source "squares" {
 b0:
-  %0 = call @builtins:range(0, %n, 1) : iter<int>
-  jump b1(0)
-b1(%p0: int):
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(0, 0)
+b1(%p0: int, %p1: int):
+  %0 = lt %p0, %n : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  %3 = mul %2, %2 : int
-  %4 = add %p0, %3 : int
-  jump b1(%4)
+  %1 = mul %p0, %p0 : int
+  %2 = add %p1, %1 : int
+  jump b3
 b3:
-  jump b4
+  %3 = add %p0, 1 : int
+  jump b1(%3, %2)
 b4:
-  ret %p0
+  jump b5
+b5:
+  ret %p1
 }
 
 func @search(%limit: int) -> int source "search" {
 b0:
-  %0 = call @builtins:range(2, %limit, 1) : iter<int>
-  jump b1
-b1:
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(2)
+b1(%p0: int):
+  %0 = lt %p0, %limit : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  %3 = mul %2, %2 : int
-  %4 = gt %3, %limit : i1
-  br %4, b5, b6
+  %1 = mul %p0, %p0 : int
+  %2 = gt %1, %limit : i1
+  br %2, b6, b7
 b3:
-  %5 = neg 1 : int
-  ret %5
+  %3 = add %p0, 1 : int
+  jump b1(%3)
 b4:
-  ret %2
+  %4 = neg 1 : int
+  ret %4
 b5:
-  jump b4
+  ret %p0
 b6:
-  jump b7
+  jump b5
 b7:
-  jump b1
+  jump b8
+b8:
+  jump b3
 }
 
 func @nested() -> int source "nested" {
 b0:
-  %0 = call @builtins:range(1, 4, 1) : iter<int>
-  jump b1(0)
-b1(%p0: int):
-  %1 = next %0 : i1
-  br %1, b2, b3
+  jump b1(1, 0)
+b1(%p0: int, %p1: int):
+  %0 = lt %p0, 4 : i1
+  br %0, b2, b4
 b2:
-  %2 = current %0 : int
-  %3 = call @builtins:range(%2, 4, 2) : iter<int>
-  jump b5(%p0)
+  jump b6(%p0, %p1)
 b3:
-  jump b4
+  %1 = add %p0, 1 : int
+  jump b1(%1, %p3)
 b4:
-  ret %p0
-b5(%p1: int):
-  %4 = next %3 : i1
-  br %4, b6, b7
-b6:
-  %5 = current %3 : int
-  %6 = add %p1, %5 : int
-  jump b5(%6)
+  jump b5
+b5:
+  ret %p1
+b6(%p2: int, %p3: int):
+  %2 = lt %p2, 4 : i1
+  br %2, b7, b9
 b7:
+  %3 = add %p3, %p2 : int
   jump b8
 b8:
-  jump b1(%p1)
+  %4 = add %p2, 2 : int
+  jump b6(%4, %3)
+b9:
+  jump b10
+b10:
+  jump b3
 }
 
 func @text(%s: str) -> int source "text" {
@@ -125,7 +129,5 @@ b7(%p1: int):
 module builtins
 
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
-
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
 
 entry @__main__:<module>

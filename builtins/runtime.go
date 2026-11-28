@@ -31,6 +31,28 @@ type Extern struct {
 
 type hostFunc = func(vm *interp.Interpreter, params []types.Boxed) ([]types.Boxed, error)
 
+// FunctionType returns the minivm type of a function with signature sig: an
+// int is an int word, so it is any. It is an error when a parameter or the
+// result has no scalar mapping yet.
+func FunctionType(sig Signature) (*types.FunctionType, error) {
+	typ := &types.FunctionType{}
+	for _, p := range sig.Params {
+		t, err := vmType(p)
+		if err != nil {
+			return nil, err
+		}
+		typ.Params = append(typ.Params, t)
+	}
+	if sig.Result != "none" {
+		t, err := vmType(sig.Result)
+		if err != nil {
+			return nil, err
+		}
+		typ.Returns = []types.Type{t}
+	}
+	return typ, nil
+}
+
 // NewRuntime returns a Runtime whose print writes to stdout; a nil stdout
 // discards the output.
 func NewRuntime(stdout io.Writer) *Runtime {
@@ -74,28 +96,24 @@ func (r *Runtime) NewInt(vm *interp.Interpreter, x *big.Int) (types.Boxed, error
 }
 
 func (r *Runtime) register(module, name string, sig Signature, fn hostFunc) {
-	typ := &types.FunctionType{}
-	for _, p := range sig.Params {
-		typ.Params = append(typ.Params, vmType(p))
-	}
-	if sig.Result != "none" {
-		typ.Returns = []types.Type{vmType(sig.Result)}
+	typ, err := FunctionType(sig)
+	if err != nil {
+		panic(err)
 	}
 	r.externs[module+"."+name] = Extern{module, name, sig, interp.NewHostFunction(typ, fn)}
 }
 
-// vmType maps an SSA scalar type to the minivm type that holds it; an int is
-// an int word, so it is any.
-func vmType(t string) types.Type {
+// vmType maps an SSA scalar type to the minivm type that holds it.
+func vmType(t string) (types.Type, error) {
 	switch t {
 	case "int":
-		return types.TypeAny()
+		return types.TypeAny(), nil
 	case "f64":
-		return types.TypeF64()
+		return types.TypeF64(), nil
 	case "i1":
-		return types.TypeI1()
+		return types.TypeI1(), nil
 	case "str":
-		return types.TypeString()
+		return types.TypeString(), nil
 	}
-	panic(fmt.Sprintf("builtins: no minivm type for %q", t))
+	return nil, fmt.Errorf("builtins: no minivm type for %q", t)
 }

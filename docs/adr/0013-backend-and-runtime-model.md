@@ -39,7 +39,7 @@ spry optimizes at the SSA level (`optimize`), where Python types are known; then
 
 ### Execution
 
-`interp.New(p, opts...)` links and creates the minivm interpreter; `Run(ctx)` executes `__main__` inside an entry trampoline: a catch-all handler that calls the `excepthook` host function, as `Py_RunMain` does with `PyErr_Print`. `Run` returns nil, `*interp.Exit` (`SystemExit` with its code) or `*interp.Exception` (class, message, traceback; `Format` writes `traceback.py` text). `interp` sets minivm frame and stack limits so that CPython's default recursion limit (1000) holds, and maps frame and stack overflow to `RecursionError`.
+`interp.New(p, opts...)` links and creates the minivm interpreter; `Run(ctx)` executes `__main__` and translates the error of an exception that escapes it on the Go side, as `Py_RunMain` does with `PyErr_Print`; a guest-side catch-all that calls an `excepthook` host function is added when a guest `sys.excepthook` needs it, without changing `Run`'s results. `Run` returns nil, `*interp.Exit` (`SystemExit` with its code) or `*interp.Exception` (class, message, traceback; `Format` writes `traceback.py` text). `interp` sets minivm frame and stack limits so that CPython's default recursion limit (1000) holds, and maps frame and stack overflow to `RecursionError`.
 
 ### Exceptions
 

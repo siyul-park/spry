@@ -14,6 +14,34 @@ import (
 	"github.com/siyul-park/spry/builtins"
 )
 
+func TestFunctionType(t *testing.T) {
+	tests := []struct {
+		name string
+		sig  builtins.Signature
+		want *types.FunctionType
+		err  bool
+	}{
+		{"scalars", builtins.Signature{Params: []string{"int", "f64", "i1", "str"}, Result: "int"},
+			&types.FunctionType{Params: []types.Type{types.TypeAny(), types.TypeF64(), types.TypeI1(), types.TypeString()}, Returns: []types.Type{types.TypeAny()}}, false},
+		{"none result", builtins.Signature{Params: []string{"str"}, Result: "none"},
+			&types.FunctionType{Params: []types.Type{types.TypeString()}}, false},
+		{"unmapped parameter", builtins.Signature{Params: []string{"list<str>"}, Result: "none"}, nil, true},
+		{"unmapped result", builtins.Signature{Result: "list<str>"}, nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := builtins.FunctionType(tt.sig)
+
+			if tt.err {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.True(t, tt.want.Equals(got))
+		})
+	}
+}
+
 func TestRuntime_Lookup(t *testing.T) {
 	rt := builtins.NewRuntime(nil)
 

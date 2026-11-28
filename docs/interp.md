@@ -2,7 +2,7 @@
 
 Package: `interp` (imports `builtins`, `token` and minivm). It is spry's runtime: the program artifact the compiler produces, linking, execution, exceptions and tracebacks, values seen from Go, and monitoring. It plays the roles of CPython's code objects, `Py_RunMain`, `PyErr_Print`, `traceback` and `sys.monitoring`. Files that also import minivm's `interp` alias it `vminterp`.
 
-Status: planned for P3 (docs/roadmap.md). Decisions: ADR 0013 (model), ADR 0014 (source map), ADR 0016 (module ABI), ADR 0017 (monitoring).
+Status: P3 (docs/roadmap.md). Implemented: Program, Interpreter (`New`, `Run`, `Close`) and Errors. Planned: `Call`, `WithModule`, `WithMonitor`, handles, `NewHostModule` and monitoring (the sections below say which). Decisions: ADR 0013 (model), ADR 0014 (source map), ADR 0016 (module ABI), ADR 0017 (monitoring).
 
 ## Program
 
@@ -19,9 +19,31 @@ type Program struct {
 func NewProgram(code *program.Program, funcs []Func, sources []Source, classes []builtins.Class, imports []Import, exports []Export) (*Program, error)
 func (p *Program) Position(fn, ip int) (Func, Source, bool)
 func (p *Program) Print(w io.Writer) error // -X spry.dump=asm
+
+var ErrProgram error
 ```
 
-`NewProgram` is how `compiler` builds the artifact and the only exported signature with a minivm type; it belongs to the compiler boundary, not to the embedding API. It validates that every import and export names a function constant of the declared type and that every source ID in the program's positions names a `Source`. `Func`, `Source`, `Local`, `Label` and `Trap` are defined in ADR 0014; `Import` and `Export` carry `Const`, `Module`, `Name` and `builtins.Signature`.
+`NewProgram` is how `compiler` builds the artifact and the only exported signature with a minivm type; it belongs to the compiler boundary, not to the embedding API. It retains `code` and does not copy it. It returns `ErrProgram` unless:
+
+- every `Func.Const` is `-1` (the top-level code) or a function constant, and no constant is described twice;
+- every `Source.Func` indexes `Funcs`, and every source ID in the positions of the top-level code and of every function constant is 0 or names a `Source`;
+- every import and export names a function constant whose minivm `FunctionType` is `builtins.FunctionType` of its signature (a signature with a type that has no scalar mapping yet is rejected).
+
+`Func`, `Source`, `Local`, `Label` and `Trap` are defined in ADR 0014 (`Trap` is a `uint8` enum, below); `Import` and `Export` carry `Const`, `Module`, `Name` and `Type builtins.Signature`.
+
+`Position(fn, ip)` takes `fn`, an index into `Funcs` (not a heap address; `interp` maps heap addresses to indexes itself), and returns that `Func` whenever `fn` is valid, with the `Source` covering `ip` and whether there is one. A function whose positions do not cover `ip` gives `ok == false`.
+
+`Print` writes one block per entry of `Funcs`: `func module.qualname` (`func#N` when unnamed), `.local slot name` lines, then minivm's disassembly (`instr.Format`). Before an instruction come, in this order, an `@name:` line per SSA block that starts there (`Func.Labels`), minivm's own branch labels, and `; file:line` when the instruction begins a different source line from the previous one:
+
+```text
+func m.f
+.local 0 x
+@entry:
+; m.py:2
+0000:	i32.const 0x00000001
+```
+
+`Trap` values name the exception a VM trap at a source stands for, with CPython 3.14's text: `TrapZeroDivision` (`ZeroDivisionError: division by zero`), `TrapZeroPower` (`zero to a negative power`), `TrapListIndex`, `TrapListAssign`, `TrapTupleIndex`, `TrapStrIndex`, `TrapBytesIndex` (`IndexError` with `list index out of range`, `list assignment index out of range`, `tuple index out of range`, `string index out of range`, `index out of range`), `TrapPopEmpty` (`IndexError: pop from empty list`) and `TrapKey` (`KeyError`, no message). `TrapNone` is the zero value.
 
 ## Interpreter
 
@@ -33,39 +55,79 @@ func WithStdout(w io.Writer) Option
 func WithStderr(w io.Writer) Option
 func WithArgs(args []string) Option // sys.argv
 func WithEnv(env []string) Option   // os.environ
-func WithModule(m *Module) Option   // import provider (ADR 0016)
-func WithMonitor(m Monitor) Option  // PEP 669 events (ADR 0017)
-func WithFuel(n uint64) Option
+func WithFuel(n uint64) Option      // 0 is unlimited
+func WithSource(read func(file string) ([]byte, bool)) Option // traceback source text
+
+func WithModule(m *Module) Option   // planned: import provider (ADR 0016)
+func WithMonitor(m Monitor) Option  // planned: PEP 669 events (ADR 0017)
 
 func (i *Interpreter) Run(ctx context.Context) error
-func (i *Interpreter) Call(ctx context.Context, name string, args ...any) (any, error)
+func (i *Interpreter) Call(ctx context.Context, name string, args ...any) (any, error) // planned
 func (i *Interpreter) Close() error
 ```
 
-- `New` links the imports (the `builtins` provider first, then each `WithModule`), sets minivm's frame and stack limits for CPython's recursion limit, and creates the minivm interpreter. A missing or mistyped import is `ErrLink`.
-- `Run` executes `__main__` inside the entry trampoline (ADR 0013) and returns nil, `*Exit` or `*Exception`. Other errors (fuel exhausted, context cancelled, heap limit) are returned wrapped, with their minivm sentinel preserved.
+- `New` clones the minivm program, replaces the placeholder constant of each import with the host function that the `builtins` runtime provides for `module.name` (a later step adds `WithModule` providers after it), sets minivm's frame limit to `RecursionLimit` (1000, CPython's default; the top-level code is a frame) and its operand stack to 2^18 slots, creates the minivm interpreter, and maps the heap address of each function constant (`Const(i).Ref()`; address 0 is the top-level code) to its `Funcs` entry. A missing or mistyped import is `ErrLink` naming `module.name`; a nil program is `ErrProgram`. The `Program` is not modified, so several interpreters may share one. Defaults: stdin empty, stdout and stderr discard, no fuel limit, source text read from disk. `WithStdout` is the writer of `print`; `WithStderr` receives the text of `sys.exit("message")`. `WithArgs` and `WithEnv` are recorded for `sys` and `os` (not read yet).
+- `Run` executes the top-level code and returns nil, `*Exit` or `*Exception`. Other errors (fuel exhausted, context cancelled, heap limit) are returned wrapped (`interp: run: ...`), with their minivm sentinel (`ErrFuelExhausted`, `ErrHeapExhausted`, the context's error) preserved for `errors.Is`. `Run` translates on the Go side (ADR 0013), from the error minivm returns when the exception escapes (below). The compiler may add the trampoline later without changing `Run`'s results.
 - `Call` calls an export by `module.qualname` with Go values (below) and returns the result. It must not be called while `Run` is active on another goroutine; an `Interpreter` is owned by one goroutine, like minivm's.
-- `Close` releases the minivm interpreter and all handles not yet released.
+- `Close` releases the minivm interpreter (and, once handles exist, all handles not yet released). It is idempotent.
 
 ## Errors
 
 ```go
 type Exception struct {
-	Class     string  // qualified class name, e.g. "ZeroDivisionError"
-	Message   string  // str(exc)
-	Traceback []Frame // outermost first, as traceback.py prints
+	Class     string     // qualified class name, e.g. "ZeroDivisionError"
+	Message   string     // str(exc)
+	Traceback []Frame    // outermost first, as traceback.py prints
 	Cause     *Exception // __cause__ or __context__ chain
+	Direct    bool       // Cause is __cause__ (`raise ... from`), not __context__
 }
 type Exit struct{ Code int } // SystemExit, already reduced as CPython does
 type Frame struct {
 	File, Name string // co_filename, co_qualname
 	Pos, End   token.Position
+	Line       string // text of line Pos.Line, empty when unavailable
 }
 
 var ErrLink error
 ```
 
-`(*Exception).Format(w)` writes what CPython's default `sys.excepthook` writes: the chained exceptions with `During handling of the above exception, another exception occurred:` or `The above exception was the direct cause of the following exception:`, `Traceback (most recent call last):`, one `File "...", line N, in name` entry per frame with the source line and the PEP 657 caret line (omitted when the range covers the whole line, as CPython does), and `Class: message`. `cli` prints it to stderr and exits 1.
+`Exception.Error()` is `Class: Message` (`Class` alone when the message is empty); `Exit.Error()` is `exit status N`. The class name omits the module for `builtins` and `__main__` classes and is `module.Name` otherwise.
+
+### Where an exception comes from
+
+`Run` translates the error minivm returns, first match wins:
+
+1. A `*builtins.Raise` (a host function raised a builtin by class and message): that class and message.
+2. A `*builtins.Exception` (a host function raised an instance built by compiled code): the instance below; the reference it owns is released.
+3. A thrown `*types.Error` with code at or above `ErrorCodeUserBase` (`raise`: `ERROR_NEW` of the instance with code `ErrorCodeUserBase` + class ID, then `THROW`): its payload is the instance below.
+4. Frame or stack overflow: `RecursionError: maximum recursion depth exceeded`.
+5. Any other VM trap (a negative minivm error code other than the host-error and uncaught codes): the `Trap` of the `Source` at the innermost frame's ip, as in the table under Program. A trap whose site records `TrapNone`, and every other error (a foreign code below `ErrorCodeUserBase`), is `RuntimeError` with minivm's message.
+
+### Exception instances
+
+An instance is a class struct (ADR 0013): field 0 is the class ID (`i32`), an index into `Program.Classes`; the other fields follow `Class.Fields` in order, so `Class.Fields[k]` is struct field `k+1`. The runtime reads these fields by name, all optional (a missing one reads as empty or None):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `message` | `str` | `str(exc)`, `Exception.Message`. The compiler stores the formatted message when it builds the instance |
+| `cause` | instance ref | `__cause__`; becomes `Exception.Cause` with `Direct` |
+| `context` | instance ref | `__context__`, used when there is no `cause` |
+| `code` | `any` | on `SystemExit` and its subclasses: the exit code |
+
+The chain is followed to depth 32, since Python code can make it cyclic; chained exceptions carry no traceback yet (`__traceback__` is stored by the landingpad helper later). `SystemExit` (the class or a subclass, found through `Class.Bases`) becomes `*Exit`: `code` None or absent is 0; a bool or an int that fits `int` is its value; a bigint is 1; anything else is printed with a newline to stderr, as `Py_RunMain` does, and is 1. The process exit status is `Code` reduced by the operating system (`cli`).
+
+### Tracebacks
+
+The frames are the escaped error's own: `types.Error.Frames` when it has them (those of its first raise), else `RuntimeError.Frames`. They are innermost first; `Traceback` is outermost first. Each frame's heap address selects its `Func` (a frame of a function with no `Funcs` entry is skipped); its ip is used as is for the innermost frame and as `ip - 1` for a caller (ADR 0014). `Frame.File` and `Name` are `Func.File` and `Func.QualName`; `Pos` and `End` come from the `Source`; `Line` is that line of `Source.Pos.Filename` (else `Func.File`) as `WithSource` reads it (default: the file on disk), with line breaks normalized and invalid UTF-8 replaced. A frame whose ip has no `Source` has zero positions and no `Line`.
+
+### Format
+
+`(*Exception).Format(w)` writes what CPython 3.14's default `sys.excepthook` writes (`Lib/traceback.py`): the chained exceptions first, each followed by a blank line, `The above exception was the direct cause of the following exception:` (`Direct`) or `During handling of the above exception, another exception occurred:` and a blank line; `Traceback (most recent call last):` when there are frames; one `File "...", line N, in name` entry per frame (indented two spaces) with the source line indented by four spaces and without its own indentation, then the caret line; three identical consecutive frames at most, then `[Previous line repeated N more times]` (indented two spaces); and `Class: message`. A frame without `Line` prints only its `File` line, and one without columns prints the stripped line without carets. Divergences from CPython, recorded here:
+
+- Carets are `^` over `[Pos, End)` in code points and only on the first line of a multi-line range. They are drawn when the line has text outside the range, as CPython decides; CPython's `~` anchors under the operator of a binary operation, subscript or call are not drawn, and CPython's exception for a `return f(x)` or `y = f(x)` statement that is one call is not applied.
+- Display width of wide characters is not considered.
+
+`cli` prints it to stderr and exits 1.
 
 ## Values From Go
 

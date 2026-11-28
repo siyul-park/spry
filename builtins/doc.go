@@ -7,6 +7,9 @@
 // Allowed spry imports: none of the pipeline stages; it may import
 // github.com/siyul-park/minivm.
 //
+// FunctionType returns the minivm function type of a Signature, which interp
+// checks the imports and exports of a program against.
+//
 // A Runtime holds the per-interpreter state (the hash-consing table of
 // bigints and the writer of print) and the extern table: Lookup returns the
 // Signature and the minivm host function of an import by module and name.

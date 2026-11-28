@@ -165,10 +165,11 @@ func (s *spec) bindSpec(key, at ast.Node, fn *fn, args []argv, drop bool) (*spec
 }
 
 // takesSelf reports whether a method of the signature can take its receiver:
-// its first parameter is positional, or collects the positional arguments.
+// its first parameter is positional. A parameter that collects the positional
+// arguments does not bind the receiver the way a call lowers it.
 func takesSelf(sig *Signature) bool {
 	params := sig.params.slice()
-	return len(params) > 0 && params[0].paramKind <= VarPositional
+	return len(params) > 0 && params[0].paramKind <= PositionalOrKeyword
 }
 
 // receiver returns the class of the receiver of a method call.

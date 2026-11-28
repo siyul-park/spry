@@ -1,0 +1,45 @@
+class @__main__.Plain : @__main__.Base {
+}
+
+class @__main__.Base {
+}
+
+extern class @TypeError : @Exception {
+}
+
+extern class @Exception : @BaseException {
+}
+
+extern class @BaseException {
+}
+
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'varargs_receiver.py'
+  %1 = call @builtins:TypeError('the call does not match a signature') : @TypeError
+  raise %1
+}
+
+func @Plain.show(%self: @__main__.Plain) -> int source "Plain.show" {
+b0:
+  ret 2
+}
+
+module builtins
+
+extern func @TypeError(%msg: str) -> @TypeError source "TypeError"
+
+entry @__main__:<module>

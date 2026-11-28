@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("class Base:\n    def __init__(self,x):self.A=0\n    def show(*A00):r#00000000000\nclass Left(Base):\n def A000(A):r#0000000000000000000\nclass Right(Base):\n def A000(A):r#000000\nclass Both(Left,Right):\n def A000(A):r#0000000000000000000\nclass Plain(Left):#000000000000000000000000000000000\n    def show(A000):r#0000000000000000000\nb=Both(0)\n(b()%Plain(0)()%Left(0).show())")

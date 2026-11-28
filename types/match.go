@@ -230,7 +230,8 @@ func (s *spec) restItem(tup *Tuple, isTuple bool, item Type, star, n int) Type {
 		return item
 	}
 	var out Type = Typ[Never]
-	for _, e := range tup.vars[star:max(star, tup.Len()-(n-star-1))] {
+	lo := min(star, tup.Len())
+	for _, e := range tup.vars[lo:max(lo, tup.Len()-(n-star-1))] {
 		out = joinCap(out, Default(e.typ))
 	}
 	return out

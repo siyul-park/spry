@@ -106,7 +106,9 @@ Different test layers prove different facts; evidence is complete only when each
 | Type text | `types/testdata/cpython/typerepr.jsonl` | `typing._type_repr` | only to regenerate |
 | SSA | `ssa/testdata/*.py` + `.ssa`, `ssa/testdata/ir/*.ssa` | spry's own printer (reviewed) | no |
 | Stages | `cli/testdata/stages/*.py` + `.types`, `.ssa` | spry's own dumps, `$DIR` normalized | no |
-| Compiler | `compiler/testdata/` | instruction listing for key patterns | no |
+| Compiler | `compiler/testdata/*.py` + `.asm` (O0 and O2) | spry's own `Program.Print` (reviewed); asserts the zero-cost contract of docs/compiler.md | no |
+| Execution | `interp/testdata/*.py` + `.expected` | `python3.14` stdout, stderr (tracebacks) and exit code | only to regenerate |
+| Monitoring | `interp/testdata/monitor/*.py` + `.events` | `sys.monitoring` event recordings from `python3.14` | only to regenerate |
 | CLI | `cli/testdata/golden/` | `python3.14` usage output and exit codes | only to regenerate |
 
 #### AST Golden Tests
@@ -233,7 +235,7 @@ Validation should start with the smallest useful falsification and expand only a
 
 ### Coverage
 
-Target 80% per package for logic packages (`scanner`, `parser`, `types`, `ssa`, `optimize`, `compiler`). Generated code and `testdata` are excluded. `make cover` reports it.
+Target 80% per package for logic packages (`scanner`, `parser`, `types`, `ssa`, `optimize`, `compiler`, `interp`, `builtins`). Generated code and `testdata` are excluded. `make cover` reports it.
 
 ## Completeness
 

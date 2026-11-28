@@ -46,9 +46,11 @@ Delegation: agents SHOULD delegate broad investigation and multi-file or large c
 | SSA IR, builder, verifier, printer | docs/ssa.md | `ssa` | `go test ./ssa/...` |
 | Regenerate SSA goldens | docs/testing.md | `ssa` | `go test ./ssa/... -update` |
 | Fuzz the SSA pipeline | docs/testing.md | `ssa` | `go test ./ssa -run '^$' -fuzz FuzzSSA -fuzztime 30s` |
-| Optimization passes | docs/ssa.md, docs/architecture.md | `optimize` | `go test ./optimize/...` |
-| Bytecode emission | docs/compiler.md | `compiler` | `go test ./compiler/...` |
-| Python object model, builtins | docs/compiler.md, docs/subset.md | `builtins` | `go test ./builtins/...` |
+| Optimization passes, int narrowing | docs/ssa.md, docs/adr/0015-integer-range-narrowing.md | `optimize` | `go test ./optimize/...` |
+| Bytecode emission, source map | docs/compiler.md, docs/adr/0014-source-map-and-debug-info.md | `compiler` | `go test ./compiler/...` |
+| Regenerate compiler goldens | docs/testing.md | `compiler` | `go test ./compiler/... -update` |
+| Runtime, linking, tracebacks, monitoring | docs/interp.md | `interp` | `go test ./interp/...` |
+| Python object model, builtins | docs/compiler.md, docs/interp.md, docs/subset.md | `builtins` | `go test ./builtins/...` |
 | Command line | docs/cli.md | `cli`, `cmd/spry` | `go test ./cli/... ./cmd/...` |
 | Conformance corpus | docs/testing.md | `conformance` | `make conformance` |
 | Benchmarks | docs/benchmarks.md | `benchmarks` | `make bench` |
@@ -62,9 +64,10 @@ Enforced by lighthouse decisions; see docs/architecture.md.
 - `types` depends on the frontend only.
 - `ssa` imports `ast`, `token` and `types` (builder input) and never minivm.
 - `optimize` imports `ssa` only.
-- `compiler` imports `ssa` and `builtins`.
-- Only `compiler`, `builtins`, `cli` and `cmd/spry` import minivm.
-- Code importing both spry `types` and minivm `types` aliases minivm as `vmtypes`.
+- `compiler` imports `ssa`, `interp` and `builtins`.
+- `interp` imports `builtins` and `token`; `builtins` imports no spry package.
+- Only `compiler`, `interp`, `builtins`, `cli` and `cmd/spry` import minivm.
+- Code importing both spry `types` and minivm `types` aliases minivm as `vmtypes`; both spry `interp` and minivm `interp`, as `vminterp`.
 - `internal/cpython` is a test/tooling helper and imports nothing from spry.
 - These rules cover non-test imports: tests of `types` and `ssa` import `parser` (and `ssa` tests import `types`) to build inputs.
 

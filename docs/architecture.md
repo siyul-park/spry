@@ -3,7 +3,7 @@
 spry compiles Python 3.14 to minivm bytecode through a typed SSA IR.
 
 ```text
-source → scanner → parser → ast → types → ssa (build) → optimize → compiler → minivm program → interp
+source → scanner → parser → ast → types → ssa (build) → optimize → compiler → interp.Program → interp (minivm)
 ```
 
 ## Packages
@@ -18,14 +18,15 @@ Module: `github.com/siyul-park/spry`.
 | `parser` | Hand-written recursive descent following `Grammar/python.gram` (3.14); error recovery; `ParseFile`/`ParseExpr` | python.gram, go/parser |
 | `types` | Scopes and symbols, whole-program inference, specialization, `Any` fallback, diagnostics | go/types, CPython symtable |
 | `ssa` | Typed SSA IR, builder from typed AST, verifier, text printer/parser | x/tools/go/ssa |
-| `optimize` | Pass manager, `O0`..`O3`, SSA→SSA passes | minivm `optimize` |
-| `compiler` | SSA → minivm bytecode (the only backend); then minivm `optimize` + `program.Verify` | n/a |
-| `builtins` | Python object model on minivm: int (bigint slow path), str, list, dict, tuple, set, exception hierarchy, builtin functions as host functions; mirrors Python's `builtins` module | Python `builtins` |
+| `optimize` | Pass manager, `O0`..`O3`, SSA→SSA passes (`intrange` in P3) | minivm `optimize` |
+| `compiler` | SSA → `interp.Program`: minivm bytecode (the only backend), source map, imports and exports; minivm's bytecode optimizer, which keeps source IDs; `program.Verify` (ADR 0013) | n/a |
+| `interp` | Runtime: program artifact, linking, execution, exceptions and tracebacks, Go value handles, PEP 669 monitoring | CPython code objects, `Py_RunMain`, `traceback`, `sys.monitoring` |
+| `builtins` | Python object model on minivm: class descriptors and signatures, int (bigint slow path), str, list, dict, tuple, set, exception hierarchy, builtin functions as host functions; mirrors Python's `builtins` module | Python `builtins` |
 | `cli` | CPython-compatible command layer: cobra command units (help, version, `-c`, file, stdin) composed under a root, CPython `getopt` port; calls the stages in order and maps results to output and exit codes; no `os.Exit` | CPython `Modules/main.c` |
 | `cmd/spry` | Thin `main` calling `cli` | n/a |
 | `internal/cpython` | Invokes `python3.14` for golden/conformance generation; tooling only | n/a |
 
-Both `types` packages exist: spry `types` and minivm `types`. Code importing both aliases minivm as `vmtypes`.
+Both `types` packages exist: spry `types` and minivm `types`; code importing both aliases minivm's as `vmtypes`. Likewise spry `interp` and minivm `interp`: code importing both aliases minivm's as `vminterp`.
 
 ## Dependency Rules
 
@@ -35,21 +36,24 @@ Enforced by lighthouse decisions (ADR 0005).
 2. `types` depends on the frontend only.
 3. `ssa` imports `ast`, `token` and `types` (builder input) but never minivm.
 4. `optimize` imports `ssa` only.
-5. `compiler` imports `ssa` and `builtins`.
-6. Only `compiler`, `builtins`, `cli` and `cmd/spry` import minivm.
-7. `internal/cpython` imports nothing from spry.
+5. `compiler` imports `ssa`, `interp` and `builtins`.
+6. `interp` imports `builtins` and `token`; `builtins` imports no spry package.
+7. Only `compiler`, `interp`, `builtins`, `cli` and `cmd/spry` import minivm.
+8. `internal/cpython` imports nothing from spry.
 
 The rules apply to non-test imports: tests of `ssa` and `types` import `parser` to build their inputs.
 
-Consequences (derived): `cli` is the only place that connects the stages, so it is where `optimize` and `compiler` meet; it also imports `builtins`. There is no package named `runtime` or `codegen`.
+Consequences (derived): `cli` is the only place that connects the stages, so it is where `optimize`, `compiler` and `interp` meet. The runtime never imports the compiler, so loading an artifact or embedding does not pull in the front end. There is no package named `runtime` or `codegen`.
 
 ```text
 token ◄─ scanner ◄─ parser ─► ast ─► token
                      ast ◄─ types ◄─ ssa ◄─ optimize
-                                      ▲
-                builtins ◄─ compiler ─┘
-                     ▲         ▲
-                     └──────── cli ◄─ cmd/spry
+                                      ▲        ▲
+     builtins ◄─ interp ◄─ compiler ──┘        │
+                   ▲          ▲                │
+                   └──────────┴─ cli ──────────┘
+                                  ▲
+                              cmd/spry
 ```
 
 ## Stage Contracts
@@ -61,16 +65,18 @@ token ◄─ scanner ◄─ parser ─► ast ─► token
 | types | `*ast.Module` of the main module and `fs.FS` entries (`types.WithFS`) | `(*types.Module, *types.Info)` and an `ErrorList`: scopes and objects, type per expression, specializations, fallbacks | Every expression has a type (possibly `Any`); every `Any` site carries a reason from a closed set |
 | ssa build | `ssa.Build(fset, main, info)` | `*ssa.Program` | Passes `ssa.Verify`; no AST references retained except source positions |
 | optimize | `*ssa.Program` | `*ssa.Program` | Semantics-preserving; output passes `ssa.Verify` after every pass in debug mode |
-| compiler | `*ssa.Program` | minivm `*program.Program` | Passes `program.Verify`; unboxed types stay unboxed |
-| builtins | n/a | host functions + Python object layouts registered into a program | Python-visible semantics match CPython for supported features |
+| compiler | `*ssa.Program` | `*interp.Program` | Passes `program.Verify`; unboxed types stay unboxed; every ip resolves in the source map |
+| interp | `*interp.Program` | program output, `*interp.Exit` or `*interp.Exception` | Imports linked by name and signature; tracebacks and exit codes as CPython |
+| builtins | n/a | host functions and class descriptors bound through imports | Python-visible semantics match CPython for supported features |
 
 Whole-program means the compiler sees all reachable modules before inference. Import resolution over the reachable modules is owned by `types`; the file system is fixed by `types.WithFS` (ADR 0012).
 
 ## Zero-Cost Rule
 
-- A statically resolved `int`/`float`/`bool` lowers to `i64`/`f64`/`i1` operations with no boxing. `int` keeps a checked fast path unless range analysis proves it unnecessary (ADR 0004).
+- A statically resolved `float`/`bool` lowers to `f64`/`i1` operations with no boxing. An `int` that range analysis bounds lowers to bare `i32`/`i64` operations (ADR 0015); any other `int` is an int word with a checked fast path (ADR 0004).
 - Boxed `any` paths and dynamic dispatch are emitted only where inference yields `Any`.
 - Builtins machinery (bigint, exceptions, generators) is linked in only when reachable from the entry module.
+- Monitoring events cost nothing unless the program is compiled with instrumentation (ADR 0017).
 - The compiler reports every fallback with source position and reason; `-X spry.fallback=warn|error` surfaces or forbids them.
 
 ## Diagnostics
@@ -79,9 +85,9 @@ One `Diagnostic{Pos, Severity, Code, Message}` type per stage, collected not thr
 
 ## Backend Boundary
 
-minivm's SSA lives in `internal/ssa` and cannot be imported (ADR 0001). spry emits bytecode through `program.Builder` and `types.FunctionBuilder` (minivm), then runs minivm `optimize` and `program.Verify`. spry-side optimization happens at SSA level, where Python types are still known.
+minivm's SSA lives in `internal/ssa` and cannot be imported (ADR 0001). spry emits bytecode through `program.Builder` and `types.FunctionBuilder` (minivm), tagged with source IDs, then runs minivm's bytecode optimizer, which keeps them, and `program.Verify` (ADR 0013, ADR 0014). Python-aware optimization happens at SSA level, where Python types are still known. minivm types never appear in the embedding API (docs/interp.md).
 
 ## Related
 
-- docs/frontend.md, docs/typing.md, docs/ssa.md, docs/compiler.md
+- docs/frontend.md, docs/typing.md, docs/ssa.md, docs/compiler.md, docs/interp.md
 - docs/adr/README.md

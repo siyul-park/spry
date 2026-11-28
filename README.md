@@ -39,9 +39,10 @@ source (.py, Python 3.14)
   │
   ▼  optimize              SCCP, DCE, GVN, inline, devirtualize, unbox, range analysis
   │
-  ▼  compiler              SSA → minivm bytecode, then minivm optimize + Verify
+  ▼  compiler              SSA → minivm bytecode + source map, imports, exports; Verify
   │
-  ▼  minivm interp         with `builtins` host functions (bigint, str, list, dict, ...)
+  ▼  interp                links `builtins` host functions (bigint, str, list, dict, ...),
+                           runs on minivm, prints CPython tracebacks
 ```
 
 `cli` connects the stages and `cmd/spry` exposes it.

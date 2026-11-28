@@ -1,6 +1,6 @@
 # 0011: Types and SSA API shape
 
-- Status: Accepted
+- Status: Accepted; superseded in part by 0015 (narrowed `i32`/`i64` types replace the planned `.nochk` variants)
 
 ## Context
 

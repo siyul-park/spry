@@ -14,5 +14,10 @@ MADR format. Each record has Status, Context, Decision, Consequences, Alternativ
 | [0008](0008-cpython-test-corpus.md) | CPython test corpus | Accepted |
 | [0009](0009-frontend-api-shape.md) | Frontend API shape | Accepted |
 | [0010](0010-cli-command-layer.md) | CLI command layer | Accepted |
-| [0011](0011-types-and-ssa-api-shape.md) | Types and SSA API shape | Accepted |
+| [0011](0011-types-and-ssa-api-shape.md) | Types and SSA API shape | Accepted; superseded in part by 0015 |
 | [0012](0012-whole-program-import-resolution.md) | Whole-program import resolution | Accepted |
+| [0013](0013-backend-and-runtime-model.md) | Backend and runtime model | Accepted |
+| [0014](0014-source-map-and-debug-info.md) | Source map and debug information | Accepted |
+| [0015](0015-integer-range-narrowing.md) | Integer range narrowing | Accepted |
+| [0016](0016-module-abi.md) | Module ABI for minivm interoperation | Accepted |
+| [0017](0017-monitoring-and-profiling.md) | Monitoring, profiling and debugging | Accepted |

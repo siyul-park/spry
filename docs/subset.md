@@ -15,10 +15,10 @@ Status values:
 
 | Feature | Status | Notes / Rationale |
 |---|---|---|
-| `int` | Supported | Arbitrary precision semantics; the IR has one `int` type and the compiler splits fast and slow path (ADR 0004) |
+| `int` | Supported | Arbitrary precision semantics; the IR has one `int` type and the compiler splits fast and slow path (ADR 0004); bounded values are narrowed to machine integers (ADR 0015, P3) |
 | `float`, `bool`, `None` | Supported | Unboxed `f64`, `i1`, unit |
 | `str`, `bytes` | Supported | Immutable; Unicode semantics via `builtins` |
-| `list[T]`, `dict[K,V]`, `set[T]`, `tuple[...]` | Supported | Element types inferred; heterogeneous list widens to `list[Union]` then `list[Any]` |
+| `list[T]`, `dict[K,V]`, `set[T]`, `tuple[...]` | Supported | Element types inferred; heterogeneous list widens to `list[Union]` then `list[Any]`; `set` iterates in insertion order, not CPython's hash order (divergence, ADR 0013) |
 | `complex` | Rejected | `TYP150`. Rare in target workloads; Planned in P5 |
 | `Decimal`, `Fraction`, `datetime` | Planned | Need stdlib |
 | Annotations | Supported | Optional; an upper bound checked at assignments, arguments, returns, defaults and field stores. Mismatch is `TYP140` |

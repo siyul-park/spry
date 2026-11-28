@@ -7,7 +7,7 @@ Each phase has exit criteria that are mechanically checkable by `make check` or 
 | P0 | Bootstrap | In progress |
 | P1 | Frontend identical to CPython 3.14 | Done |
 | P2 | Types and SSA build | Done |
-| P3 | minivm backend, end-to-end execution | Planned |
+| P3 | minivm backend, end-to-end execution | In progress |
 | P4 | Optimizer | Planned |
 | P5 | Toward full compatibility | Planned |
 
@@ -55,31 +55,40 @@ Status: done. `types` checks whole programs with imports resolved through `WithF
 - The soundness property test of inference (docs/typing.md) needs execution and moves to P3.
 - Conformance has only the `basics`, `control` and `functions` categories; `.expected` cases for the others arrive with P3.
 - `__context__` chaining of exceptions, and `gen.throw()`/`gen.close()` and `yield` inside `try`/`finally` or `with` (`TYP150`), are deferred to P3 and P5.
-- P4: counted and index loops, `switch`, and `.nochk` integer operations.
+- P3 (ADR 0015): counted `range` loops and narrowed `i32`/`i64` integers, replacing the planned `.nochk` operations. P4: index loops and `switch`.
 - P4/P5: namespace packages, and multiple inheritance with fields in more than one base.
 - `-X spry.fallback` is not wired yet; fallbacks are counted in the `types` dump.
 
 ## P3 Backend
 
-Scope: `compiler`, `builtins`, `cli` connects the stages; CLI executes files.
+Scope: `compiler`, `interp` and `builtins` (ADR 0013); the source map (ADR 0014); counted `range` loops in the SSA builder and the `intrange` pass of `optimize` (ADR 0015, moved from P4); the module ABI with `.pyi` extern modules and host modules (ADR 0016); PEP 669 instrumentation with `-m cProfile`, `-m profile`, `-m trace` and `-m pdb` (ADR 0017); `cli` connects the stages and executes files.
 
 Exit criteria:
 
 - `spry file.py` runs the conformance corpus: stdout and exit code equal CPython's except for cases tagged `# spry-divergence:`.
-- All emitted programs pass `program.Verify`.
-- Uncaught exceptions print a CPython-format traceback to stderr and exit 1; `SystemExit` codes are honored.
-- Benchmark fixtures run on the `spry` runner and match expected output.
+- All emitted programs pass `program.Verify`, and every emitted ip resolves in the source map.
+- Uncaught exceptions print a CPython-format traceback (with PEP 657 carets) to stderr and exit 1; `SystemExit` codes are honored.
+- Benchmark fixtures run on the `spry` runner and match expected output; results against CPython are recorded, and ADR 0004 records the int fast-path measurements.
+- Compiler goldens show bare `I32_*`/`I64_*` code with no `REF_*` for loops over narrowed ints at O2.
+- `-m cProfile -o` files load in CPython's `pstats`; monitoring event sequences match `sys.monitoring` recordings for each construct.
+- A `.pyi`-declared host module is linked and called from Python.
+
+minivm features P3 builds on (landed): frames on caught errors (minivm#355), native scalar `REF_TEST` (minivm#356), checked `*_OVF` arithmetic (minivm#357), source IDs kept by the bytecode optimizer (minivm#358) and insertion-ordered maps (minivm#359).
+
+Open minivm dependency; P3 does not wait for it and it lands as a follow-up commit:
+
+- minivm#374: value-keyed maps. Until then `tuple` keys of `dict` and `set` use the hashed table (ADR 0013).
 
 ## P4 Optimize
 
-Scope: `optimize` passes (SCCP, DCE, GVN/CSE, inline, devirtualize, unbox/escape, int range analysis) and level wiring (`-X spry.opt`).
+Scope: `optimize` passes (SCCP, DCE, GVN/CSE, inline, devirtualize, unbox/escape, narrowed container elements); `intrange` and `-X spry.opt` wiring arrive in P3.
 
 Exit criteria:
 
 - Every pass has unit tests and SSA goldens; the verifier runs after each pass in tests.
 - Conformance results are identical at O0 and O3.
 - On the benchmark suite, spry at O3 is not slower than CPython on any fixture, and the report publishes the geometric mean against CPython, PyPy and gpython. (Targets are recorded in the results; regressions fail the benchmark check once a baseline is committed.)
-- Checked-int guards are elided where range analysis proves bounds (asserted by SSA goldens).
+- Range analysis extends to container elements and across calls, eliding more int-word checks (asserted by SSA goldens).
 
 ## P5 Compatibility Widening
 

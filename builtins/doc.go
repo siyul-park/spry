@@ -3,7 +3,7 @@
 // tuple, the exception hierarchy, and builtins exposed as host functions.
 //
 // Input: none (registered with the minivm interpreter). Output: host
-// functions and value layouts used by compiler-generated programs.
+// functions and class descriptors that interp binds to the imports of compiled programs.
 // Allowed spry imports: none of the pipeline stages; it may import
 // github.com/siyul-park/minivm.
 package builtins

@@ -48,7 +48,7 @@ A program unit (`-c`, file, stdin) reads its source, then runs the stages in ord
 1. Parse (`parser.ParseFile`). A `SyntaxError` is printed as CPython does (below), exit 1. Dumps of `tokens` (before parsing) and `ast` (after a successful parse) are printed here. With `spry.dump.exit` and no later stage dumped (including no `spry.dump` at all), the program stops here with exit 0.
 2. Check (`types.Check` with `WithFS`). The import directory is the directory of the script for a file, and the working directory of the process for `-c` and stdin. The `types` dump is printed even when checking failed, if the result is partial. A compile-stage `SyntaxError` of the main module (for example `nonlocal x` at module level) is printed like a parse error; for `-c` and stdin it has no source line, as in CPython. Type diagnostics print one per line as `file:line:col: error TYPnnn: message`, with no `spry:` prefix, exit 1. A type error stops the run before the build whatever `spry.dump.exit` says. With `spry.dump.exit` and `types` as the last dumped stage, the program stops here with exit 0.
 3. Build (`ssa.Build`, which runs `ssa.Verify`). A failure is a bug in spry and prints `spry: internal error: <error>`, exit 1. The `ssa` dump (without positions) is printed here; with `spry.dump.exit` the program then exits 0.
-4. Execution is not implemented yet: the program prints `spry: execution not implemented yet (phase P3)` and exits 1.
+4. Execution is not implemented yet: the program prints `spry: execution not implemented yet (phase P3)` and exits 1. Planned for P3 (docs/interp.md): `optimize` at the `spry.opt` level, `compiler.Compile` (the `asm` dump prints here), `interp.New` and `Run`. `Run` returning `*interp.Exit` exits with its code; `*interp.Exception` prints its traceback to stderr and exits 1; any other error prints `spry: <error>` and exits 1.
 
 ## Syntax Errors
 
@@ -84,7 +84,7 @@ The wording of a message belongs to the stage that produced it (docs/frontend.md
 | `-V`, `--version` | supported | Print `Python 3.14.0 (spry <version>)`; `-VV` prints extended build info. First token stays `Python` for tools that parse it |
 | `-h`, `-?`, `--help` | supported | Usage |
 | `--` | supported | End of options |
-| `-m mod` | pending | Run a module as a script; `-m ast` and `-m tokenize` are reserved for CPython's stdlib CLIs |
+| `-m mod` | pending | Run a module as a script; `-m ast` and `-m tokenize` are reserved for CPython's stdlib CLIs. P3 adds `-m cProfile`, `-m profile`, `-m trace` and `-m pdb` as built-in units with CPython's options and output (ADR 0017) |
 | `--help-env` | pending | Environment variable help |
 | `--help-xoptions` | pending | `-X` option help, including `spry.*` |
 | `--help-all` | pending | All help |
@@ -123,11 +123,11 @@ CPython options will be accepted and stored in `sys._xoptions` later. Today `-X`
 
 | Option | Values | Status | Meaning |
 |---|---|---|---|
-| `spry.dump` | `tokens`, `ast`, `types`, `ssa` (comma list); later `asm` | `tokens`, `ast`, `types`, `ssa` supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa) whatever the order in the list |
+| `spry.dump` | `tokens`, `ast`, `types`, `ssa`, `asm` (comma list) | `tokens`, `ast`, `types`, `ssa` supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa) whatever the order in the list |
 | `spry.dump.exit` | (flag) | supported | Stop after the last stage that was dumped (after parse when none was) and exit 0 instead of continuing. A syntax or type error still exits 1 |
-| `spry.opt` | `0`..`3` | pending | Optimization level for `optimize` and minivm `optimize` (default 2) |
+| `spry.opt` | `0`..`3` | pending | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; ADR 0013) |
 | `spry.fallback` | `warn`, `error` | pending | Report or forbid `Any` fallbacks (docs/typing.md) |
-| `spry.emit` | path | pending | Write the minivm program to the path |
+| `spry.emit` | path | pending | Write the minivm text program and its `.map` (source map, classes, imports, exports) to the path (P5, ADR 0014) |
 | `spry.verify` | (flag) | pending | Run `ssa.Verify` after every optimization pass |
 
 Dump formats follow the CPython command line tools so that the oracle is `python3.14` itself:
@@ -180,7 +180,7 @@ Pending, together with `-E` and `-I`.
 | P0 | Grammar, help, version, usage errors, file-not-found are final; options other than the supported ones report "not supported yet" |
 | P1 | `-X spry.dump=tokens\|ast` works (done), with `spry.dump.exit`; files, `-c` and stdin are parsed and report `SyntaxError` as CPython does (done); `-m ast` reserved |
 | P2 | Done: `-X spry.dump=types\|ssa` works; type diagnostics are produced and exit 1; imports resolve against the script directory |
-| P3 | Execution of files, `-c`, `-`, `-m` of compiled modules |
+| P3 | Execution of files, `-c`, `-`, `-m` of compiled modules; `-X spry.dump=asm`, `spry.opt`, `spry.fallback`; `-m cProfile\|profile\|trace\|pdb` |
 | P5 | Interactive mode (`-i`, REPL) and stdlib `-m` entry points |
 
 ## Testing

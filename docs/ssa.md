@@ -21,7 +21,7 @@ Edge      → Block, Args
 - One `Instr` struct and an `Op` table (name, operand count, auxiliary kind, flags). Print, Parse and Verify are driven by the table.
 - Globals belong to modules; the main module is `__main__`. Classes belong to the program and their names are unique in it. `Source` is the Python qualified name.
 - A block ends in exactly one terminator or in an instruction with an exception edge. The entry block takes no parameters; function parameters and captures are visible everywhere.
-- Constants are inline operands, there is no `const` op. `Pos` and `End` are `token.Position` values and are printed only with `WithPositions`.
+- Constants are inline operands, there is no `const` op. `Pos` and `End` are `token.Position` values and are printed only with `WithPositions`. Planned for P3 (ADR 0014): `Function.Pos` (the position of the `def`, `lambda` or module) and `Instr.Var` (the Python variable a block parameter or definition stands for, for debugger locals), also printed only with `WithPositions`.
 - No maps appear in the data model. One unexported `finish()` per function numbers anonymous parameters, blocks and results in order and recomputes `Preds` and `Succs` (one entry per edge); Parse and the builder both end with it.
 
 ## IR Types
@@ -45,7 +45,7 @@ Edge      → Block, Args
 | `type<@C>` | the class object `C` | `ref` |
 | `T?` | `T` or None, for every reference type (`@C?`, `list<int>?`, `str?`, `(func() -> int)?`) | `ref` |
 
-There is no `bigint` type: `int` covers it, and the compiler splits fast and slow paths. Types are structural except classes, which are nominal. `any` appears only where inference yielded `Any`.
+There is no `bigint` type: `int` covers it, and the compiler splits fast and slow paths (ADR 0004). `i64` (planned, ADR 0015) is a machine integer only `optimize` produces. Types are structural except classes, which are nominal. `any` appears only where inference yielded `Any`.
 
 ## Instruction Set
 
@@ -69,7 +69,7 @@ Notation: `%v = op operands : type`. Every instruction that defines a value prin
 
 Operations on typed values never dispatch at runtime. The builder picks the specific instruction from `types.Info`; only the `dyn*` operations work on `any`.
 
-`.chk`/`.nochk` variants do not exist yet: every int operation has Python semantics. `.nochk` variants arrive with P4 range analysis, and so does `switch`, which `optimize` adds.
+Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variants. Planned for P3 (ADR 0015): the `intrange` pass of `optimize` retypes bounded `int` values to the machine types `i32` and `i64` with conversions `int2i32`, `i322int`, `int2i64`, `i642int`, and the builder lowers `for x in range(...)` to a counted loop. `switch` arrives with P4.
 
 ## Lowering Conventions
 

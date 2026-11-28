@@ -227,6 +227,9 @@ func (f *fbuild) constant(c *ast.Constant) Value {
 	case ast.Str:
 		return &Const{Value: v, Typ: tyStr}
 	case ast.Bytes:
+		if v == nil { // b'' has one form, the one Parse produces
+			v = ast.Bytes{}
+		}
 		return &Const{Value: v, Typ: tyBytes}
 	case ast.None:
 		return &Const{Value: v, Typ: tyNone}

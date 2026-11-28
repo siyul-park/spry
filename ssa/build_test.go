@@ -103,6 +103,47 @@ func TestBuild(t *testing.T) {
 		}
 	})
 
+	t.Run("records the position of a function and the variables of its values", func(t *testing.T) {
+		b := buildSource(t, "m.py", "def f(a):\n    x = a + 1\n    return x\n\nf(1)\n")
+
+		fn := b.prog.Modules[0].Functions[1]
+		require.Equal(t, "f", fn.Name)
+		require.Equal(t, token.Position{Filename: "m.py", Offset: 0, Line: 1, Column: 1}, fn.Pos)
+		require.Equal(t, "m.py", b.prog.Modules[0].Init.Pos.Filename)
+		require.Equal(t, "a", fn.Params[0].Var)
+		var add *ssa.Instr
+		for _, in := range fn.Blocks[0].Instrs {
+			if in.Op == ssa.OpAdd {
+				add = in
+			}
+		}
+		require.NotNil(t, add)
+		require.Equal(t, "x", add.Var)
+		require.Contains(t, printed(t, b.prog, ssa.WithPositions()), `!var "x"`)
+	})
+
+	t.Run("records the variable of a loop block parameter", func(t *testing.T) {
+		b := buildSource(t, "m.py", "def f(n):\n    i = 0\n    while i < n:\n        i = i + 1\n    return i\n\nf(3)\n")
+
+		var vars []string
+		for _, blk := range b.prog.Modules[0].Functions[1].Blocks {
+			for _, p := range blk.Params {
+				vars = append(vars, p.Var)
+			}
+		}
+		require.Contains(t, vars, "i")
+	})
+
+	t.Run("leaves compiler temporaries without a variable", func(t *testing.T) {
+		b := buildSource(t, "m.py", "def f(a):\n    return (a + 1) * 2\n\nf(1)\n")
+
+		for _, blk := range b.prog.Modules[0].Functions[1].Blocks {
+			for _, in := range blk.Instrs {
+				require.Empty(t, in.Var)
+			}
+		}
+	})
+
 	t.Run("reads back an empty tuple type", func(t *testing.T) {
 		b := buildSource(t, "m.py", "()\n")
 

@@ -70,9 +70,9 @@ func (pr *printer) module(m *Module) {
 
 func (pr *printer) function(f *Function) {
 	pr.begin()
-	head := "func " + symbol("", f.Name) + "(" + paramList(f.Params) + ")"
+	head := "func " + symbol("", f.Name) + "(" + pr.paramList(f.Params) + ")"
 	if len(f.Captures) > 0 {
-		head += " [" + paramList(f.Captures) + "]"
+		head += " [" + pr.paramList(f.Captures) + "]"
 	}
 	head += " -> " + f.Result.String()
 	if f.Generator {
@@ -80,6 +80,9 @@ func (pr *printer) function(f *Function) {
 	}
 	if f.Source != "" {
 		head += " source " + quote(f.Source)
+	}
+	if pr.pos && f.Pos != (token.Position{}) {
+		head += " !pos " + positionText(f.Pos)
 	}
 	if len(f.Blocks) == 0 {
 		pr.linef("extern %s", head)
@@ -89,7 +92,7 @@ func (pr *printer) function(f *Function) {
 	for _, b := range f.Blocks {
 		label := "b" + strconv.Itoa(b.Index)
 		if len(b.Params) > 0 {
-			label += "(" + paramList(b.Params) + ")"
+			label += "(" + pr.paramList(b.Params) + ")"
 		}
 		pr.linef("%s:", label)
 		for _, in := range b.Instrs {
@@ -97,6 +100,17 @@ func (pr *printer) function(f *Function) {
 		}
 	}
 	pr.linef("}")
+}
+
+func (pr *printer) paramList(ps []*Param) string {
+	parts := make([]string, len(ps))
+	for i, p := range ps {
+		parts[i] = "%" + p.Name + ": " + p.Typ.String()
+		if pr.pos && p.Var != "" {
+			parts[i] += " !var " + quote(p.Var)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 func (pr *printer) instr(in *Instr) {
@@ -122,6 +136,9 @@ func (pr *printer) instr(in *Instr) {
 	}
 	if pr.pos && (in.Pos != token.Position{} || in.End != token.Position{}) {
 		line.WriteString(" !pos " + positionText(in.Pos) + " " + positionText(in.End))
+	}
+	if pr.pos && in.Var != "" {
+		line.WriteString(" !var " + quote(in.Var))
 	}
 	pr.linef("%s", line.String())
 }
@@ -398,12 +415,4 @@ func quote(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
-}
-
-func paramList(ps []*Param) string {
-	parts := make([]string, len(ps))
-	for i, p := range ps {
-		parts[i] = "%" + p.Name + ": " + p.Typ.String()
-	}
-	return strings.Join(parts, ", ")
 }

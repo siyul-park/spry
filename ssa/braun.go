@@ -394,7 +394,25 @@ func (f *fbuild) writeVar(k bkey, blk *Block, v Value) {
 	if blk == nil { // unreachable code has no block to define the variable in
 		return
 	}
+	if !k.bound && k.obj != nil {
+		nameValue(v, k.obj.Name())
+	}
 	f.defs[blk][k] = v
+}
+
+// nameValue records the Python variable a value stands for. The first name
+// stays: a value that is assigned to a second variable keeps the first.
+func nameValue(v Value, name string) {
+	switch v := v.(type) {
+	case *Instr:
+		if v.Var == "" {
+			v.Var = name
+		}
+	case *Param:
+		if v.Var == "" {
+			v.Var = name
+		}
+	}
 }
 
 // unbound is the value of a variable no assignment reaches.

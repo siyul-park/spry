@@ -258,27 +258,8 @@ func (p *parser) trailer(in *Instr, info *opInfo) (err error) {
 			return err
 		}
 	}
-	return nil
-}
-
-func (p *parser) position() (token.Position, error) {
-	var pos token.Position
-	b, err := p.quoted(false)
-	if err != nil {
-		return pos, err
-	}
-	pos.Filename = string(b)
-	for _, dst := range []*int{&pos.Offset, &pos.Line, &pos.Column} {
-		if dst != &pos.Offset {
-			if err := p.expect(":"); err != nil {
-				return pos, err
-			}
-		}
-		if *dst, err = p.number(); err != nil {
-			return pos, err
-		}
-	}
-	return pos, nil
+	in.Var, err = p.varName()
+	return err
 }
 
 func (p *parser) exceptEdges(in *Instr) error {
@@ -668,23 +649,6 @@ func (p *parser) block(n int) *Block {
 	return b
 }
 
-func (p *parser) number() (int, error) {
-	p.skip()
-	start := p.i
-	p.digits()
-	n, err := strconv.Atoi(p.s[start:p.i])
-	if err != nil {
-		return 0, p.fail("expected a number")
-	}
-	return n, nil
-}
-
-func (p *parser) digits() {
-	for p.i < len(p.s) && isDigit(p.s[p.i]) {
-		p.i++
-	}
-}
-
 func (p *parser) atLabel() bool {
 	return p.i+1 < len(p.s) && p.s[p.i] == 'b' && isDigit(p.s[p.i+1])
 }
@@ -750,7 +714,49 @@ func (p *parser) header(f *Function) (err error) {
 		}
 		f.Source = string(b)
 	}
+	if p.accept("!pos") {
+		if f.Pos, err = p.position(); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func (p *parser) position() (token.Position, error) {
+	var pos token.Position
+	b, err := p.quoted(false)
+	if err != nil {
+		return pos, err
+	}
+	pos.Filename = string(b)
+	for _, dst := range []*int{&pos.Offset, &pos.Line, &pos.Column} {
+		if dst != &pos.Offset {
+			if err := p.expect(":"); err != nil {
+				return pos, err
+			}
+		}
+		if *dst, err = p.number(); err != nil {
+			return pos, err
+		}
+	}
+	return pos, nil
+}
+
+func (p *parser) number() (int, error) {
+	p.skip()
+	start := p.i
+	p.digits()
+	n, err := strconv.Atoi(p.s[start:p.i])
+	if err != nil {
+		return 0, p.fail("expected a number")
+	}
+	return n, nil
+}
+
+func (p *parser) digits() {
+	for p.i < len(p.s) && isDigit(p.s[p.i]) {
+		p.i++
+	}
 }
 
 func (p *parser) params(open, closing string) ([]*Param, error) {
@@ -777,6 +783,9 @@ func (p *parser) params(open, closing string) ([]*Param, error) {
 			return nil, err
 		}
 		prm := &Param{Name: name, Typ: t}
+		if prm.Var, err = p.varName(); err != nil {
+			return nil, err
+		}
 		if err := p.define(name, prm); err != nil {
 			return nil, err
 		}
@@ -788,6 +797,15 @@ func (p *parser) params(open, closing string) ([]*Param, error) {
 			return nil, err
 		}
 	}
+}
+
+// varName reads the optional !var annotation.
+func (p *parser) varName() (string, error) {
+	if !p.accept("!var") {
+		return "", nil
+	}
+	b, err := p.quoted(false)
+	return string(b), err
 }
 
 func (p *parser) define(name string, v Value) error {

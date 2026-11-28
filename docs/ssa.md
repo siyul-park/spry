@@ -21,7 +21,7 @@ Edge      → Block, Args
 - One `Instr` struct and an `Op` table (name, operand count, auxiliary kind, flags). Print, Parse and Verify are driven by the table.
 - Globals belong to modules; the main module is `__main__`. Classes belong to the program and their names are unique in it. `Source` is the Python qualified name.
 - A block ends in exactly one terminator or in an instruction with an exception edge. The entry block takes no parameters; function parameters and captures are visible everywhere.
-- Constants are inline operands, there is no `const` op. `Pos` and `End` are `token.Position` values and are printed only with `WithPositions`. Planned for P3 (ADR 0014): `Function.Pos` (the position of the `def`, `lambda` or module) and `Instr.Var` (the Python variable a block parameter or definition stands for, for debugger locals), also printed only with `WithPositions`.
+- Constants are inline operands, there is no `const` op. `Pos` and `End` are `token.Position` values and are printed only with `WithPositions`. `Function.Pos` is the position of the `def`, `lambda` or module start. `Instr.Var` and `Param.Var` name the Python variable a definition, function parameter or block parameter stands for (the first variable a value is written to; compiler temporaries have none), for debugger locals (ADR 0014). `Function.Pos` and `Var` are also printed only with `WithPositions`.
 - No maps appear in the data model. One unexported `finish()` per function numbers anonymous parameters, blocks and results in order and recomputes `Preds` and `Succs` (one entry per edge); Parse and the builder both end with it.
 
 ## IR Types
@@ -174,10 +174,11 @@ decl     := class | 'module' NAME | 'global' '@'NAME ':' type | 'init' ref | fun
 class    := ['extern'] 'class' '@'NAME [':' cref (',' cref)*] '{' member* '}'
 member   := 'field' NAME ':' type ['from' cref] | 'method' NAME '->' qref
 func     := ['extern'] 'func' '@'NAME '(' params ')' ['[' params ']'] '->' type
-            ['yield' type 'send' type] ['source' STRING] ['{' block+ '}']
+            ['yield' type 'send' type] ['source' STRING] ['!pos' pos] ['{' block+ '}']
 block    := 'b'N ['(' params ')'] ':' instr*
-params   := [ '%'NAME ':' type (',' '%'NAME ':' type)* ]
-instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' 'except' edge] ['!pos' pos pos]
+params   := [ param (',' param)* ]
+param    := '%'NAME ':' type ['!var' STRING]
+instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' 'except' edge] ['!pos' pos pos] ['!var' STRING]
 edge     := 'b'N ['(' operand,* ')']
 operand  := '%'NAME | constant
 constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  [':' type]
@@ -189,7 +190,7 @@ constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  
 - `ret` takes no operand for a `none` function. A function with `extern` has no body.
 - Name quoting: a name made only of `[A-Za-z0-9_.$#<>]` with balanced `<>` is written bare, anything else (spaces, `:`, `-`, non-ASCII, empty) as `@"..."` with Python repr escapes. `:` separates the module and is not part of a bare name. The same applies to module, field, method and attribute names. A variadic tuple of a non-nullable class writes the class quoted: `tuple<@"C"...>`.
 - Constants: ints are decimal big integers (`-17`, `340282366920938463463374607431768211456`). Floats print so that they read back exactly and never look like ints (`1.0`, `1e+21`, `-0.0`, `inf`, `-inf`, `nan`). Strings are Python reprs (`ast.Repr`, either quote on input) and bytes are `b'...'` reprs. A constant is typed by its literal (`2` int, `2.5` f64, `True` i1, `None` none, `'x'` str, `b'x'` bytes); any other type is suffixed without spaces: `0:i32`, `None:@C?`, `'x':any`. `undef:T` is an undefined value of type `T`.
-- Positions print as `!pos "file" offset:line:col "file" offset:line:col` after the instruction and only with `WithPositions`.
+- Positions print as `!pos "file" offset:line:col "file" offset:line:col` after the instruction and only with `WithPositions`. `!pos "file" offset:line:col` after the function header's `source` is `Function.Pos`. `!var "x"` is the Python variable of an instruction (after `!pos`) or of a parameter (after its type), also only with `WithPositions`.
 
 `ssa.Parse` accepts what `ssa.Print` produces and resolves forward references; it does not verify.
 

@@ -71,6 +71,9 @@ type Function struct {
 	Yield     Type
 	Send      Type
 	Blocks    []*Block
+	// Pos is the position of the def, the lambda or the start of the module,
+	// and is zero for a function that has no source.
+	Pos token.Position
 }
 
 // Block is a basic block. Params receive the arguments of its incoming
@@ -85,10 +88,12 @@ type Block struct {
 }
 
 // Param is a function parameter, a captured cell or a block parameter. Its
-// Name is printed as %Name and is not all digits.
+// Name is printed as %Name and is not all digits. Var is the Python variable
+// the parameter stands for, or empty for a compiler temporary.
 type Param struct {
 	Name string
 	Typ  Type
+	Var  string
 }
 
 // Const is an inline constant operand. Value is one of ast.Int, ast.Float,
@@ -122,6 +127,9 @@ type Instr struct {
 	Attr   string
 	Pos    token.Position
 	End    token.Position
+	// Var is the Python variable the result stands for, or empty for a
+	// compiler temporary.
+	Var string
 }
 
 // Edge is a control-flow edge. Args are passed to the Block parameters.

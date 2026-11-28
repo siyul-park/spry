@@ -137,7 +137,7 @@ func (b *builder) declareFuncs(m *types.Module, mod *Module) {
 				name += "#" + itoa(i)
 			}
 			b.lowering[s] = true
-			fn := &Function{Name: name, Source: f.FullName(), Module: mod, Result: b.lower(resultOf(s))}
+			fn := &Function{Name: name, Source: f.FullName(), Module: mod, Result: b.lower(resultOf(s)), Pos: b.position(f.Decl())}
 			if t := fn.Result; s.Generator && t.Kind == KindGen {
 				fn.Generator, fn.Yield, fn.Send, fn.Result = true, t.Elems[0], t.Elems[1], t.Elems[2]
 			}
@@ -155,6 +155,14 @@ func (b *builder) declareFuncs(m *types.Module, mod *Module) {
 			b.funcs[s] = fn
 		}
 	}
+}
+
+// position is the source position of n, or zero when there is no file set.
+func (b *builder) position(n ast.Node) token.Position {
+	if b.fset == nil || n == nil {
+		return token.Position{}
+	}
+	return b.fset.Position(n.Pos())
 }
 
 // unique makes the name of a function distinct from the earlier functions of

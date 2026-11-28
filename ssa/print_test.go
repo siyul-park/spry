@@ -41,6 +41,7 @@ func TestPrint(t *testing.T) {
 		require.NoError(t, ssa.Print(&out, p))
 
 		require.NotContains(t, out.String(), "!pos")
+		require.NotContains(t, out.String(), "!var")
 	})
 
 	t.Run("rejects a malformed instruction", func(t *testing.T) {
@@ -64,9 +65,12 @@ func TestWithPositions(t *testing.T) {
 		n := 0
 		for _, m := range p.Modules {
 			for _, f := range m.Functions {
+				n++
+				f.Pos = token.Position{Filename: "t.py", Offset: n, Line: n, Column: 1}
 				for _, b := range f.Blocks {
 					for _, in := range b.Instrs {
 						n++
+						in.Var = "v"
 						in.Pos = token.Position{Filename: "t.py", Offset: n, Line: n, Column: 1}
 						in.End = token.Position{Filename: "t.py", Offset: n + 1, Line: n, Column: 2}
 					}

@@ -1,0 +1,69 @@
+extern class @UnboundLocalError : @NameError {
+}
+
+extern class @NameError : @Exception {
+}
+
+extern class @Exception : @BaseException {
+}
+
+extern class @BaseException {
+}
+
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'pinnedphi.py'
+  %1 = makeclosure @count [] : func(none) -> gen<none,any,none>
+  ret
+}
+
+func @count(%n: none) -> none yield none send any source "count" {
+b0:
+  jump b1(undef:any)
+b1(%p0: any):
+  %0 = ne 0, 0 : i1
+  br %0, b2, b3
+b2:
+  jump b1(%p0)
+b3:
+  jump b4
+b4:
+  jump b5
+b5:
+  br False, b9, b10
+b6:
+  %1 = call @builtins:NameError("name 'A00' is not defined") : @NameError
+  raise %1
+b7:
+  jump b8
+b8:
+  ret
+b9:
+  %2 = dynbinop %p0.__bool__, %p0 : any
+  %3 = unbox %2 : i1
+  br %3, b6, b7
+b10:
+  %4 = call @builtins:UnboundLocalError("name 'total' is not bound") : @UnboundLocalError
+  raise %4
+}
+
+module builtins
+
+extern func @UnboundLocalError(%msg: str) -> @UnboundLocalError source "UnboundLocalError"
+
+extern func @NameError(%msg: str) -> @NameError source "NameError"
+
+entry @__main__:<module>

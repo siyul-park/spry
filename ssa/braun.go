@@ -148,6 +148,7 @@ func (f *fbuild) simplify() bool {
 	}
 	drop := map[*Block]map[int]bool{}
 	pinned := f.pinned()
+	f.propagatePins(pinned, incoming)
 	for _, blk := range f.fn.Blocks {
 		for i, p := range blk.Params {
 			if v := trivial(p, i, incoming[blk]); v != nil && !(isConstValue(v) && pinned[p]) {
@@ -211,6 +212,22 @@ func rewriteEdge(e *Edge, resolve func(Value) Value) {
 	}
 }
 
+// propagatePins pins the parameter that replaces a pinned one, as a constant
+// reaching it would reach the pinned operand too.
+func (f *fbuild) propagatePins(pinned map[*Param]bool, incoming map[*Block][]*Edge) {
+	for changed := true; changed; {
+		changed = false
+		for _, blk := range f.fn.Blocks {
+			for i, p := range blk.Params {
+				if q, ok := trivial(p, i, incoming[blk]).(*Param); ok && pinned[p] && !pinned[q] {
+					pinned[q] = true
+					changed = true
+				}
+			}
+		}
+	}
+}
+
 // trivial returns the one value that every edge passes to parameter i other
 // than the parameter itself, or nil.
 func trivial(p *Param, i int, edges []*Edge) Value {
@@ -226,11 +243,6 @@ func trivial(p *Param, i int, edges []*Edge) Value {
 		same = a
 	}
 	return same
-}
-
-func isConstValue(v Value) bool {
-	_, ok := v.(*Const)
-	return ok
 }
 
 // pinned lists the block parameters that are operand 0 of an instruction
@@ -506,4 +518,9 @@ func (f *fbuild) place(in *Instr) {
 		in.Pos = f.b.fset.Position(f.origin.Pos())
 		in.End = f.b.fset.Position(f.origin.End())
 	}
+}
+
+func isConstValue(v Value) bool {
+	_, ok := v.(*Const)
+	return ok
 }

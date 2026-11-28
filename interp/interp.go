@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	vminterp "github.com/siyul-park/minivm/interp"
+	"github.com/siyul-park/minivm/prof"
 
 	"github.com/siyul-park/spry/builtins"
 )
@@ -32,6 +33,8 @@ type config struct {
 	args   []string
 	env    []string
 	fuel   uint64
+	jit    int
+	prof   *prof.Profiler
 	source func(file string) ([]byte, bool)
 }
 
@@ -73,6 +76,20 @@ func WithFuel(n uint64) Option {
 	return func(c *config) { c.fuel = n }
 }
 
+// WithJIT sets when minivm's JIT compiles, as minivm's WithThreshold does: 0,
+// the default, is automatic; n > 0 compiles a function after n calls and a
+// loop after n back edges; n < 0 disables the JIT, leaving the threaded
+// interpreter. The JIT needs a backend for runtime.GOARCH (arm64 today).
+func WithJIT(n int) Option {
+	return func(c *config) { c.jit = n }
+}
+
+// WithProfiler attaches a minivm profiler, which reports samples and, with the
+// JIT on, its compiles, native entries and exits.
+func WithProfiler(p *prof.Profiler) Option {
+	return func(c *config) { c.prof = p }
+}
+
 // WithSource sets how a traceback reads the text of file, as CPython's
 // linecache does. The default reads the file from disk; a file that cannot be
 // read leaves the frame without a source line.
@@ -96,7 +113,10 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 	if err := link(code, p.Imports, builtins.NewRuntime(cfg.stdout)); err != nil {
 		return nil, err
 	}
-	vmOpts := []vminterp.Option{vminterp.WithFrame(RecursionLimit), vminterp.WithStack(stackSlots)}
+	vmOpts := []vminterp.Option{vminterp.WithFrame(RecursionLimit), vminterp.WithStack(stackSlots), vminterp.WithThreshold(cfg.jit)}
+	if cfg.prof != nil {
+		vmOpts = append(vmOpts, vminterp.WithProfiler(cfg.prof))
+	}
 	if cfg.fuel > 0 {
 		vmOpts = append(vmOpts, vminterp.WithFuel(cfg.fuel))
 	}

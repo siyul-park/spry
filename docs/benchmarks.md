@@ -51,6 +51,10 @@ Two timings are recorded per sample:
 
 Process-level measurement is used for every runner so they are compared by identical rules; in-process Go benchmarks live elsewhere.
 
+## In-process benchmarks
+
+Go benchmarks measure one mechanism, not whole programs, and are not part of `make bench`. `go test ./compiler -run '^$' -bench IntFastPath -benchtime 5x -count 5` runs `BenchmarkIntFastPath` (ADR 0004): a 2,000,000-iteration loop over int words (`add`, `mix` with `*` and `//`) compiled by spry at O0 and O2, and the same loop hand-assembled with bare `i64` locals as the lower bound, each threaded (`interp.WithJIT(-1)`) and under the JIT (`interp.WithJIT(1)`, arm64 only). It reports `ns/iter`; take the median of the 5 runs. A fresh interpreter is built per timed run, so JIT compile time is inside the figure and amortized over the loop. `TestIntFastPathJIT` reads the profiler to show whether the JIT compiled the function and whether anything bridged. CPython's reference is `timeit` of the same function. Results are recorded in the ADR that the benchmark gates.
+
 ## Environment Capture
 
 Every report records: date, git commit, OS/arch, CPU model and core count, Go version, versions of each runner (`python3.14 -V`, `pypy3 -V`, gpython version), spry build flags and `-X spry.opt` level, and whether the system was on AC power (when detectable). Reports without this block are rejected by the report check.

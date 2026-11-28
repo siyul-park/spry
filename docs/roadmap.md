@@ -78,6 +78,7 @@ minivm features P3 builds on (landed): frames on caught errors (minivm#355), nat
 Open minivm dependencies; P3 does not wait for them and each lands as a follow-up commit:
 
 - minivm#374: value-keyed maps. Until then `tuple` keys of `dict` and `set` use the hashed table (ADR 0013).
+- minivm#378: the translator types a scalar `REF_CAST` result as its operand's kind, so neither the JIT nor minivm's bytecode optimizer compiles functions with the int word fast path; ADR 0004 acceptance waits for it.
 - minivm#377: branching cast. Until then the int word fast path tests and casts each operand separately (ADR 0004).
 
 ## P4 Optimize

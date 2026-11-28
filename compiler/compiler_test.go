@@ -314,7 +314,7 @@ func funcNamed(t *testing.T, p *interp.Program, name string) interp.Func {
 }
 
 // build parses, checks and builds the SSA of src as the file name.
-func build(t *testing.T, name, src string) *ssa.Program {
+func build(t testing.TB, name, src string) *ssa.Program {
 	t.Helper()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, name, strings.NewReader(src))

@@ -58,7 +58,7 @@ ADR 0004 fixes the representation and ADR 0015 the narrowing.
 
 - **Narrowed** (`i32`, `i64`): bare `I32_*`/`I64_*` operations, `I32_*` for array indices and lengths. Floor division and modulo add the sign correction to `I*_DIV_S`/`I*_REM_S`; a zero divisor still raises `ZeroDivisionError` (an explicit test, recorded as a trap site).
 - **Int words**: the fast path of ADR 0004 and a slow path calling the `builtins` int host function. A constant operand that fits `i64` needs no test. A constant that does not fit (a bigint literal) is built with `spry.int.parse` and the whole operation takes the host function. A comparison of an int word with a narrowed value tests one operand only (planned with ADR 0015). `int2i64` is a `REF_CAST` the analysis proved; `i642int` emits nothing.
-- The fast path's overflow test is `I64_ADD_OVF_S`/`SUB_OVF_S`/`MUL_OVF_S`, and `REF_TEST $i64` is native on ARM64, so the fast path never bridges.
+- The fast path's overflow test is `I64_ADD_OVF_S`/`SUB_OVF_S`/`MUL_OVF_S`, and `REF_TEST $i64` is native on ARM64, so the fast path never bridges once minivm compiles it. Today minivm's JIT rejects a function that applies `i64.*` operations to `REF_CAST` results, so int-word code runs threaded (ADR 0004, Measurements).
 
 Shape of `a + b` with both operands in locals (every int-word operand is a local or a constant: a value that the fast path reads three times is never left on the stack):
 

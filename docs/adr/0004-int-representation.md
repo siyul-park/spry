@@ -1,6 +1,6 @@
 # 0004: Integer representation
 
-- Status: Proposed (encoding chosen; acceptance waits for the fast-path benchmark in P3)
+- Status: Proposed (encoding chosen; the P3 benchmark ran and did not meet the acceptance criterion; see Measurements)
 
 ## Context
 
@@ -24,16 +24,41 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 - **Slow path.** A host function of `builtins` (`int.add`, `int.mul`, ...) takes two int words and returns one. A result that fits `i64` is returned as an `i64` word, so a bigint never stands for a small value and equality of small ints stays a word comparison.
 - **Narrowing.** An `int` value that range analysis proves bounded is retyped `i32` or `i64` in the IR and compiles to bare `I32_*`/`I64_*` operations with no tests (ADR 0015). Narrowing is what makes hot integer code zero-cost; the int word is the representation of the rest.
 - **Boundaries.** Converting a narrowed value to an int word emits nothing (the word is the same); the reverse is a `REF_CAST` the analysis has proven safe.
-- **Acceptance.** The status moves to Accepted when the P3 benchmark step measures the fast path threaded and under the ARM64 JIT, and the numbers are recorded here.
+- **Acceptance.** The status moves to Accepted when the P3 benchmark measures the fast path threaded and under the ARM64 JIT, the numbers are recorded here, and (criterion fixed before measuring) the threaded loop is within 3x of the narrowed lower bound, the JIT compiles it, and no operation on the fast path bridges to Go.
 
 ## Consequences
 
 - Correct Python integer semantics everywhere, including `**`, `//`, `%` and conversions.
-- An unnarrowed operation costs two kind tests, the checked operation and two branches: about nine dispatches in the threaded tier. On ARM64 the JIT checks `REF_TEST` by the NaN-box tag (minivm#356) and lowers `I64_ADD_OVF_S`/`SUB` to `ADDS`/`SUBS` with a flag test and `MUL` to an `SMULH` comparison (minivm#357), so no operation bridges to Go.
+- An unnarrowed operation costs two kind tests, two casts, the checked operation and three branches: about 12 dispatches in the threaded tier, measured at 8x the bare `i64` loop (Measurements). On ARM64 the JIT checks `REF_TEST` by the NaN-box tag (minivm#356) and lowers `I64_ADD_OVF_S`/`SUB` to `ADDS`/`SUBS` with a flag test and `MUL` to an `SMULH` comparison (minivm#357). Measured: minivm's translator rejects the function today, so none of this runs natively yet (Measurements).
 - minivm's verifier types a local of type `any` as a reference and rejects it as an `i64.*` operand, so the fast path casts each operand with `REF_CAST $i64` after the `REF_TEST` (it cannot fail there); scratch locals of unboxed words are declared `i64`. minivm#377 (a branching cast, `BR_ON_CAST_FAIL`) folds the test and the cast into one instruction per operand.
 - Values between 2^48 and 2^63 allocate a heap `I64` on every operation (minivm's wide-i64 path). This cliff is documented, not hidden.
 - Containers of `int` hold int words; `list[int]` is an array of `any`. Narrowed element types for containers are not in P3. As map keys, inline words and heap `I64` cells compare by value in minivm; bigints compare by value because `builtins` hash-conses them (ADR 0013).
 - The encoding touches `compiler` and `builtins` only; docs/compiler.md isolates it.
+
+## Measurements
+
+`BenchmarkIntFastPath` (`compiler/int_bench_test.go`, docs/benchmarks.md) runs `s += i` (add) and `s += i * 3 + i // 7` (mix) in a Python function for 2,000,000 iterations, compiled by spry, against the same loop hand-assembled with bare `i64` locals and unchecked `I64_*` (the form ADR 0015 will produce). Every value stays below 2^48, so each operation takes the fast path. Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge. Median of 5 runs, ns per loop iteration; the JIT figure for the hand loop includes its compile, amortized over 40,000,000 iterations.
+
+Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28), CPython 3.14.10.
+
+| Loop | Variant | Threaded | JIT (arm64) |
+|---|---|---|---|
+| add | spry O0 | 108.1 | 107.2 |
+| add | spry O2 | 107.0 | 108.9 |
+| add | hand `i64` | 12.4 | 0.53 |
+| add | CPython 3.14 | 18.8 | n/a |
+| mix | spry O0 | 262.8 | 262.4 |
+| mix | spry O2 | 262.9 | 262.7 |
+| mix | hand `i64` | 31.4 | 0.60 |
+| mix | CPython 3.14 | 35.7 | n/a |
+
+Findings:
+
+- Threaded, the fast path is 8.6x (add) and 8.4x (mix) the narrowed lower bound, and about 5.7x and 7.4x slower than CPython. The loop body is about 45 dispatches against 12.
+- The JIT does not compile the spry function: `vm_jit_compiles_total{outcome=unsupported}` is 1 per tier, with no native entry and no exit, so JIT and threaded timings are equal. The hand loop compiles and runs natively (0.5 ns per iteration). The translator fails at the first `i64.*` operation that consumes a `REF_CAST` result (`i64.lt_s`, `i64.add_ovf_s`): it gives the cast result its operand's kind, not the cast type's (minivm `internal/transform/walk.go`), filed as minivm#378. Native `REF_TEST`/`REF_CAST` (minivm#356, #361) lower the checks but not this typing, so `any` locals cannot feed `i64` operations in a compiled function. minivm#378 (a scalar cast result has the scalar kind, and a scalar and an `any` merge as `any` at a join) removes it; minivm#377 (`BR_ON_CAST_FAIL`) also shortens the threaded path. Nothing was observed to bridge, because nothing runs natively.
+- A second likely blocker, not yet reached: at each join the fast path leaves an `i64` on the stack and the slow path (a host call) leaves an `any`; minivm merges facts only of equal kind, so the join needs both paths in an `any` slot.
+
+Result: the criterion fails on both counts, so the status stays Proposed. The encoding is not changed. The cost is carried by the unnarrowed path only; narrowing (ADR 0015) removes it where ranges are proven, and acceptance waits for minivm#378 (or a compiler sequence minivm accepts) and a rerun of the benchmark that meets the criterion.
 
 ## Alternatives
 

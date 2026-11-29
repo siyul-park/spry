@@ -1,17 +1,19 @@
-// Command genexpected regenerates fixtures/<name>.expected from CPython 3.14.
+// Command genexpected regenerates fixtures/<name>.expected from CPython 3.14:
+// what print(run()) prints for each fixtures/<name>.py.
 //
 //	go run ./cmd/genexpected [-dir fixtures]
 package main
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"github.com/siyul-park/spry/benchmarks"
 	"github.com/siyul-park/spry/benchmarks/runner"
 )
 
@@ -25,8 +27,8 @@ func main() {
 }
 
 func run(ctx context.Context, dir string) error {
-	python := runner.CPython()
-	if err := python.Available(); err != nil {
+	python, err := runner.PythonPath()
+	if err != nil {
 		return err
 	}
 	sources, err := filepath.Glob(filepath.Join(dir, "*.py"))
@@ -38,19 +40,18 @@ func run(ctx context.Context, dir string) error {
 		if err != nil {
 			return err
 		}
-		name := strings.TrimSuffix(filepath.Base(src), ".py")
-		res, err := python.Run(ctx, fixture(name, string(body)))
-		if err != nil {
+		cmd := exec.CommandContext(ctx, python, "-")
+		cmd.Stdin = strings.NewReader(string(body) + "\n\nprint(run())\n")
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("%s: %w: %s", src, err, strings.TrimSpace(stderr.String()))
+		}
+		name := strings.TrimSuffix(filepath.Base(src), ".py") + ".expected"
+		if err := os.WriteFile(filepath.Join(dir, name), stdout.Bytes(), 0o644); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, name+".expected"), []byte(res.Output), 0o644); err != nil {
-			return err
-		}
-		fmt.Println("wrote", name+".expected")
+		fmt.Println("wrote", name)
 	}
 	return nil
-}
-
-func fixture(name, source string) benchmarks.Fixture {
-	return benchmarks.Fixture{Name: name, Source: source}
 }

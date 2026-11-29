@@ -10,9 +10,10 @@ import (
 func TestFixtures(t *testing.T) {
 	all, err := Fixtures()
 	require.NoError(t, err)
-	require.Len(t, all, 25)
+	require.Len(t, all, 32)
 	for _, f := range all {
 		require.Contains(t, f.Source, "def run(", f.Name)
+		require.Contains(t, f.MVM, ".code", f.Name)
 		require.NotEmpty(t, strings.TrimSpace(f.Expected), f.Name)
 		require.True(t, strings.HasSuffix(f.Driver(), "print(run())\n"), f.Name)
 	}
@@ -30,6 +31,7 @@ func TestSelect(t *testing.T) {
 		{"prefix", []string{"recursive-fib"}, []string{"recursive-fib-20", "recursive-fib-35"}, false},
 		{"exact", []string{"sieve", "recursive-fib-20"}, []string{"sieve", "recursive-fib-20"}, false},
 		{"partial word is not a prefix", []string{"recursive"}, []string{"recursive-fib-20", "recursive-fib-35"}, false},
+		{"glob", []string{"recursive-fib-*", "s?eve"}, []string{"recursive-fib-20", "recursive-fib-35", "sieve"}, false},
 		{"unknown", []string{"nope"}, nil, true},
 		{"mid-word", []string{"sie"}, nil, true},
 	}

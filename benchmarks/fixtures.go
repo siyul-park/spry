@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"path"
 	"sort"
 	"strings"
 )
@@ -12,10 +13,11 @@ import (
 type Fixture struct {
 	Name     string // file name without extension
 	Source   string // Python source defining run()
+	MVM      string // minivm text: the hand-written upper bound for a compiler targeting minivm
 	Expected string // stdout of print(run()) under CPython
 }
 
-//go:embed fixtures/*.py fixtures/*.expected
+//go:embed fixtures/*.py fixtures/*.mvm fixtures/*.expected
 var files embed.FS
 
 // Fixtures returns every embedded fixture sorted by name.
@@ -38,15 +40,19 @@ func Fixtures() ([]Fixture, error) {
 		if err != nil {
 			return nil, fmt.Errorf("benchmarks: fixture %s has no .expected file: %w", name, err)
 		}
-		out = append(out, Fixture{Name: name, Source: string(src), Expected: string(want)})
+		mvm, err := files.ReadFile("fixtures/" + name + ".mvm")
+		if err != nil {
+			return nil, fmt.Errorf("benchmarks: fixture %s has no .mvm file: %w", name, err)
+		}
+		out = append(out, Fixture{Name: name, Source: string(src), MVM: string(mvm), Expected: string(want)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
-// Select returns the fixtures named by patterns. A pattern matches a fixture
-// whose name equals it or starts with it followed by "-", so "recursive-fib"
-// selects recursive-fib-20 and recursive-fib-35. No patterns selects all.
+// Select returns the fixtures named by patterns. A pattern is a path.Match glob
+// or a name prefix ending at a "-", so "recursive-fib" and "recursive-fib-*"
+// both select recursive-fib-20 and recursive-fib-35. No patterns selects all.
 func Select(all []Fixture, patterns []string) ([]Fixture, error) {
 	if len(patterns) == 0 {
 		return all, nil
@@ -55,7 +61,7 @@ func Select(all []Fixture, patterns []string) ([]Fixture, error) {
 	for _, p := range patterns {
 		matched := false
 		for _, f := range all {
-			if f.Name == p || strings.HasPrefix(f.Name, p+"-") {
+			if ok, _ := path.Match(p, f.Name); ok || strings.HasPrefix(f.Name, p+"-") {
 				out = append(out, f)
 				matched = true
 			}

@@ -1,0 +1,5 @@
+module: github.com/siyul-park/minivm
+version: v0.0.0-20261128130836-dc310dc2cba1
+commit: dc310dc2cba1
+kernels: 32
+excluded: host-call

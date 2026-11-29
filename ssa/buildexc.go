@@ -319,8 +319,11 @@ func (f *fbuild) finishExits(r *region) {
 		f.seal(r.rets)
 		f.start(r.rets)
 		r.exit()
+		// Only the first parameter of a result-typed block is the returned
+		// value; reading a variable in the exit adds more, and a none result
+		// has none.
 		var v Value
-		if len(r.rets.Params) > 0 {
+		if !f.fn.Result.same(tyNone) {
 			v = r.rets.Params[0]
 		}
 		f.leave(0, nil, v)

@@ -1,0 +1,55 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'finally_exit.py'
+  %1 = call @swallow(1) : none
+  %2 = call @value(1) : int
+  %3 = call @nested(1) : none
+  %4 = call @handler_only(1) : none
+  ret
+}
+
+func @swallow(%n: int) -> none source "swallow" {
+b0:
+  jump b1
+b1:
+  ret
+}
+
+func @value(%n: int) -> int source "value" {
+b0:
+  %0 = add %n, 1 : int
+  jump b1
+b1:
+  ret %0
+}
+
+func @nested(%n: int) -> none source "nested" {
+b0:
+  jump b1
+b1:
+  jump b2
+b2:
+  ret
+}
+
+func @handler_only(%n: int) -> none source "handler_only" {
+b0:
+  jump b1
+b1:
+  ret
+}
+
+entry @__main__:<module>

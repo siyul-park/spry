@@ -1,85 +1,89 @@
-// Package runner runs benchmark fixtures under a Python implementation.
+// Package runner measures benchmark fixtures under one implementation in
+// process: spry, minivm, or a Python interpreter driven by a harness. Every
+// runner times only the kernel's run(), never process start or compilation.
 package runner
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"time"
 
 	"github.com/siyul-park/spry/benchmarks"
 )
 
-// Result is one measured execution.
-type Result struct {
-	Output  string        // stdout of the driver
-	Elapsed time.Duration // wall clock of the whole process, interpreter startup included
+// Options say how many unmeasured and measured runs a runner takes.
+type Options struct {
+	Warmup int
+	Reps   int
 }
 
-// Runner executes fixtures under one implementation.
+// Result is one measured cell.
+type Result struct {
+	Output string        // what print(run()) prints
+	Best   time.Duration // fastest measured run of the kernel
+}
+
+// Runner measures fixtures under one implementation.
 type Runner interface {
 	// Name identifies the implementation in reports.
 	Name() string
+	// Modes lists the execution tiers measured separately; an implementation
+	// with one tier returns {""}.
+	Modes() []string
 	// Available returns nil, or an error wrapping ErrUnavailable that says why not.
 	Available() error
-	// Run executes the fixture once.
-	Run(ctx context.Context, fixture benchmarks.Fixture) (Result, error)
+	// Version describes the implementation for the report's environment block.
+	Version(ctx context.Context) string
+	// Run measures the fixture in mode. An error wrapping ErrUnsupported means
+	// the implementation cannot run the kernel at all and says why.
+	Run(ctx context.Context, fixture benchmarks.Fixture, mode string, o Options) (Result, error)
 }
 
-// command runs fixtures by writing the driver to a temporary file and handing
-// it to an external interpreter.
-type command struct {
-	name string
-	// lookup resolves the interpreter path or explains why it is missing.
-	lookup func() (string, error)
-}
+// budget bounds the time one cell may take, so a slow kernel does not
+// multiply by the repetition count.
+const budget = time.Second
 
-// ErrUnavailable is wrapped by Available when an implementation cannot run.
-var ErrUnavailable = errors.New("runner unavailable")
+var (
+	// ErrUnavailable is wrapped by Available when an implementation cannot run.
+	ErrUnavailable = errors.New("runner unavailable")
+	// ErrUnsupported is wrapped by Run when the kernel is outside what the
+	// implementation can compile.
+	ErrUnsupported = errors.New("kernel unsupported")
+)
+
+// Default returns the runners a plain `bench` measures, in column order.
+func Default() []Runner {
+	return []Runner{CPython(), Spry(), MiniVM()}
+}
 
 // All returns every known runner, available or not.
 func All() []Runner {
-	return []Runner{CPython(), PyPy3(), GPython(), Spry()}
+	return append(Default(), PyPy3(), GPython())
 }
 
-func (c command) Name() string {
-	return c.name
-}
-
-func (c command) Available() error {
-	if _, err := c.lookup(); err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrUnavailable, c.name, err)
+// best calls run Warmup+Reps times and returns the shortest duration among the
+// last Reps. Once the budget is spent it skips the remaining warmups and stops
+// after the first measured run.
+func best(o Options, run func() (time.Duration, error)) (time.Duration, error) {
+	deadline := time.Now().Add(budget)
+	var fastest time.Duration
+	for i := 0; i < o.Warmup+o.Reps; i++ {
+		d, err := run()
+		if err != nil {
+			return 0, err
+		}
+		over := time.Now().After(deadline)
+		switch {
+		case i < o.Warmup && over:
+			i = o.Warmup - 1
+		case i >= o.Warmup:
+			if fastest == 0 || d < fastest {
+				fastest = d
+			}
+			if over {
+				return fastest, nil
+			}
+		}
 	}
-	return nil
-}
-
-func (c command) Run(ctx context.Context, fixture benchmarks.Fixture) (Result, error) {
-	exe, err := c.lookup()
-	if err != nil {
-		return Result{}, fmt.Errorf("%w: %s: %v", ErrUnavailable, c.name, err)
-	}
-	dir, err := os.MkdirTemp("", "spry-bench-")
-	if err != nil {
-		return Result{}, fmt.Errorf("runner: temp dir: %w", err)
-	}
-	defer os.RemoveAll(dir)
-	script := filepath.Join(dir, fixture.Name+".py")
-	if err := os.WriteFile(script, []byte(fixture.Driver()), 0o600); err != nil {
-		return Result{}, fmt.Errorf("runner: write driver: %w", err)
-	}
-
-	cmd := exec.CommandContext(ctx, exe, script)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	start := time.Now()
-	err = cmd.Run()
-	elapsed := time.Since(start)
-	if err != nil {
-		return Result{}, fmt.Errorf("runner: %s on %s: %w: %s", c.name, fixture.Name, err, bytes.TrimSpace(stderr.Bytes()))
-	}
-	return Result{Output: stdout.String(), Elapsed: elapsed}, nil
+	return fastest, nil
 }

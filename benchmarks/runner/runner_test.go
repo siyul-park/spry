@@ -12,45 +12,56 @@ import (
 	"github.com/siyul-park/spry/benchmarks/runner"
 )
 
-var tiny = benchmarks.Fixture{Name: "tiny", Source: "def run():\n    return 6 * 7\n", Expected: "42\n"}
+const tinyMVM = ".code\n0000:\ti32.const 0x0000002A\n.locals\n"
+
+var tiny = benchmarks.Fixture{Name: "tiny", Source: "def run():\n    return 6 * 7\n", MVM: tinyMVM, Expected: "42\n"}
+
+var quick = runner.Options{Warmup: 1, Reps: 2}
 
 func TestAll(t *testing.T) {
 	var names []string
 	for _, r := range runner.All() {
 		names = append(names, r.Name())
 	}
-	require.Equal(t, []string{"cpython", "pypy3", "gpython", "spry"}, names)
+	require.Equal(t, []string{"cpython", "spry", "minivm", "pypy3", "gpython"}, names)
+	require.Len(t, runner.Default(), 3)
 }
 
-func TestSpryUnavailable(t *testing.T) {
+func TestSpry(t *testing.T) {
 	r := runner.Spry()
-	err := r.Available()
-	require.ErrorIs(t, err, runner.ErrUnavailable)
-	require.Contains(t, err.Error(), "phase P3")
-	_, err = r.Run(context.Background(), tiny)
-	require.ErrorIs(t, err, runner.ErrUnavailable)
+	require.NoError(t, r.Available())
+	for _, mode := range r.Modes() {
+		res, err := r.Run(context.Background(), tiny, mode, quick)
+		require.NoError(t, err, mode)
+		require.Equal(t, tiny.Expected, res.Output, mode)
+		require.Positive(t, res.Best, mode)
+	}
 }
 
-func TestPathRunnersMissing(t *testing.T) {
+func TestSpryUnsupported(t *testing.T) {
+	bad := benchmarks.Fixture{Name: "bad", Source: "import math\n\ndef run():\n    return math.sqrt(4.0)\n"}
+	_, err := runner.Spry().Run(context.Background(), bad, "threaded", quick)
+	require.ErrorIs(t, err, runner.ErrUnsupported)
+	require.Contains(t, err.Error(), "GEN")
+}
+
+func TestMiniVM(t *testing.T) {
+	r := runner.MiniVM()
+	for _, mode := range r.Modes() {
+		res, err := r.Run(context.Background(), tiny, mode, quick)
+		require.NoError(t, err, mode)
+		require.Equal(t, tiny.Expected, res.Output, mode)
+	}
+	_, err := r.Run(context.Background(), benchmarks.Fixture{Name: "bad", MVM: "not a program"}, "threaded", quick)
+	require.Error(t, err)
+}
+
+func TestPythonRunnersMissing(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	for _, r := range []runner.Runner{runner.PyPy3(), runner.GPython()} {
 		require.ErrorIs(t, r.Available(), runner.ErrUnavailable, r.Name())
-		_, err := r.Run(context.Background(), tiny)
+		_, err := r.Run(context.Background(), tiny, "", quick)
 		require.ErrorIs(t, err, runner.ErrUnavailable, r.Name())
-	}
-}
-
-func TestPathRunnersFound(t *testing.T) {
-	dir := t.TempDir()
-	for _, name := range []string{"pypy3", "gpython"} {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\necho 42\n"), 0o755))
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	for _, r := range []runner.Runner{runner.PyPy3(), runner.GPython()} {
-		require.NoError(t, r.Available(), r.Name())
-		res, err := r.Run(context.Background(), tiny)
-		require.NoError(t, err)
-		require.Equal(t, "42\n", res.Output)
 	}
 }
 
@@ -59,12 +70,13 @@ func TestCPython(t *testing.T) {
 	if err := r.Available(); err != nil {
 		t.Skip(err)
 	}
-	res, err := r.Run(context.Background(), tiny)
+	require.Contains(t, r.Version(context.Background()), "Python")
+	res, err := r.Run(context.Background(), tiny, "", quick)
 	require.NoError(t, err)
 	require.Equal(t, tiny.Expected, res.Output)
-	require.Positive(t, res.Elapsed)
+	require.Positive(t, res.Best)
 
-	_, err = r.Run(context.Background(), benchmarks.Fixture{Name: "bad", Source: "def run():\n    raise ValueError('x')\n"})
+	_, err = r.Run(context.Background(), benchmarks.Fixture{Name: "bad", Source: "def run():\n    raise ValueError('x')\n"}, "", quick)
 	require.ErrorContains(t, err, "ValueError")
 }
 
@@ -73,9 +85,10 @@ func TestCPythonEnvOverride(t *testing.T) {
 	require.ErrorIs(t, runner.CPython().Available(), runner.ErrUnavailable)
 
 	fake := filepath.Join(t.TempDir(), "fakepy")
-	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\necho 42\n"), 0o755))
+	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\ncat <<'EOF'\n{\"output\": \"42\\n\", \"best\": 0.000001}\nEOF\n"), 0o755))
 	t.Setenv(runner.PythonEnv, fake)
-	res, err := runner.CPython().Run(context.Background(), tiny)
+	res, err := runner.CPython().Run(context.Background(), tiny, "", quick)
 	require.NoError(t, err)
 	require.Equal(t, "42\n", res.Output)
+	require.Equal(t, 1000, int(res.Best))
 }

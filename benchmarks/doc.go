@@ -1,10 +1,10 @@
 // Package benchmarks embeds the benchmark fixtures: Python kernels that define
-// run() and are measured under CPython, PyPy, gpython and spry.
+// run(), each with minivm's hand-written program for the same kernel.
 //
-// The kernels are copied from
-// https://github.com/siyul-park/minivm/tree/main/benchmarks/fixtures.
-// Each <name>.py has a <name>.expected file holding what print(run()) prints
-// under CPython 3.14; regenerate with `go run ./cmd/genexpected`.
+// The fixtures are vendored from https://github.com/siyul-park/minivm at the
+// commit recorded in fixtures/SOURCE; `make fixtures` re-fetches them. Each
+// <name>.expected holds what print(run()) prints under CPython 3.14.
 //
-// Allowed spry imports: none. This module only shells out to interpreters.
+// Allowed spry imports: none. Subpackages runner and bench import spry and
+// minivm to measure them.
 package benchmarks

@@ -41,7 +41,6 @@ options.forbidden = [
   { from = "optimize/**", to = "github.com/siyul-park/minivm/**" },
   { from = "internal/cpython/**", to = "github.com/siyul-park/minivm/**" },
   { from = "conformance/**", to = "github.com/siyul-park/minivm/**" },
-  { from = "benchmarks/**", to = "github.com/siyul-park/minivm/**" },
 ]
 options.layers = [
   ["cmd/spry/**"],

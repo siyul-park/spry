@@ -1,10 +1,12 @@
-// Command bench measures the benchmark fixtures under every available runner.
+// Command bench measures the benchmark fixtures under every comparison group
+// and prints one table.
 //
-//	go run ./cmd/bench [-runner cpython,pypy3] [-fixture recursive-fib] [-count 3] [-warmup 1] [-o ../docs/benchmarks.md]
+//	go run ./cmd/bench [-format text|markdown|json] [-runner cpython,spry,minivm,pypy3,gpython]
+//	                   [-fixture 'fib*'] [-reps 10] [-warmup 2]
 //
-// Unavailable runners are reported as skipped, never as failures. With -o the
-// table replaces the text between the generated-results markers of an existing
-// markdown file; the file is never created.
+// Groups are measured in process, so the microsecond kernels are not buried in
+// interpreter start-up. A runner that is not installed is left out and named
+// in the footer; a kernel spry cannot compile shows the reason in its status.
 package main
 
 import (

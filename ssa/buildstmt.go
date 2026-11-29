@@ -257,51 +257,16 @@ func (f *fbuild) funcDef(st *ast.FunctionDef) {
 	if !ok {
 		return
 	}
-	f.storeDefaults(obj, st.Args)
+	dflts := f.storeDefaults(obj, st.Args)
 	if len(st.DecoratorList) > 0 && f.b.info.Synth[st.DecoratorList[0]] != nil {
-		f.decoratedDef(obj, st)
+		f.decoratedDef(obj, st, dflts)
 		return
 	}
 	if isNestedFunc(obj) {
-		f.bindFunc(obj, f.makeClosure(obj, f.spec))
+		f.bindFunc(obj, f.makeClosure(obj, f.spec, dflts))
 		return
 	}
 	f.markBound(obj)
-}
-
-// storeDefaults evaluates the defaults of a function where it is defined and
-// keeps those that are not constants in the globals its calls read.
-func (f *fbuild) storeDefaults(obj *types.Func, a *ast.Arguments) {
-	positional := append(append([]*ast.Arg{}, a.PosOnlyArgs...), a.Args...)
-	var defaults []ast.Expr
-	var names []string
-	for i, d := range a.Defaults {
-		defaults, names = append(defaults, d), append(names, positional[len(positional)-len(a.Defaults)+i].Arg)
-	}
-	for i, d := range a.KwDefaults {
-		if d != nil {
-			defaults, names = append(defaults, d), append(names, a.KwOnlyArgs[i].Arg)
-		}
-	}
-	for i, d := range defaults {
-		if _, isConst := f.constExpr(d); isConst {
-			continue
-		}
-		if p := paramNamed(obj, names[i]); p != nil {
-			v := f.expr(d)
-			f.store(f.b.defaultGlobal(obj, p, TypeOf(v)), v)
-		}
-	}
-}
-
-func paramNamed(f *types.Func, name string) *types.Var {
-	sig := f.Signature()
-	for i := range sig.Params().Len() {
-		if p := sig.Params().At(i); p.Name() == name {
-			return p
-		}
-	}
-	return nil
 }
 
 func (f *fbuild) importStmt(st *ast.Import) {

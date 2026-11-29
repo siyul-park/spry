@@ -35,6 +35,7 @@ type builder struct {
 	ready    bool
 	complete map[*Class]bool
 	origins  map[*Class]*types.Named
+	own      map[*types.Spec][]ownParam
 }
 
 type defaultKey struct {
@@ -51,7 +52,7 @@ func Build(fset *token.FileSet, main *types.Module, info *types.Info) (*Program,
 		mods: map[*types.Module]*Module{}, funcs: map[*types.Spec]*Function{}, externs: map[externKey]*Function{},
 		excs: map[string]*Function{}, classes: map[string]*Class{}, globals: map[*types.Var]*Global{},
 		flags: map[types.Object]*Global{}, defaults: map[defaultKey]*Global{}, maybe: map[types.Object]bool{}, stubs: map[string]*Module{},
-		lowering: map[*types.Spec]bool{}, names: map[*Module]map[string]int{}, helpers: map[string]*Function{}, slots: map[string]bool{}, origins: map[*Class]*types.Named{},
+		lowering: map[*types.Spec]bool{}, names: map[*Module]map[string]int{}, helpers: map[string]*Function{}, slots: map[string]bool{}, origins: map[*Class]*types.Named{}, own: map[*types.Spec][]ownParam{},
 	}
 	for n, d := range info.Defined {
 		if obj := info.Uses[n]; d == types.MaybeDefined && obj != nil {
@@ -222,6 +223,7 @@ func (b *builder) maybeOf(m *types.Module) []types.Object {
 // variable has in the body.
 func (b *builder) params(s *types.Spec) []*Param {
 	var ps []*Param
+	delete(b.own, s)
 	sig := s.Func.Signature()
 	for i := range sig.Params().Len() {
 		p := sig.Params().At(i)
@@ -229,7 +231,14 @@ func (b *builder) params(s *types.Spec) []*Param {
 		if !ok {
 			t = s.Signature.Params().At(i).Type()
 		}
-		ps = append(ps, &Param{Name: paramName(p.Name()), Typ: b.lower(t)})
+		lt := b.lower(t)
+		if ownsDefault(s.Func, p.Name()) {
+			b.own[s] = append(b.own[s], ownParam{name: p.Name(), typ: lt})
+		}
+		ps = append(ps, &Param{Name: paramName(p.Name()), Typ: lt})
+	}
+	for _, o := range b.own[s] {
+		ps = append(ps, &Param{Name: paramName(o.name) + "$omitted", Typ: tyI1})
 	}
 	return dedupeParams(ps)
 }
@@ -267,6 +276,7 @@ func (b *builder) lowerSpec(s *types.Spec) {
 			f.writeVar(bkey{obj: p}, f.cur, fn.Params[i])
 		}
 		body = s.Func.Decl().(*ast.FunctionDef).Body
+		f.takeOwnDefaults(len(captureSlots(s)))
 	}
 	f.openCells()
 	f.declareFuncs(body)

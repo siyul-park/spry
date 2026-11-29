@@ -81,10 +81,11 @@ func (f *fbuild) callUser(e *ast.Call, c *types.Call) Value {
 		params[i] = sig.Params().At(i)
 		ptypes[i] = target.Params[i].Typ
 	}
+	omitted := map[string]bool{}
 	args := f.bindArgs(e, params, ptypes, func(i int) Value {
-		return f.defaultArg(callee, params[i], ptypes[i])
+		return f.defaultOf(c.Target, params[i], ptypes[i], omitted)
 	})
-	return f.callResolved(c, args)
+	return f.callResolved(c, append(args, f.ownFlags(c.Target, omitted)...))
 }
 
 // callExtern calls a function or method of a shipped module.

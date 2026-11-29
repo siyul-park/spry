@@ -257,6 +257,9 @@ func (s *spec) callForm(e *ast.Call, b *Builtin, args []argv) Type {
 // construct infers a call of a class of the standard library through its
 // __new__ or __init__.
 func (s *spec) construct(e *ast.Call, m *Meta, args []argv) Type {
+	if t, ok := typeOfNone(m, args); ok {
+		return t
+	}
 	if tup, ok := Unalias(m.elem).(*Tuple); ok && tup.unbounded == 0 {
 		if t, ok := s.constructSeq(e, builtin("tuple"), "tuple", args); ok {
 			return t
@@ -298,6 +301,19 @@ func (s *spec) construct(e *ast.Call, m *Meta, args []argv) Type {
 	}
 	s.calls[e] = &Call{Kind: Static, Overload: idx, Slot: slot}
 	return s.fromLib(e, res)
+}
+
+// typeOfNone is the class of the call type(None): NoneType, which has no
+// subclass, so the class object is known. Any other one-argument call of type
+// is the class of a value whose dynamic class the types do not fix.
+func typeOfNone(m *Meta, args []argv) (Type, bool) {
+	if len(args) != 1 || args[0].name != "" || !isNoneType(Unalias(args[0].t)) {
+		return nil, false
+	}
+	if inner, ok := Unalias(m.elem).(*Meta); !ok || !isAny(inner.elem) {
+		return nil, false
+	}
+	return &Meta{elem: builtin("NoneType")}, true
 }
 
 // genericCtor is the constructor of a generic class as a function whose type

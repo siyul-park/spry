@@ -76,7 +76,7 @@ Termination: every location only grows by joining, every type is capped (union, 
 
 ### 4. Narrowing and definedness
 
-Narrowing applies to non-cell local variables: `x is None` and `is not None`, truthiness (removes `None`), `isinstance(x, C)` (a supertype narrows to subclasses; a negative test removes them) and the subject of `match` per case. A branch narrowed to `Never` is recorded in `Spec.Dead` and not built. Each environment tracks whether a name is `Defined`, `MaybeDefined` or `Undefined`; `Info.Defined` holds the loads that are not always bound, which lower to a `NameError`/`UnboundLocalError` check. A module-level name read in a function is bound only if the module body binds it unconditionally before the function can run; import cycles make every name of the cycle possibly unbound.
+Narrowing applies to non-cell local variables: `x is None` and `is not None`, truthiness (removes `None`), `isinstance(x, C)` (a supertype narrows to subclasses; a negative test removes them) and the subject of `match` per case. `type(None)` has the type `type[NoneType]` (the one call of `type` the checker knows; any other call of `type` is dynamic), so the builder lowers `isinstance(x, type(None))` as `x is None`. A branch narrowed to `Never` is recorded in `Spec.Dead` and not built. Each environment tracks whether a name is `Defined`, `MaybeDefined` or `Undefined`; `Info.Defined` holds the loads that are not always bound, which lower to a `NameError`/`UnboundLocalError` check. A module-level name read in a function is bound only if the module body binds it unconditionally before the function can run; import cycles make every name of the cycle possibly unbound.
 
 ### 5. Classes
 

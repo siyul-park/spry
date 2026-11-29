@@ -23,8 +23,8 @@ func (f *fbuild) lambda(e *ast.Lambda) Value {
 	if !ok {
 		return f.undef(f.irType(e))
 	}
-	f.storeDefaults(obj, e.Args)
-	return f.conv(f.makeClosure(obj, f.spec), f.irType(e))
+	dflts := f.storeDefaults(obj, e.Args)
+	return f.conv(f.makeClosure(obj, f.spec, dflts), f.irType(e))
 }
 
 // callValue calls a closure: the callee is a value of a function type, and
@@ -47,12 +47,14 @@ func (f *fbuild) callValue(e *ast.Call, c *types.Call) Value {
 		for i := range params {
 			params[i] = sig.Params().At(i)
 		}
-		if len(params) != n {
+		if len(params)+len(f.b.own[c.Target]) != n {
 			return f.undef(want)
 		}
-		args = f.bindArgs(e, params, ft.Elems[:n], func(i int) Value {
-			return f.defaultArg(fn, params[i], ft.Elems[i])
+		omitted := map[string]bool{}
+		args = f.bindArgs(e, params, ft.Elems[:len(params)], func(i int) Value {
+			return f.defaultOf(c.Target, params[i], ft.Elems[i], omitted)
 		})
+		args = append(args, f.ownFlags(c.Target, omitted)...)
 	} else {
 		if len(e.Args) != n || len(e.Keywords) > 0 {
 			return f.undef(want)
@@ -89,7 +91,7 @@ func (f *fbuild) funcName(n *ast.Name, obj *types.Func) Value {
 		return f.conv(f.load(g), want)
 	}
 	if !isNestedFunc(obj) {
-		return f.conv(f.makeClosure(obj, nil), want)
+		return f.conv(f.makeClosure(obj, nil, nil), want)
 	}
 	if c := f.cells[obj]; c != nil {
 		f.checkCaptured(n, obj)
@@ -193,12 +195,12 @@ func (f *fbuild) declareFuncs(body []ast.Stmt) {
 
 // decoratedDef lowers a def with decorators: the function object is passed
 // through them, nearest the def first, and the name is bound to the result.
-func (f *fbuild) decoratedDef(obj *types.Func, st *ast.FunctionDef) {
+func (f *fbuild) decoratedDef(obj *types.Func, st *ast.FunctionDef, dflts map[string]Value) {
 	var env *types.Spec
 	if isNestedFunc(obj) {
 		env = f.spec
 	}
-	v := f.makeClosure(obj, env)
+	v := f.makeClosure(obj, env, dflts)
 	for i := len(st.DecoratorList) - 1; i >= 0; i-- {
 		call := f.b.info.Synth[st.DecoratorList[i]]
 		if call == nil {
@@ -232,7 +234,7 @@ func (f *fbuild) bindFunc(obj *types.Func, v Value) {
 
 // makeClosure creates the closure of a function defined in env, capturing
 // the cells it uses.
-func (f *fbuild) makeClosure(fn *types.Func, env *types.Spec) Value {
+func (f *fbuild) makeClosure(fn *types.Func, env *types.Spec, dflts map[string]Value) Value {
 	g := f.b.valueSpec(fn, env)
 	target := f.b.funcs[g]
 	if g == nil || target == nil {
@@ -244,6 +246,13 @@ func (f *fbuild) makeClosure(fn *types.Func, env *types.Spec) Value {
 		if slot.flag {
 			c = f.flags[slot.obj]
 		}
+		if c == nil {
+			c = f.undef(target.Captures[len(caps)].Typ)
+		}
+		caps = append(caps, c)
+	}
+	for _, o := range f.b.own[g] {
+		c := dflts[o.name]
 		if c == nil {
 			c = f.undef(target.Captures[len(caps)].Typ)
 		}
@@ -322,6 +331,9 @@ func (b *builder) captures(s *types.Spec) []*Param {
 		}
 		t := b.lower(ownerCell(s, slot.obj))
 		out = append(out, &Param{Name: paramName(slot.obj.Name()), Typ: Type{Kind: KindCell, Elems: []Type{t}}})
+	}
+	for _, o := range b.own[s] {
+		out = append(out, &Param{Name: paramName(o.name) + "$default", Typ: Type{Kind: KindCell, Elems: []Type{o.typ}}})
 	}
 	return out
 }

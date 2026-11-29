@@ -1,0 +1,67 @@
+class @__main__.Shape {
+}
+
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'isinstancenone.py'
+  %1 = call @is_none(None:@__main__.Shape?) : i1
+  %2 = alloc @__main__.Shape : @__main__.Shape
+  %3 = cast %2 : @__main__.Shape?
+  %4 = call @is_none(%3) : i1
+  %5 = call @not_shape(None:@__main__.Shape?) : i1
+  %6 = alloc @__main__.Shape : @__main__.Shape
+  %7 = call @never(%6) : i1
+  %8 = box %1 : any
+  %9 = box %4 : any
+  %10 = box %5 : any
+  %11 = box %7 : any
+  %12 = newtuple %8, %9, %10, %11 : tuple<any...>
+  %13 = call @builtins:print(%12, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @is_none(%s: @__main__.Shape?) -> i1 source "is_none" {
+b0:
+  %0 = box %s : any
+  %1 = is %0, None:any : i1
+  jump b1
+b1:
+  ret %1
+}
+
+func @not_shape(%s: @__main__.Shape?) -> i1 source "not_shape" {
+b0:
+  %0 = newtuple undef:type<@__main__.Shape>, undef:any : tuple<type<@__main__.Shape>,any>
+  %1 = box %s : any
+  %2 = isinstance %1, @__main__.Shape : i1
+  br %2, b1(%2), b2
+b1(%p0: i1):
+  ret %p0
+b2:
+  %3 = is %1, None:any : i1
+  jump b1(%3)
+}
+
+func @never(%s: @__main__.Shape) -> i1 source "never" {
+b0:
+  ret False
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

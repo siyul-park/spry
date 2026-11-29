@@ -1,0 +1,8 @@
+module __main__
+  var __name__: str
+  var __file__: str
+  def is_none
+    spec (s: __main__.Shape | None) -> bool
+  class Shape
+    mro Shape, object
+fallbacks 0

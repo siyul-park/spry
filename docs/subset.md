@@ -119,7 +119,7 @@ The backend (ADR 0013) differs from CPython in these places, which are not bugs:
 - The default `repr` of an instance without `__str__` or `__repr__` is `<module.C object at 0x7f0000000000>`: CPython prints the address of the object, spry one constant address, so programs and tests must not print it.
 - The `repr` of a function or closure is `<function qualname at 0x7f0000000000>`: the qualified name as CPython, one constant address.
 - A traceback names a frame by `co_name` (`g`, not `f.<locals>.g`), as CPython.
-- Known gap (ssa builder): the default arguments of a nested function or lambda live in one global per function, so closures made in a loop with `lambda i=i: ...` all see the last default.
+- Known gap (ssa builder): a def of a module that runs more than once (in a loop or an `if`) keeps one set of defaults, those of its last run, for its calls; a nested def or a lambda has its defaults per function object (docs/ssa.md).
 - An instance is a key of a dict or set by identity. A class that defines `__eq__` or `__hash__` as the type of keys or items is a `GEN` error (the hashed table, ADR 0013). `repr` of a list, tuple, dict or set that holds instances is a `GEN` error: the host cannot call `__repr__`.
 
 ## Related

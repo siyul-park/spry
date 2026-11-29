@@ -1,0 +1,47 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+global @k : int
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'lambdaglobal.py'
+  storeglobal @k, 3
+  %1 = makeclosure @<lambda> [] : func(int) -> int
+  %2 = box %1 : any
+  %3 = call @apply(%2, 4) : int
+  %4 = box %3 : any
+  %5 = newtuple %4 : tuple<any...>
+  %6 = call @builtins:print(%5, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @apply(%f: any, %x: int) -> int source "apply" {
+b0:
+  %0 = box %x : any
+  %1 = dyncall %f(%0) : any
+  %2 = unbox %1 : int
+  ret %2
+}
+
+func @<lambda>(%v: int) -> int source "<lambda>" {
+b0:
+  %0 = loadglobal @k : int
+  %1 = add %v, %0 : int
+  ret %1
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

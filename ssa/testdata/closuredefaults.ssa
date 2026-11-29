@@ -1,0 +1,171 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+global @fs : list<func(int,i1) -> int>
+global @f : func(int,int,str,i1,i1) -> str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'closuredefaults.py'
+  %1 = newlist : list<func(int,i1) -> int>
+  jump b3(0)
+b3(%p0: int):
+  %2 = lt %p0, 3 : i1
+  br %2, b4, b6
+b4:
+  %3 = newcell %p0 : cell<int>
+  %4 = makeclosure @listcomp.<locals>.<lambda> [%3] : func(int,i1) -> int
+  append %1, %4
+  jump b5
+b5:
+  %5 = add %p0, 1 : int
+  jump b3(%5)
+b6:
+  storeglobal @fs, %1
+  %6 = newlist : list<int>
+  %7 = loadglobal @fs : list<func(int,i1) -> int>
+  %8 = iter %7 : iter<func(int,i1) -> int>
+  jump b7
+b7:
+  %9 = next %8 : i1
+  br %9, b8, b9
+b8:
+  %10 = current %8 : func(int,i1) -> int
+  %11 = callclosure %10(undef:int, True) : int
+  append %6, %11
+  jump b7
+b9:
+  %12 = box %6 : any
+  %13 = newtuple %12 : tuple<any...>
+  %14 = call @builtins:print(%13, ' ':str?, '\n':str?, None:any, False) : none
+  %15 = call @make(3) : list<func(int,int,str,i1,i1) -> str>
+  %16 = iter %15 : iter<func(int,int,str,i1,i1) -> str>
+  jump b10
+b10:
+  %17 = next %16 : i1
+  br %17, b11, b12
+b11:
+  %18 = current %16 : func(int,int,str,i1,i1) -> str
+  storeglobal @f, %18
+  %19 = loadglobal @f : func(int,int,str,i1,i1) -> str
+  %20 = callclosure %19(1, undef:int, undef:str, True, True) : str
+  %21 = loadglobal @f : func(int,int,str,i1,i1) -> str
+  %22 = callclosure %21(1, 10, undef:str, False, True) : str
+  %23 = loadglobal @f : func(int,int,str,i1,i1) -> str
+  %24 = callclosure %23(1, undef:int, 'z', True, False) : str
+  %25 = box %20 : any
+  %26 = box %22 : any
+  %27 = box %24 : any
+  %28 = newtuple %25, %26, %27 : tuple<any...>
+  %29 = call @builtins:print(%28, ' ':str?, '\n':str?, None:any, False) : none
+  jump b10
+b12:
+  jump b13
+b13:
+  %30 = call @outer(1) : int
+  %31 = call @outer(10) : int
+  %32 = box %30 : any
+  %33 = box %31 : any
+  %34 = newtuple %32, %33 : tuple<any...>
+  %35 = call @builtins:print(%34, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @listcomp.<locals>.<lambda>(%i: int, %i$omitted: i1) [%i$default: cell<int>] -> int source "listcomp.<locals>.<lambda>" {
+b0:
+  br %i$omitted, b1, b2
+b1:
+  %0 = loadcell %i$default : int
+  jump b3(%0)
+b2:
+  jump b3(%i)
+b3(%p0: int):
+  %1 = mul %p0, 10 : int
+  ret %1
+}
+
+func @make(%n: int) -> list<func(int,int,str,i1,i1) -> str> source "make" {
+b0:
+  %0 = newlist : list<func(int,int,str,i1,i1) -> str>
+  jump b1(0)
+b1(%p0: int):
+  %1 = lt %p0, %n : i1
+  br %1, b2, b4
+b2:
+  %2 = mul %p0, 2 : int
+  %3 = newcell %2 : cell<int>
+  %4 = format %p0, '' : str
+  %5 = newcell %4 : cell<str>
+  %6 = makeclosure @make.<locals>.g [%3, %5] : func(int,int,str,i1,i1) -> str
+  append %0, %6
+  jump b3
+b3:
+  %7 = add %p0, 1 : int
+  jump b1(%7)
+b4:
+  jump b5
+b5:
+  ret %0
+}
+
+func @make.<locals>.g(%x: int, %k: int, %s: str, %k$omitted: i1, %s$omitted: i1) [%k$default: cell<int>, %s$default: cell<str>] -> str source "make.<locals>.g" {
+b0:
+  br %k$omitted, b1, b2
+b1:
+  %0 = loadcell %k$default : int
+  jump b3(%0)
+b2:
+  jump b3(%k)
+b3(%p0: int):
+  br %s$omitted, b4, b5
+b4:
+  %1 = loadcell %s$default : str
+  jump b6(%1)
+b5:
+  jump b6(%s)
+b6(%p1: str):
+  %2 = concat %p1, ':' : str
+  %3 = add %x, %p0 : int
+  %4 = format %3, '' : str
+  %5 = concat %2, %4 : str
+  ret %5
+}
+
+func @outer(%a: int) -> int source "outer" {
+b0:
+  %0 = add %a, 1 : int
+  %1 = newcell %0 : cell<int>
+  %2 = makeclosure @outer.<locals>.inner [%1] : func(int,i1) -> int
+  %3 = callclosure %2(undef:int, True) : int
+  %4 = callclosure %2(5, False) : int
+  %5 = add %3, %4 : int
+  ret %5
+}
+
+func @outer.<locals>.inner(%b: int, %b$omitted: i1) [%b$default: cell<int>] -> int source "outer.<locals>.inner" {
+b0:
+  br %b$omitted, b1, b2
+b1:
+  %0 = loadcell %b$default : int
+  jump b3(%0)
+b2:
+  jump b3(%b)
+b3(%p0: int):
+  %1 = mul %p0, 2 : int
+  ret %1
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

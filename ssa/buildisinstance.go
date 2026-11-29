@@ -21,8 +21,15 @@ func (f *fbuild) isinstance(e *ast.Call) Value {
 	v := f.expr(e.Args[0])
 	f.expr(e.Args[1])
 	at := f.typeOf(e.Args[0])
+	classes, known := isinstanceClasses(f.typeOf(e.Args[1]))
+	if !known {
+		// The classes are not known statically: the test is made at run time
+		// and never folded.
+		fn := f.b.helper("isinstance", []Type{tyAny, tyAny}, tyI1)
+		return f.callFn(fn, []Value{f.conv(v, tyAny), f.conv(f.expr(e.Args[1]), tyAny)})
+	}
 	var open []types.Type
-	for _, c := range isinstanceClasses(f.typeOf(e.Args[1])) {
+	for _, c := range classes {
 		switch f.b.instanceVerdict(at, c) {
 		case verdictYes:
 			return boolConst(true)
@@ -33,19 +40,25 @@ func (f *fbuild) isinstance(e *ast.Call) Value {
 	if len(open) == 0 {
 		return boolConst(false)
 	}
-	return f.isinstanceAny(f.conv(v, tyAny), open)
+	return f.isinstanceAny(v, open)
 }
 
 // isinstanceAny emits the tests of v against each class, stopping at the
 // first that holds.
-func (f *fbuild) isinstanceAny(boxed Value, open []types.Type) Value {
+func (f *fbuild) isinstanceAny(v Value, open []types.Type) Value {
+	boxed := f.conv(v, tyAny)
 	join := f.newBlock(tyI1)
 	for i, c := range open {
-		in := f.emit(OpIsInstance, tyI1, boxed)
-		if in == nil {
+		var in Value
+		if n, ok := c.(*types.Named); ok && isNoneClass(n) {
+			// None is the only instance of NoneType.
+			in = f.val(OpIs, tyI1, boxed, f.conv(noneConst(), tyAny))
+		} else if oi := f.emit(OpIsInstance, tyI1, boxed); oi != nil {
+			oi.Class = f.b.class(types.TypeString(c, nil))
+			in = oi
+		} else {
 			return boolConst(false)
 		}
-		in.Class = f.b.class(types.TypeString(c, nil))
 		if i == len(open)-1 {
 			f.jump(join, in)
 			break
@@ -60,7 +73,10 @@ func (f *fbuild) isinstanceAny(boxed Value, open []types.Type) Value {
 
 // isinstanceClasses lists the classes the second argument of isinstance
 // names: a class, a union of classes or a tuple of those.
-func isinstanceClasses(t types.Type) []types.Type {
+//
+// It reports false when the type does not say which classes: a value of any
+// other type (a class chosen at run time) decides at run time.
+func isinstanceClasses(t types.Type) ([]types.Type, bool) {
 	switch t := t.(type) {
 	case *types.Meta:
 		if u, ok := t.Elem().(*types.Union); ok {
@@ -68,17 +84,26 @@ func isinstanceClasses(t types.Type) []types.Type {
 			for i := range u.Len() {
 				out = append(out, u.Term(i))
 			}
-			return out
+			return out, true
 		}
-		return []types.Type{t.Elem()}
+		return []types.Type{t.Elem()}, true
 	case *types.Tuple:
 		var out []types.Type
 		for i := range t.Len() {
-			out = append(out, isinstanceClasses(t.At(i).Type())...)
+			cs, ok := isinstanceClasses(t.At(i).Type())
+			if !ok {
+				return nil, false
+			}
+			out = append(out, cs...)
 		}
-		return out
+		return out, true
 	}
-	return nil
+	return nil, false
+}
+
+// isNoneClass reports whether n is NoneType.
+func isNoneClass(n *types.Named) bool {
+	return n.Obj().Name() == "NoneType" && !isUserClass(n)
 }
 
 // instanceVerdict decides isinstance(x, c) for x of static type at: yes where

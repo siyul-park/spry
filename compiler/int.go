@@ -327,8 +327,12 @@ func (l *lowerer) pushWord(v ssa.Value) {
 	}
 }
 
+// isWordable reports whether v may take the inline i64 path. The slow loop of
+// a speculated loop (ADR 0018) never does: it only runs after an overflow, and
+// the host functions keep REF_TEST and REF_CAST out of the function, which is
+// what lets minivm's JIT compile the fast loop.
 func (l *lowerer) isWordable(v ssa.Value) bool {
-	return !isBigConst(v)
+	return !l.inSlow && !isBigConst(v)
 }
 
 // isWord reports whether v is the int of a narrowed value, which is an i64

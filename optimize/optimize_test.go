@@ -27,6 +27,10 @@ var update = flag.Bool("update", false, "rewrite the testdata/*.ssa goldens")
 // negative shift count.
 var errRaise = errors.New("raises")
 
+// overflows counts the overflow edges that evaluateBig took, so that a test can
+// tell that its inputs reach the code after an overflow.
+var overflows int
+
 // errUnsupported marks a program the evaluator does not model.
 var errUnsupported = errors.New("unsupported")
 
@@ -34,13 +38,32 @@ var errUnsupported = errors.New("unsupported")
 // narrowed type is checked against the range of its type, so an unsound
 // narrowing fails here even when the result is right.
 func evaluate(f *ssa.Function, args ...int64) (*big.Int, error) {
+	bigs := make([]*big.Int, len(args))
+	for i, a := range args {
+		bigs[i] = big.NewInt(a)
+	}
+	return evaluateBig(f, bigs...)
+}
+
+// evaluateBig is evaluate on arguments of any size. A checked operation takes
+// its overflow edge when the exact result does not fit an i64, which is what
+// the machine instruction reports.
+func evaluateBig(f *ssa.Function, args ...*big.Int) (*big.Int, error) {
 	env := map[ssa.Value]*big.Int{}
 	for i, p := range f.Params {
-		env[p] = big.NewInt(args[i])
+		env[p] = args[i]
 	}
 	b := f.Blocks[0]
 	for steps := 0; steps < 100000; steps++ {
-		for _, in := range b.Instrs[:len(b.Instrs)-1] {
+		last := b.Instrs[len(b.Instrs)-1]
+		body := b.Instrs[:len(b.Instrs)-1]
+		if last.Except != nil {
+			body = b.Instrs
+		}
+		for _, in := range body {
+			if in.Except != nil {
+				break
+			}
 			v, err := step(env, in)
 			if err != nil {
 				return nil, err
@@ -50,13 +73,50 @@ func evaluate(f *ssa.Function, args ...int64) (*big.Int, error) {
 			}
 			env[in] = v
 		}
-		next, ret, err := terminate(env, b.Instrs[len(b.Instrs)-1])
+		var next *ssa.Block
+		var ret *big.Int
+		var err error
+		if last.Except != nil {
+			next, err = checked(env, last)
+		} else {
+			next, ret, err = terminate(env, last)
+		}
 		if err != nil || next == nil {
 			return ret, err
 		}
 		b = next
 	}
 	return nil, errUnsupported
+}
+
+// checked runs the checked operation in, which ends its block, and enters the
+// normal successor with its result, or the overflow successor when the exact
+// result is not an i64.
+func checked(env map[ssa.Value]*big.Int, in *ssa.Instr) (*ssa.Block, error) {
+	a := func(i int) *big.Int { return operand(env, in.Args[i]) }
+	var v *big.Int
+	switch in.Op {
+	case ssa.OpAddOvf:
+		v = new(big.Int).Add(a(0), a(1))
+	case ssa.OpSubOvf:
+		v = new(big.Int).Sub(a(0), a(1))
+	case ssa.OpMulOvf:
+		v = new(big.Int).Mul(a(0), a(1))
+	case ssa.OpNegOvf:
+		v = new(big.Int).Neg(a(0))
+	case ssa.OpInt2I64Ovf:
+		v = a(0)
+	default:
+		return nil, errUnsupported
+	}
+	edge := &in.Succs[0]
+	if !v.IsInt64() {
+		overflows++
+		edge = in.Except
+	} else {
+		env[in] = v
+	}
+	return enter(env, edge)
 }
 
 func terminate(env map[ssa.Value]*big.Int, in *ssa.Instr) (*ssa.Block, *big.Int, error) {
@@ -77,17 +137,23 @@ func terminate(env map[ssa.Value]*big.Int, in *ssa.Instr) (*ssa.Block, *big.Int,
 	default:
 		return nil, nil, errUnsupported
 	}
+	next, err := enter(env, edge)
+	return next, nil, err
+}
+
+// enter binds the parameters of the target of edge and returns the target.
+func enter(env map[ssa.Value]*big.Int, edge *ssa.Edge) (*ssa.Block, error) {
 	vals := make([]*big.Int, len(edge.Args))
 	for i, a := range edge.Args {
 		vals[i] = operand(env, a)
 		if err := fits(edge.Block.Params[i].Typ, vals[i]); err != nil {
-			return nil, nil, fmt.Errorf("block parameter: %w", err)
+			return nil, fmt.Errorf("block parameter: %w", err)
 		}
 	}
 	for i, p := range edge.Block.Params {
 		env[p] = vals[i]
 	}
-	return edge.Block, nil, nil
+	return edge.Block, nil
 }
 
 func step(env map[ssa.Value]*big.Int, in *ssa.Instr) (*big.Int, error) {
@@ -241,7 +307,7 @@ func TestRun(t *testing.T) {
 		require.NoError(t, optimize.Run(p, optimize.O1, optimize.WithVerify()))
 		once := printed(t, p)
 
-		require.NoError(t, optimize.Run(p, optimize.O3, optimize.WithVerify()))
+		require.NoError(t, optimize.Run(p, optimize.O1, optimize.WithVerify()))
 
 		require.Contains(t, once, "i32")
 		require.Equal(t, once, printed(t, p))
@@ -335,7 +401,8 @@ func TestRun(t *testing.T) {
 		wide := printed(t, p)
 		wide = wide[strings.Index(wide, "func @wide"):strings.Index(wide, "func @small")]
 		require.NotContains(t, wide, "clampi64")
-		require.NotContains(t, wide, "i64")
+		require.NotContains(t, wide, "int2i32")
+		require.Contains(t, wide, "add.ovf", "the index and the count are speculated, and overflow into the int loop")
 	})
 
 	t.Run("keeps len narrowed and marks the indices a loop proves non-negative", func(t *testing.T) {

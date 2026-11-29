@@ -58,6 +58,7 @@ const (
 	roleBranch edgeRole = iota // edge of jump or br
 	roleNormal                 // normal edge of an instruction with an exception edge
 	roleExcept                 // exception edge
+	roleOvf                    // overflow edge
 )
 
 // Verify checks the invariants of docs/ssa.md and returns an error wrapping
@@ -306,6 +307,10 @@ func (v *verifier) edges(i, j int, in *Instr) {
 	}
 	if v.fs.npreds[v.fs.blocks[in.Succs[0].Block]] != 1 {
 		v.report(codeInvoke, "the normal successor must have exactly one predecessor")
+	}
+	if in.Op.checked() {
+		v.edge(i, j, in, *in.Except, roleOvf)
+		return
 	}
 	v.edge(i, j, in, *in.Except, roleExcept)
 }

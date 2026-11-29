@@ -32,16 +32,38 @@ b2:
 func @doubling(%n: int) -> int source "doubling" {
 b0:
   jump b1(1)
-b1(%p0: int):
-  %0 = lt %p0, %n : i1
-  br %0, b2, b3
+b1(%q3: int):
+  %0 = int2i64.ovf %n : i64 -> normal b2, ovf b8(%q3)
 b2:
-  %1 = mul %p0, 2 : int
-  jump b1(%1)
-b3:
-  jump b4
+  jump b3(1:i64)
+b3(%q1: i64):
+  %1 = lt %q1, %0 : i1
+  br %1, b4, b6
 b4:
-  ret %p0
+  %2 = mul.ovf %q1, 2:i64 : i64 -> normal b5, ovf b12
+b5:
+  jump b3(%2)
+b6:
+  %3 = i642int %q1 : int
+  jump b7(%3)
+b7(%q0: int):
+  jump b10
+b8(%p0: int):
+  %4 = lt %p0, %n : i1
+  br %4, b9, b7(%p0)
+b9:
+  %5 = mul %p0, 2 : int
+  jump b8(%5)
+b10:
+  jump b11
+b11:
+  ret %q0
+b12:
+  %6 = i642int %q1 : int
+  %7 = mul %6, 2 : int
+  jump b13(%7)
+b13(%q2: int):
+  jump b8(%q2)
 }
 
 func @counter(%n: int) -> int source "counter" {

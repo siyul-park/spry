@@ -37,95 +37,179 @@ L0051:
 0002:	func() any
 	name "__main__.total"
 	position ip=0 source=10
-	position ip=18 source=12
-	position ip=26 source=11
-	position ip=30 source=13
-	position ip=71 source=15
-	position ip=79 source=14
-	position ip=84 source=16
-	position ip=89 source=17
-	position ip=114 source=20
-	position ip=122 source=19
-	position ip=131 source=22
-	position ip=134 source=17
+	position ip=7 source=11
+	position ip=18 source=13
+	position ip=26 source=12
+	position ip=33 source=14
+	position ip=72 source=16
+	position ip=80 source=15
+	position ip=85 source=17
+	position ip=87 source=18
+	position ip=90 source=17
+	position ip=104 source=21
+	position ip=112 source=20
+	position ip=121 source=22
+	position ip=128 source=37
+	position ip=132 source=38
+	position ip=137 source=39
+	position ip=147 source=43
+	position ip=155 source=42
+	position ip=161 source=26
+	position ip=169 source=25
+	position ip=172 source=27
+	position ip=211 source=29
+	position ip=219 source=28
+	position ip=224 source=30
+	position ip=227 source=31
+	position ip=237 source=34
+	position ip=245 source=33
+	position ip=254 source=25
+	position ip=258 source=36
 	i32
+	i64
+	i32
+	i64
 	any
 	i32
 	any
 	i32
+	any
 	i32
+	i32
+	i64
+	i1
 	; range_mix.py:3
 	0000:	i32.const 0x00000000
-	0005:	i64.const 0x0000000000000000
-	0014:	local.set 0x01
-	0016:	local.set 0x00
+	0005:	local.set 0x00
+	; range_mix.py:0
+	0007:	i64.const 0x0000000000000000
+	0016:	local.set 0x01
+	; range_mix.py:3
 	L0018:
 	0018:	local.get 0x00
 	0020:	i32.const 0x001E8480
 	0025:	i32.lt_s
-	0026:	i32.eqz
-	0027:	br_if L0131
+	0026:	const.get 0x0007
+	0029:	i32.eq
+	0030:	br_if L0121
 	; range_mix.py:4
-	0030:	local.get 0x00
-	0032:	i32.const 0x00000007
-	0037:	i32.rem_s
-	0038:	local.set 0x04
-	0040:	local.get 0x00
-	0042:	i32.const 0x00000007
-	0047:	i32.div_s
-	0048:	local.set 0x05
-	0050:	local.get 0x05
-	0052:	i32.const 0x00000001
-	0057:	i32.sub
-	0058:	local.get 0x05
-	0060:	local.get 0x04
-	0062:	i32.const 0x00000000
-	0067:	i32.lt_s
-	0068:	select
-	0069:	local.set 0x02
-	0071:	local.get 0x00
-	0073:	i32.const 0x00000003
-	0078:	i32.mul
-	0079:	local.get 0x02
-	0081:	i32.add
-	0082:	local.set 0x02
+	0033:	local.get 0x00
+	0035:	i32.const 0x00000007
+	0040:	i32.rem_s
+	0041:	local.set 0x09
+	0043:	local.get 0x00
+	0045:	i32.const 0x00000007
+	0050:	i32.div_s
+	0051:	local.tee 0x0A
+	0053:	i32.const 0x00000001
+	0058:	i32.sub
+	0059:	local.get 0x0A
+	0061:	local.get 0x09
+	0063:	i32.const 0x00000000
+	0068:	i32.lt_s
+	0069:	select
+	0070:	local.set 0x02
+	0072:	local.get 0x00
+	0074:	i32.const 0x00000003
+	0079:	i32.mul
+	0080:	local.get 0x02
+	0082:	i32.add
+	0083:	local.set 0x02
+	0085:	local.get 0x01
 	; range_mix.py:0
-	0084:	local.get 0x02
-	0086:	i32.to_i64_s
-	0087:	local.set 0x03
+	0087:	local.get 0x02
+	0089:	i32.to_i64_s
 	; range_mix.py:4
-	0089:	local.get 0x01
-	0091:	ref.test 0x0000
-	0094:	i32.eqz
-	0095:	br_if L0135
-	0098:	local.get 0x01
-	0100:	ref.cast 0x0000
-	0103:	local.get 0x03
-	0105:	ref.cast 0x0000
-	0108:	i64.add_ovf_s
-	0109:	br_if L0134
-	L0112:
-	0112:	local.set 0x03
-	0114:	local.get 0x00
-	0116:	i32.const 0x00000001
-	0121:	i32.add
-	0122:	local.get 0x03
-	0124:	local.set 0x01
-	0126:	local.set 0x00
-	0128:	br L0018
+	0090:	i64.add_ovf_s
+	0091:	local.set 0x0C
+	0093:	local.set 0x0B
+	0095:	local.get 0x0C
+	0097:	br_if L0128
+	0100:	local.get 0x0B
+	0102:	local.set 0x03
+	0104:	local.get 0x00
+	0106:	i32.const 0x00000001
+	0111:	i32.add
+	0112:	local.get 0x03
+	0114:	local.set 0x01
+	0116:	local.set 0x00
+	0118:	br L0018
+	; range_mix.py:0
+	L0121:
+	0121:	local.get 0x01
+	0123:	local.set 0x04
+	0125:	br L0258
+	L0128:
+	0128:	local.get 0x01
+	0130:	local.set 0x08
+	0132:	local.get 0x02
+	0134:	i32.to_i64_s
+	0135:	local.set 0x04
+	; range_mix.py:4
+	0137:	local.get 0x08
+	0139:	local.get 0x04
+	0141:	const.get 0x0006
+	0144:	call
+	0145:	local.set 0x04
+	0147:	local.get 0x00
+	0149:	i32.const 0x00000001
+	0154:	i32.add
+	0155:	local.get 0x04
+	0157:	local.set 0x06
+	0159:	local.set 0x05
+	; range_mix.py:3
+	L0161:
+	0161:	local.get 0x05
+	0163:	i32.const 0x001E8480
+	0168:	i32.ge_s
+	0169:	br_if L0254
+	; range_mix.py:4
+	0172:	local.get 0x05
+	0174:	i32.const 0x00000007
+	0179:	i32.rem_s
+	0180:	local.set 0x09
+	0182:	local.get 0x05
+	0184:	i32.const 0x00000007
+	0189:	i32.div_s
+	0190:	local.tee 0x0A
+	0192:	i32.const 0x00000001
+	0197:	i32.sub
+	0198:	local.get 0x0A
+	0200:	local.get 0x09
+	0202:	i32.const 0x00000000
+	0207:	i32.lt_s
+	0208:	select
+	0209:	local.set 0x07
+	0211:	local.get 0x05
+	0213:	i32.const 0x00000003
+	0218:	i32.mul
+	0219:	local.get 0x07
+	0221:	i32.add
+	0222:	local.tee 0x07
+	; range_mix.py:0
+	0224:	i32.to_i64_s
+	0225:	local.set 0x08
+	; range_mix.py:4
+	0227:	local.get 0x06
+	0229:	local.get 0x08
+	0231:	const.get 0x0006
+	0234:	call
+	0235:	local.set 0x08
+	0237:	local.get 0x05
+	0239:	i32.const 0x00000001
+	0244:	i32.add
+	0245:	local.get 0x08
+	0247:	local.set 0x06
+	0249:	local.set 0x05
+	0251:	br L0161
+	; range_mix.py:3
+	L0254:
+	0254:	local.get 0x06
+	0256:	local.set 0x04
 	; range_mix.py:5
-	L0131:
-	0131:	local.get 0x01
-	0133:	return
-	; range_mix.py:4
-	L0134:
-	0134:	drop
-	L0135:
-	0135:	local.get 0x01
-	0137:	local.get 0x03
-	0139:	const.get 0x0006
-	0142:	call
-	0143:	br L0112
+	L0258:
+	0258:	local.get 0x04
+	0260:	return
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable
@@ -138,8 +222,6 @@ L0051:
 	0000:	unreachable
 0007:	i1 false
 0008:	i1 true
-.types
-0000:	i64
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2

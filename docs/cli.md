@@ -126,7 +126,7 @@ CPython options will be accepted and stored in `sys._xoptions` later. Today `-X`
 |---|---|---|---|
 | `spry.dump` | `tokens`, `ast`, `types`, `ssa`, `asm` (comma list) | all supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa, asm) whatever the order in the list |
 | `spry.dump.exit` | (flag) | supported | Stop after the last stage that was dumped (after parse when none was) and exit 0 instead of continuing. A syntax or type error still exits 1 |
-| `spry.opt` | `0`..`3` | supported | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; ADR 0013). Level 0 skips both, so every `int` is an int word. The last `spry.opt` wins; level 0 keeps locals and labels for the `asm` dump, which shows the program after optimization |
+| `spry.opt` | `0`..`3` | supported | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; `speculate` from 2, ADR 0018; ADR 0013). Level 0 skips both, so every `int` is an int word. The last `spry.opt` wins; level 0 keeps locals and labels for the `asm` dump, which shows the program after optimization |
 | `spry.fallback` | `warn`, `error` | pending | Report or forbid `Any` fallbacks (docs/typing.md) |
 | `spry.emit` | path | pending | Write the minivm text program and its `.map` (source map, classes, imports, exports) to the path (P5, ADR 0014) |
 | `spry.verify` | (flag) | pending | Run `ssa.Verify` after every optimization pass |

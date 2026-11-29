@@ -82,28 +82,63 @@ func @skip(%n: int) -> int source "skip" {
 b0:
   %0 = clampi64 %n : i64
   jump b1(0:i64, 0)
-b1(%p0: i64, %p1: int):
-  %1 = lt %p0, %0 : i1
-  br %1, b2, b4
-b2:
-  %2 = mod %p0, 2:i64 : i64
+b1(%q7: i64, %q8: int):
+  jump b2(%q7, 0:i64)
+b2(%q1: i64, %q2: i64):
+  %1 = lt %q1, %0 : i1
+  br %1, b3, b9
+b3:
+  %2 = mod %q1, 2:i64 : i64
   %3 = eq %2, 0:i64 : i1
-  br %3, b6, b7
-b3(%p2: int):
-  %4 = add %p0, 1:i64 : i64
-  jump b1(%4, %p2)
-b4:
-  jump b5
+  br %3, b5, b6
+b4(%q3: i64):
+  %4 = add %q1, 1:i64 : i64
+  jump b2(%4, %q3)
 b5:
-  ret %p1
+  jump b4(%q2)
 b6:
-  jump b3(%p1)
+  jump b7
 b7:
-  jump b8
+  %5 = add.ovf %q2, %q1 : i64 -> normal b8, ovf b19
 b8:
-  %5 = i642int %p0 : int
-  %6 = add %p1, %5 : int
-  jump b3(%6)
+  jump b4(%5)
+b9:
+  %6 = i642int %q2 : int
+  jump b10(%6)
+b10(%q0: int):
+  jump b14
+b11(%p0: i64, %p1: int):
+  %7 = lt %p0, %0 : i1
+  br %7, b12, b10(%p1)
+b12:
+  %8 = mod %p0, 2:i64 : i64
+  %9 = eq %8, 0:i64 : i1
+  br %9, b16, b17
+b13(%p2: int):
+  %10 = add %p0, 1:i64 : i64
+  jump b11(%10, %p2)
+b14:
+  jump b15
+b15:
+  ret %q0
+b16:
+  jump b13(%p1)
+b17:
+  jump b18
+b18:
+  %11 = i642int %p0 : int
+  %12 = add %p1, %11 : int
+  jump b13(%12)
+b19:
+  %13 = i642int %q2 : int
+  %14 = i642int %q1 : int
+  %15 = add %13, %14 : int
+  jump b20(%15, %q1)
+b20(%q4: int, %q5: i64):
+  jump b21(%q4)
+b21(%q6: int):
+  %16 = add %q5, 1:i64 : i64
+  jump b11(%16, %q6)
 }
 
 func @guarded(%x: int) -> int source "guarded" {

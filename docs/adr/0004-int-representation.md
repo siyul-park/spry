@@ -1,6 +1,6 @@
 # 0004: Integer representation
 
-- Status: Proposed (encoding chosen; the P3 benchmark ran and did not meet the acceptance criterion; see Measurements)
+- Status: Proposed (encoding chosen; the P3 benchmark meets the acceptance criterion for the loop kernels since ADR 0018 and not for `fib`; see Measurements)
 
 ## Context
 
@@ -29,7 +29,7 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 ## Consequences
 
 - Correct Python integer semantics everywhere, including `**`, `//`, `%` and conversions.
-- An unnarrowed operation costs two kind tests, two casts, the checked operation and three branches: about 12 dispatches in the threaded tier, measured at 8x the bare `i64` loop (Measurements). On ARM64 the JIT checks `REF_TEST` by the NaN-box tag (minivm#356) and lowers `I64_ADD_OVF_S`/`SUB` to `ADDS`/`SUBS` with a flag test and `MUL` to an `SMULH` comparison (minivm#357). Measured: minivm's translator rejects the function today, so none of this runs natively yet (Measurements).
+- An unnarrowed operation costs two kind tests, two casts, the checked operation and three branches: about 12 dispatches in the threaded tier, measured at 8x the bare `i64` loop (Measurements). On ARM64 the JIT checks `REF_TEST` by the NaN-box tag (minivm#356) and lowers `I64_ADD_OVF_S`/`SUB` to `ADDS`/`SUBS` with a flag test and `MUL` to an `SMULH` comparison (minivm#357). Measured: minivm's translator rejected a function with an unbounded accumulator, so none of this ran natively; ADR 0018 moves the accumulator of an innermost loop to an `i64` and leaves the int words to the loop after an overflow, which minivm compiles (Measurements).
 - minivm's verifier types a local of type `any` as a reference and rejects it as an `i64.*` operand, so the fast path casts each operand with `REF_CAST $i64` after the `REF_TEST` (it cannot fail there); scratch locals of unboxed words are declared `i64`. minivm#377 (a branching cast, `BR_ON_CAST_FAIL`) folds the test and the cast into one instruction per operand.
 - Values between 2^48 and 2^63 allocate a heap `I64` on every operation (minivm's wide-i64 path). This cliff is documented, not hidden.
 - Containers of `int` hold int words; `list[int]` is an array of `any`. Narrowed element types for containers are not in P3. As map keys, inline words and heap `I64` cells compare by value in minivm; bigints compare by value because `builtins` hash-conses them (ADR 0013).
@@ -40,6 +40,8 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 `BenchmarkReference` (`compiler/reference_bench_test.go`, docs/benchmarks.md) runs each kernel of `compiler/testdata` that has a reference program as spry's O2 program and as the hand-written `<kernel>.mvm`: bare `I64_*`/`I32_*` for values with a proven range, an `i64` accumulator with `*_OVF_S` and a cold path into `spry.int.add` otherwise. Both print CPython's output (`TestReferences`). Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge; a fresh interpreter per run, so compile time is inside the figure. Median of 3 runs of `-benchtime 5x`; one run is the whole program (setup included).
 
 Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
+
+Before ADR 0018 (int-word accumulators):
 
 | Kernel | Threaded spry (ms) | Threaded ref (ms) | spry/ref | JIT spry (ms) | JIT ref (ms) | spry/ref | JIT compiled (spry / ref) |
 |---|---|---|---|---|---|---|---|
@@ -52,13 +54,27 @@ Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
 | string_build | 1.10 | 1.11 | 0.99 | 1.46 | 1.36 | 1.08 | yes / yes |
 | fib | 59.9 | 12.3 | 4.87 | 59.3 | 2.16 | 27.3 | no / yes |
 
+After ADR 0018 (the accumulator of an innermost loop is an `i64` with `*.ovf`; same machine, median of 3):
+
+| Kernel | Threaded spry (ms) | Threaded ref (ms) | spry/ref | JIT spry (ms) | JIT ref (ms) | spry/ref | JIT compiled (spry / ref) |
+|---|---|---|---|---|---|---|---|
+| range_sum | 83.3 | 36.2 | 2.30 | 2.73 | 2.28 | 1.14 | yes / yes |
+| range_mix | 166.6 | 55.5 | 2.98 | 4.37 | 2.53 | 1.73 | yes / yes |
+| while_count | 18.3 | 15.7 | 1.16 | 2.32 | 2.11 | 1.10 | yes / yes |
+| dot_float | 35.2 | 20.3 | 1.74 | 5.17 | 4.75 | 1.08 | yes / yes |
+| list_sum | 75.0 | 39.4 | 1.90 | 75.3 | 39.5 | 1.91 | no / no |
+| word_count | 177.3 | 126.7 | 1.40 | 180.2 | 129.6 | 1.39 | no / no |
+| string_build | 1.0 | 1.0 | 0.98 | 1.45 | 1.39 | 1.05 | yes / yes |
+| fib | 57.8 | 11.5 | 5.00 | 57.6 | 2.02 | 28.5 | no / yes |
+
 Findings:
 
-- The int-word loops are 2.9x (range_sum) and 3.4x (range_mix) the reference threaded. The reference's loop is 13 and 19 instructions against spry's 26 and 49: spry tests and casts the accumulator and the widened index (`ref.test`, two `ref.cast`), and keeps the floor-division sign correction (`rem_s`, `select`) although the index of a `range` is non-negative.
-- The gaps that the table shows beyond the int word are not int-word costs: `dot_float` was 5.3x while it converted the `len(xs)` int word with a `ref.cast` in the loop and normalized both indices for a negative value; `len` is now an i32 where it is made and an index proven non-negative is not normalized (ADR 0015), which leaves a bare loop, 1.8x threaded and 1.0x under the JIT; `fib` (4.9x) tests, casts and checks every operand of its three operations because its parameter is an int word (the reference proves `n` in [0, 27] from the single call site, interprocedural narrowing in P4). `while_count` and `string_build` are within 1.2x: their loops are already bare.
-- Under the JIT the reference compiles every kernel but the two over `[]any` and `map[string]any` (`list_sum`, `word_count`), where minivm declines the function for both programs; spry's int-word loops and `fib` are declined; `dot_float` compiles. `while_count` and `string_build` compile and run natively for both. Only `string_build` bridges to Go (string concatenation), in spry and the reference alike. The decline of the int-word accumulator is minivm#378 (a scalar cast result has the scalar kind), as before.
+- The int-word loops were 2.9x (range_sum) and 3.4x (range_mix) the reference threaded and 46x and 73x under the JIT, which declined them because of the `REF_CAST` of the accumulator (minivm#378). The accumulator is now an `i64` carried through the loop with `I64_ADD_OVF_S` (ADR 0018); the hot loop holds no `ref.*` and no call (`TestReferenceStructure` forbids both), the overflow goes to a cold block and an int-word loop that uses the host function for its operations, as the reference's spill does. The function holds no `REF_TEST` or `REF_CAST` at all, and minivm compiles it: 1.14x and 1.73x the reference under the JIT, 2.3x and 3.0x threaded.
+- Threaded, the loop is 23 instructions against the reference's 13 (range_sum) and 45 against 19 (range_mix): minivm's bytecode optimizer, which now accepts the function, splits the `*_OVF_S` pair into two locals and rewrites `I32_EQZ`, and the index is stored and re-read; range_mix still has the floor-division sign correction (`rem_s`, `select`) for an index that is non-negative. Before the change the function was rejected by that optimizer too, and the unchanged loop ran at 1.5x (range_sum) when the cold code kept the `REF_CAST`; JIT eligibility is worth more than that.
+- `dot_float`, `while_count` and `string_build` are unchanged (their loops were already bare). `fib` (5.0x, not compiled) tests, casts and checks every operand of its three operations because its parameter is an int word; the reference proves `n` in [0, 27] from the single call site (interprocedural narrowing, P4). `list_sum` and `word_count` read int words from containers (a kind test per element, which ADR 0018 does not remove) and minivm declines both programs and the references alike.
+- Only `string_build` bridges to Go (string concatenation), in spry and the reference alike; the JIT exits of the speculated kernels are safepoints.
 
-Result: the criterion (threaded within 3x of the reference, the JIT compiles it, nothing bridges) is met by `while_count`, `string_build` and `dot_float`; `range_sum` is 2.9x but the JIT does not compile it, `range_mix` is 3.4x. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator and the index handling, which move with minivm#378 and with interprocedural narrowing.
+Result: the criterion (threaded within 3x of the reference, the JIT compiles it, nothing bridges) is met by `range_sum`, `range_mix` (2.98x, on the line), `while_count`, `dot_float` and `string_build`. It is not met by `fib` (the int word parameter; interprocedural narrowing is P4) and the container kernels do not compile in the reference either. The status stays Proposed until `fib` meets it. The encoding is not changed.
 
 ## Alternatives
 

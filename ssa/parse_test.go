@@ -94,6 +94,9 @@ func TestParse(t *testing.T) {
 			{"unqualified method target", "class @C {\n  method m -> @f\n}\n", "needs a module"},
 			{"class not closed", "class @C {\n  field x : int\n", "is not closed"},
 			{"exception edge on a plain op", "module m\nfunc @f() -> none {\nb0:\n  %0 = add 1, 2 : int -> normal b0, except b0\n}\n", "cannot carry an exception edge"},
+			{"overflow edge on a plain op", "module m\nfunc @f() -> none {\nb0:\n  %0 = add 1, 2 : int -> normal b0, ovf b0\n}\n", "expected except"},
+			{"except edge on a checked op", "module m\nfunc @f(%a: i64) -> none {\nb0:\n  %0 = neg.ovf %a : i64 -> normal b0, except b0\n}\n", "expected ovf"},
+			{"checked op without edges", "module m\nfunc @f(%a: i64) -> none {\nb0:\n  %0 = neg.ovf %a : i64\n  ret\n}\n", "needs an overflow edge"},
 			{"trailing text", "module m extra\n", "unexpected"},
 		}
 		for _, c := range cases {
@@ -106,7 +109,7 @@ func TestParse(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, file := range []string{"arith", "classes", "exceptions", "generators", "literals", "modules", "narrow", "quoting", "types"} {
+	for _, file := range []string{"arith", "classes", "exceptions", "generators", "literals", "modules", "narrow", "ovf", "quoting", "types"} {
 		src, err := os.ReadFile("testdata/ir/" + file + ".ssa")
 		require.NoError(f, err)
 		f.Add(src)

@@ -1,0 +1,19 @@
+module m
+
+func @sum(%a: int, %b: i64) -> int {
+b0:
+  %0 = int2i64.ovf %a : i64 -> normal b1(%0), ovf b4(%a)
+b1(%x: i64):
+  %1 = add.ovf %x, %b : i64 -> normal b2(%1), ovf b4(%a)
+b2(%y: i64):
+  %2 = mul.ovf %y, 3:i64 : i64 -> normal b3(%2), ovf b4(%a)
+b3(%z: i64):
+  %3 = sub.ovf 0:i64, %z : i64 -> normal b5(%3), ovf b4(%a)
+b4(%w: int):
+  ret %w
+b5(%r: i64):
+  %4 = neg.ovf %r : i64 -> normal b6(%4), ovf b4(%a)
+b6(%n: i64):
+  %5 = i642int %n : int
+  ret %5
+}

@@ -31,6 +31,10 @@ type lowerer struct {
 	extra  []vmtypes.Type          // types of the scratch slots, in slot order
 	nslots int
 	end    instr.Label // the end of the top-level code, which cannot RETURN
+	// slow marks the blocks that only run after an overflow edge, and inSlow
+	// that the block being lowered is one.
+	slow   map[*ssa.Block]bool
+	inSlow bool
 }
 
 // genError is the panic value of an unsupported construct; Compile turns it
@@ -86,9 +90,11 @@ func (l *lowerer) lower() {
 	for i := range f.Blocks {
 		l.labels[i] = l.fb.Label()
 	}
+	l.slow = slowBlocks(f)
 	for bi, b := range f.Blocks {
 		l.fb.Bind(l.labels[bi])
 		l.starts[bi] = len(l.srcs)
+		l.inSlow = l.slow[b]
 		for _, in := range b.Instrs {
 			if !l.p.elided(in) && !l.p.sunk[in] {
 				l.stmt(in, bi)
@@ -188,6 +194,8 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 		l.branch(in, bi)
 	case ssa.OpUnreachable:
 		l.emit(instr.UNREACHABLE)
+	case ssa.OpAddOvf, ssa.OpSubOvf, ssa.OpMulOvf, ssa.OpNegOvf, ssa.OpInt2I64Ovf:
+		l.checked(in, bi)
 	case ssa.OpRaise, ssa.OpReraise:
 		l.unsupported(in, "exceptions")
 	case ssa.OpUnpack:

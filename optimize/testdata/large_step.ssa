@@ -28,57 +28,147 @@ b2:
 func @wide(%n: int) -> int source "wide" {
 b0:
   jump b1(0, 0)
-b1(%p0: int, %p1: int):
-  %0 = lt %p0, %n : i1
-  br %0, b2, b4
+b1(%q7: int, %q8: int):
+  %0 = int2i64.ovf %n : i64 -> normal b2, ovf b10(%q7, %q8)
 b2:
-  %1 = add %p1, 1 : int
-  jump b3
-b3:
-  %2 = add %p0, 4294967296 : int
-  jump b1(%2, %1)
+  jump b3(0:i64, 0:i64)
+b3(%q1: i64, %q2: i64):
+  %1 = lt %q1, %0 : i1
+  br %1, b4, b8
 b4:
-  jump b5
+  %2 = add.ovf %q2, 1:i64 : i64 -> normal b5, ovf b15
 b5:
-  ret %p1
+  jump b6
+b6:
+  %3 = add.ovf %q1, 4294967296:i64 : i64 -> normal b7, ovf b18
+b7:
+  jump b3(%3, %2)
+b8:
+  %4 = i642int %q2 : int
+  jump b9(%4)
+b9(%q0: int):
+  jump b13
+b10(%p0: int, %p1: int):
+  %5 = lt %p0, %n : i1
+  br %5, b11, b9(%p1)
+b11:
+  %6 = add %p1, 1 : int
+  jump b12
+b12:
+  %7 = add %p0, 4294967296 : int
+  jump b10(%7, %6)
+b13:
+  jump b14
+b14:
+  ret %q0
+b15:
+  %8 = i642int %q2 : int
+  %9 = add %8, 1 : int
+  %10 = i642int %q1 : int
+  jump b16(%9, %10)
+b16(%q3: int, %q4: int):
+  jump b17
+b17:
+  %11 = add %q4, 4294967296 : int
+  jump b10(%11, %q3)
+b18:
+  %12 = i642int %q1 : int
+  %13 = add %12, 4294967296 : int
+  %14 = i642int %2 : int
+  jump b19(%13, %14)
+b19(%q5: int, %q6: int):
+  jump b10(%q5, %q6)
 }
 
 func @small(%n: int) -> int source "small" {
 b0:
   %0 = clampi64 %n : i64
   jump b1(0:i64, 0)
-b1(%p0: i64, %p1: int):
-  %1 = lt %p0, %0 : i1
-  br %1, b2, b4
-b2:
-  %2 = add %p1, 1 : int
-  jump b3
+b1(%q5: i64, %q6: int):
+  jump b2(%q5, 0:i64)
+b2(%q1: i64, %q2: i64):
+  %1 = lt %q1, %0 : i1
+  br %1, b3, b6
 b3:
-  %3 = add %p0, 4:i64 : i64
-  jump b1(%3, %2)
+  %2 = add.ovf %q2, 1:i64 : i64 -> normal b4, ovf b13
 b4:
   jump b5
 b5:
-  ret %p1
+  %3 = add %q1, 4:i64 : i64
+  jump b2(%3, %2)
+b6:
+  %4 = i642int %q2 : int
+  jump b7(%4)
+b7(%q0: int):
+  jump b11
+b8(%p0: i64, %p1: int):
+  %5 = lt %p0, %0 : i1
+  br %5, b9, b7(%p1)
+b9:
+  %6 = add %p1, 1 : int
+  jump b10
+b10:
+  %7 = add %p0, 4:i64 : i64
+  jump b8(%7, %6)
+b11:
+  jump b12
+b12:
+  ret %q0
+b13:
+  %8 = i642int %q2 : int
+  %9 = add %8, 1 : int
+  jump b14(%9, %q1)
+b14(%q3: int, %q4: i64):
+  jump b15
+b15:
+  %10 = add %q4, 4:i64 : i64
+  jump b8(%10, %q3)
 }
 
 func @bounded() -> int source "bounded" {
 b0:
   jump b1(0:i64, 0)
-b1(%p0: i64, %p1: int):
-  %0 = lt %p0, 1099511627776:i64 : i1
-  br %0, b2, b4
-b2:
-  %1 = i642int %p0 : int
-  %2 = add %p1, %1 : int
-  jump b3
+b1(%q5: i64, %q6: int):
+  jump b2(%q5, 0:i64)
+b2(%q1: i64, %q2: i64):
+  %0 = lt %q1, 1099511627776:i64 : i1
+  br %0, b3, b6
 b3:
-  %3 = add %p0, 4294967296:i64 : i64
-  jump b1(%3, %2)
+  %1 = add.ovf %q2, %q1 : i64 -> normal b4, ovf b13
 b4:
   jump b5
 b5:
-  ret %p1
+  %2 = add %q1, 4294967296:i64 : i64
+  jump b2(%2, %1)
+b6:
+  %3 = i642int %q2 : int
+  jump b7(%3)
+b7(%q0: int):
+  jump b11
+b8(%p0: i64, %p1: int):
+  %4 = lt %p0, 1099511627776:i64 : i1
+  br %4, b9, b7(%p1)
+b9:
+  %5 = i642int %p0 : int
+  %6 = add %p1, %5 : int
+  jump b10
+b10:
+  %7 = add %p0, 4294967296:i64 : i64
+  jump b8(%7, %6)
+b11:
+  jump b12
+b12:
+  ret %q0
+b13:
+  %8 = i642int %q2 : int
+  %9 = i642int %q1 : int
+  %10 = add %8, %9 : int
+  jump b14(%10, %q1)
+b14(%q3: int, %q4: i64):
+  jump b15
+b15:
+  %11 = add %q4, 4294967296:i64 : i64
+  jump b8(%11, %q3)
 }
 
 module builtins

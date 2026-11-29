@@ -37,65 +37,125 @@ L0051:
 0002:	func() any
 	name "__main__.total"
 	position ip=0 source=10
-	position ip=18 source=12
-	position ip=26 source=11
-	position ip=30 source=13
-	position ip=35 source=14
+	position ip=7 source=11
+	position ip=18 source=13
+	position ip=26 source=12
+	position ip=33 source=14
+	position ip=35 source=15
+	position ip=38 source=14
+	position ip=52 source=18
 	position ip=60 source=17
-	position ip=68 source=16
-	position ip=77 source=19
-	position ip=80 source=14
+	position ip=69 source=19
+	position ip=76 source=31
+	position ip=80 source=32
+	position ip=85 source=33
+	position ip=95 source=37
+	position ip=103 source=36
+	position ip=109 source=23
+	position ip=117 source=22
+	position ip=120 source=24
+	position ip=125 source=25
+	position ip=135 source=28
+	position ip=143 source=27
+	position ip=152 source=22
+	position ip=156 source=30
+	i32
+	i64
+	i64
+	any
 	i32
 	any
 	any
+	i64
+	i1
 	; range_sum.py:3
 	0000:	i32.const 0x00000000
-	0005:	i64.const 0x0000000000000000
-	0014:	local.set 0x01
-	0016:	local.set 0x00
+	0005:	local.set 0x00
+	; range_sum.py:0
+	0007:	i64.const 0x0000000000000000
+	0016:	local.set 0x01
+	; range_sum.py:3
 	L0018:
 	0018:	local.get 0x00
 	0020:	i32.const 0x001E8480
 	0025:	i32.lt_s
-	0026:	i32.eqz
-	0027:	br_if L0077
+	0026:	const.get 0x0007
+	0029:	i32.eq
+	0030:	br_if L0069
+	; range_sum.py:4
+	0033:	local.get 0x01
 	; range_sum.py:0
-	0030:	local.get 0x00
-	0032:	i32.to_i64_s
-	0033:	local.set 0x02
+	0035:	local.get 0x00
+	0037:	i32.to_i64_s
 	; range_sum.py:4
-	0035:	local.get 0x01
-	0037:	ref.test 0x0000
-	0040:	i32.eqz
-	0041:	br_if L0081
-	0044:	local.get 0x01
-	0046:	ref.cast 0x0000
-	0049:	local.get 0x02
-	0051:	ref.cast 0x0000
-	0054:	i64.add_ovf_s
-	0055:	br_if L0080
-	L0058:
-	0058:	local.set 0x02
-	0060:	local.get 0x00
-	0062:	i32.const 0x00000001
-	0067:	i32.add
-	0068:	local.get 0x02
-	0070:	local.set 0x01
-	0072:	local.set 0x00
-	0074:	br L0018
+	0038:	i64.add_ovf_s
+	0039:	local.set 0x08
+	0041:	local.set 0x07
+	0043:	local.get 0x08
+	0045:	br_if L0076
+	0048:	local.get 0x07
+	0050:	local.set 0x02
+	0052:	local.get 0x00
+	0054:	i32.const 0x00000001
+	0059:	i32.add
+	0060:	local.get 0x02
+	0062:	local.set 0x01
+	0064:	local.set 0x00
+	0066:	br L0018
+	; range_sum.py:0
+	L0069:
+	0069:	local.get 0x01
+	0071:	local.set 0x03
+	0073:	br L0156
+	L0076:
+	0076:	local.get 0x01
+	0078:	local.set 0x06
+	0080:	local.get 0x00
+	0082:	i32.to_i64_s
+	0083:	local.set 0x03
+	; range_sum.py:4
+	0085:	local.get 0x06
+	0087:	local.get 0x03
+	0089:	const.get 0x0006
+	0092:	call
+	0093:	local.set 0x03
+	0095:	local.get 0x00
+	0097:	i32.const 0x00000001
+	0102:	i32.add
+	0103:	local.get 0x03
+	0105:	local.set 0x05
+	0107:	local.set 0x04
+	; range_sum.py:3
+	L0109:
+	0109:	local.get 0x04
+	0111:	i32.const 0x001E8480
+	0116:	i32.ge_s
+	0117:	br_if L0152
+	; range_sum.py:0
+	0120:	local.get 0x04
+	0122:	i32.to_i64_s
+	0123:	local.set 0x06
+	; range_sum.py:4
+	0125:	local.get 0x05
+	0127:	local.get 0x06
+	0129:	const.get 0x0006
+	0132:	call
+	0133:	local.set 0x06
+	0135:	local.get 0x04
+	0137:	i32.const 0x00000001
+	0142:	i32.add
+	0143:	local.get 0x06
+	0145:	local.set 0x05
+	0147:	local.set 0x04
+	0149:	br L0109
+	; range_sum.py:3
+	L0152:
+	0152:	local.get 0x05
+	0154:	local.set 0x03
 	; range_sum.py:5
-	L0077:
-	0077:	local.get 0x01
-	0079:	return
-	; range_sum.py:4
-	L0080:
-	0080:	drop
-	L0081:
-	0081:	local.get 0x01
-	0083:	local.get 0x02
-	0085:	const.get 0x0006
-	0088:	call
-	0089:	br L0058
+	L0156:
+	0156:	local.get 0x03
+	0158:	return
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable
@@ -108,8 +168,6 @@ L0051:
 	0000:	unreachable
 0007:	i1 false
 0008:	i1 true
-.types
-0000:	i64
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2

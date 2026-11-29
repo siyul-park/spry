@@ -58,8 +58,8 @@ var (
 )
 
 var kernels = []kernel{
-	{"range_sum", "__main__.total", false, []string{"call"}},
-	{"range_mix", "__main__.total", false, []string{"call"}},
+	{"range_sum", "__main__.total", false, []string{"ref.", "call"}},
+	{"range_mix", "__main__.total", false, []string{"ref.", "call"}},
 	{"while_count", "__main__.count", false, []string{"ref.", "call"}},
 	{"dot_float", "__main__.dot", false, []string{"call"}},
 	{"list_sum", "__main__.total", false, []string{"call"}},
@@ -222,6 +222,18 @@ func TestCompile(t *testing.T) {
 				require.Equal(t, string(want), render(stdout, stderr, code), "%s at O%d", file, level)
 			}
 		}
+	})
+
+	t.Run("speculates the accumulators of the overflow programs at O2 and keeps int words at O1", func(t *testing.T) {
+		src := readFile(t, "exec/speculate.py")
+		o2, o1 := listing(t, "speculate.py", src, 2), listing(t, "speculate.py", src, 1)
+
+		for _, fn := range []string{"total", "accumulate", "shrink", "triple", "flip", "counted", "branchy", "early", "nested"} {
+			require.Contains(t, funcBody(o2, "__main__."+fn), "_ovf_", fn)
+			require.Contains(t, funcBody(o1, "__main__."+fn), "ref.test", fn+" keeps int words at O1")
+		}
+		require.Equal(t, 2, strings.Count(funcBody(o2, "__main__.accumulate"), "ref.test"), "the stop is clamped and the start checked, once each, in front of the loop")
+		require.Equal(t, 1, strings.Count(funcBody(o2, "__main__.total"), "ref.test"), "the zero and the index enter without a check: only the stop is clamped")
 	})
 
 	t.Run("resolves every instruction to a source", func(t *testing.T) {
@@ -393,15 +405,16 @@ func TestCompile(t *testing.T) {
 		require.NotContains(t, body, "call", "no host call")
 	})
 
-	t.Run("zero cost: only the accumulator of a narrowed loop is an int word", func(t *testing.T) {
+	t.Run("zero cost: the accumulator of a narrowed loop is an i64 with a checked add and an int-word loop after the overflow", func(t *testing.T) {
 		out := listing(t, "m.py", "def f():\n    s = 0\n    for i in range(10):\n        s += i\n    return s\n\nprint(f())\n", 2)
 
 		body := funcBody(out, "__main__.f")
 		require.Contains(t, body, "i32.lt_s", "the index compares as i32")
 		require.Contains(t, body, "i32.add", "the index steps as i32")
-		require.Equal(t, 1, strings.Count(body, "ref.test"), "one test: the accumulator")
+		require.NotContains(t, body, "ref.", "no kind test and no cast, in the loop or after the overflow")
 		require.Equal(t, 1, strings.Count(body, "i64.add_ovf_s"))
-		require.Equal(t, 1, strings.Count(body, "i32.to_i64_s"), "the index becomes a word")
+		require.Equal(t, 3, strings.Count(body, "i32.to_i64_s"), "the index becomes an i64 in the loop and a word in the slow ones")
+		require.Equal(t, 2, strings.Count(body, "call"), "the slow loop and the rest of the overflowing iteration add through the host")
 	})
 
 	t.Run("narrowed floor division tests a variable divisor and not a constant one", func(t *testing.T) {

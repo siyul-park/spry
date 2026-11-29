@@ -59,6 +59,11 @@ const (
 	OpI322I64
 	OpI642I32
 	OpClampI64
+	OpAddOvf
+	OpSubOvf
+	OpMulOvf
+	OpNegOvf
+	OpInt2I64Ovf
 	OpBox
 	OpUnbox
 	OpCast
@@ -132,6 +137,7 @@ const (
 	fBracket                  // operands after the callee are printed in brackets
 	fDot                      // the attribute follows operand 0 after a dot
 	fNarrow                   // may take or return a narrowed integer
+	fOvf                      // checked: always carries an overflow edge
 )
 
 const (
@@ -170,18 +176,23 @@ var ops = [opEnd]opInfo{
 	OpIn:    {name: "in", arity: 2, flags: fResult},
 	OpNotIn: {name: "notin", arity: 2, flags: fResult},
 
-	OpInt2F64:  {name: "int2f64", arity: 1, flags: fResult | fRaise},
-	OpF642Int:  {name: "f642int", arity: 1, flags: fResult | fRaise},
-	OpInt2I32:  {name: "int2i32", arity: 1, flags: fResult | fNarrow},
-	OpI322Int:  {name: "i322int", arity: 1, flags: fResult | fNarrow},
-	OpInt2I64:  {name: "int2i64", arity: 1, flags: fResult | fNarrow},
-	OpI642Int:  {name: "i642int", arity: 1, flags: fResult | fNarrow},
-	OpI322I64:  {name: "i322i64", arity: 1, flags: fResult | fNarrow},
-	OpI642I32:  {name: "i642i32", arity: 1, flags: fResult | fNarrow},
-	OpClampI64: {name: "clampi64", arity: 1, flags: fResult | fNarrow},
-	OpBox:      {name: "box", arity: 1, flags: fResult},
-	OpUnbox:    {name: "unbox", arity: 1, flags: fResult | fRaise},
-	OpCast:     {name: "cast", arity: 1, flags: fResult | fRaise},
+	OpInt2F64:    {name: "int2f64", arity: 1, flags: fResult | fRaise},
+	OpF642Int:    {name: "f642int", arity: 1, flags: fResult | fRaise},
+	OpInt2I32:    {name: "int2i32", arity: 1, flags: fResult | fNarrow},
+	OpI322Int:    {name: "i322int", arity: 1, flags: fResult | fNarrow},
+	OpInt2I64:    {name: "int2i64", arity: 1, flags: fResult | fNarrow},
+	OpI642Int:    {name: "i642int", arity: 1, flags: fResult | fNarrow},
+	OpI322I64:    {name: "i322i64", arity: 1, flags: fResult | fNarrow},
+	OpI642I32:    {name: "i642i32", arity: 1, flags: fResult | fNarrow},
+	OpClampI64:   {name: "clampi64", arity: 1, flags: fResult | fNarrow},
+	OpAddOvf:     {name: "add.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpSubOvf:     {name: "sub.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpMulOvf:     {name: "mul.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpNegOvf:     {name: "neg.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
+	OpInt2I64Ovf: {name: "int2i64.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
+	OpBox:        {name: "box", arity: 1, flags: fResult},
+	OpUnbox:      {name: "unbox", arity: 1, flags: fResult | fRaise},
+	OpCast:       {name: "cast", arity: 1, flags: fResult | fRaise},
 
 	OpAlloc:      {name: "alloc", aux: auxClass, flags: fResult},
 	OpLoadField:  {name: "loadfield", arity: 1, aux: auxAttr, flags: fResult | fDot},
@@ -284,11 +295,16 @@ func (in *Instr) shape() string {
 
 func (in *Instr) edgeShape(info *opInfo) string {
 	want := info.succs
-	if in.Except != nil {
+	switch {
+	case in.Except != nil && info.flags&fOvf != 0:
+		want = 1
+	case in.Except != nil:
 		if info.flags&fRaise == 0 {
 			return info.name + " cannot carry an exception edge"
 		}
 		want = 1
+	case info.flags&fOvf != 0:
+		return info.name + " needs an overflow edge"
 	}
 	if len(in.Succs) != want {
 		return fmt.Sprintf("%s takes %d edges, has %d", info.name, want, len(in.Succs))
@@ -338,6 +354,11 @@ func (in *Instr) auxShape(info *opInfo) string {
 		}
 	}
 	return ""
+}
+
+// checked reports whether o is an operation with an overflow edge.
+func (o Op) checked() bool {
+	return o.info().flags&fOvf != 0
 }
 
 // narrows reports whether o computes on machine integers (i32 and i64).

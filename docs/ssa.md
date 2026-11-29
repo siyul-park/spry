@@ -57,6 +57,7 @@ Notation: `%v = op operands : type`. Every instruction that defines a value prin
 | Arithmetic | `add sub mul` (int or f64, raise-free); `floordiv mod pow` (int or f64) and `truediv` (int,int or f64,f64 → f64) raise; `lshift rshift` raise; `and or xor` (int); `neg` (int or f64), `invert` (int), `not` (i1) |
 | Comparison | `eq ne lt le gt ge` on two operands of one scalar type; `is isnot in notin`; all → `i1` |
 | Conversion | `int2f64`, `f642int`, `box` (T → any), `unbox` (any → T, raises TypeError), `cast` (reference to reference); between integer representations `int2i32`, `int2i64`, `i322int`, `i642int`, `i322i64`, `i642i32`, `clampi64` (see Narrowed Integers) |
+| Checked | `add.ovf sub.ovf mul.ovf` (i64, i64 → i64), `neg.ovf` (i64 → i64), `int2i64.ovf` (int → i64): each carries an overflow edge (see Checked Operations) |
 | Memory | `alloc @C`, `loadfield %o.f`, `storefield %o.f, %v`, `nonnull %o.name` (raises AttributeError on None; the result is the non-nullable type), `newlist`, `newtuple`, `newdict` (key, value, ...), `newset`, `index`, `setindex`, `delindex`, `slice %c, lo, hi, step` (bounds are int or none), `len`, `append`, `unpack %seq : tuple<...>` (checks the length, raises ValueError) |
 | Calls | `call @f(args)` (static, never a generator), `callclosure %c(args)`, `callmethod %o.m(args)` (method found through the bases of the static class), `dyncall %f(args)` (all `any`) |
 | Closures | `makeclosure @f [captures]` → `func(params) -> result`; `newcell %v`, `loadcell %c`, `storecell %c, %v` |
@@ -82,6 +83,23 @@ Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variant
 - **Conversions.** Every other operation takes and returns `int`. `int2i32`/`int2i64` (int to machine, the value must fit), `i322int`/`i642int` (free at run time), `i322i64`, `i642i32` (the value must fit). `%v = clampi64 %n : i64` converts an `int` to `i64` and saturates at plus or minus 2^62 instead of requiring that it fits; `intrange` puts it on the stop of a counted loop.
 - **Where they never reach.** `Verify` (SSA017) rejects a narrowed type in a global, a class field, a function's parameters, captures, result, yield or send type, inside another type (container elements, cell, func, ...), as an exception-edge argument or handler parameter, and as operand or result of any operation outside the list above (`box`, `is`, `in`, calls, `index`, ...). Interprocedural narrowing (call arguments and results) is deferred.
 - **One representation.** The operands of an operation and its result are of one type (SSA007); an edge argument has the type of the parameter it binds.
+
+## Checked Operations
+
+`add.ovf`, `sub.ovf`, `mul.ovf` and `neg.ovf` compute on `i64` and `int2i64.ovf` converts an `int` to `i64`; the `speculate` pass of `optimize` produces them (ADR 0018) and the builder never does. Each is modeled like an invoke: it ends its block and has a normal edge and an overflow edge.
+
+```text
+%2 = add.ovf %s, %i : i64 -> normal b3, ovf b5
+b3:
+  ... %2 is available here ...
+b5:
+  ... %2 is not ...
+```
+
+- The normal edge is taken when the exact result fits an `i64` (for `int2i64.ovf`, when the int word is an `i64` word and not a bigint); the result is defined on that edge only, as for an exception edge, and the normal successor has exactly one predecessor.
+- The overflow edge is taken otherwise, with no result. It is stored in `Instr.Except` and printed `ovf`; its target is an ordinary block (never a `landingpad`), its arguments obey the rules of any edge (types match the target's parameters, narrowed values are allowed) and may not use the result.
+- Operands are `i64` (an `int` for `int2i64.ovf`) and the result is `i64`; SSA007 checks it, SSA001 requires the overflow edge, SSA009 and SSA010 apply as for exception edges, and SSA017 treats the operations as machine operations.
+- The compiler lowers them to `I64_*_OVF_S` and a branch to a cold block (docs/compiler.md).
 
 ## Lowering Conventions
 
@@ -201,7 +219,7 @@ func     := ['extern'] 'func' '@'NAME '(' params ')' ['[' params ']'] '->' type
 block    := 'b'N ['(' params ')'] ':' instr*
 params   := [ param (',' param)* ]
 param    := '%'NAME ':' type ['!var' STRING]
-instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' 'except' edge] ['!nonneg'] ['!pos' pos pos] ['!var' STRING]
+instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' ('except' | 'ovf') edge] ['!nonneg'] ['!pos' pos pos] ['!var' STRING]
 edge     := 'b'N ['(' operand,* ')']
 operand  := '%'NAME | constant
 constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  [':' type]
@@ -231,19 +249,19 @@ constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  
 | SSA006 | Edge arguments match the target block parameters in count and type |
 | SSA007 | Operand and result types match the operation: arithmetic, comparison, containers, memory, cells, globals, iteration, `select`, `ret`, conditions are `i1` |
 | SSA008 | `call`, `callclosure`, `callmethod` match the callee signature; `makeclosure` matches the captures |
-| SSA009 | Exception edges target blocks whose first instruction is `landingpad`, and only exception edges target them; `landingpad` appears only first in a block |
-| SSA010 | An instruction with an exception edge ends its block, its normal successor has one predecessor, and its result is not an operand or an exception-edge argument |
+| SSA009 | Exception edges target blocks whose first instruction is `landingpad`, and only exception edges target them (an overflow edge never does); `landingpad` appears only first in a block |
+| SSA010 | An instruction with an exception or overflow edge ends its block, its normal successor has one predecessor, and its result is not an operand or an argument of that edge |
 | SSA011 | `yield` only in generator functions, with the yield and send types; only generators have `Yield` and `Send` |
 | SSA012 | `Block.Index` is the position; `Preds` and `Succs` match the edges |
 | SSA013 | Types are well formed: element counts, `Nullable` only on reference types, `Variadic` only on one-element tuples, class types name a class |
 | SSA014 | Membership: every referenced `*Function`, `*Class` and `*Global` (operands, types, methods, `Entry`, `Init`) is a member of the program; names are unique and non-empty; the class hierarchy is acyclic; field owners are the class or a base |
 | SSA015 | Constants fit their type; `undef` has no value |
 | SSA016 | `loadfield`/`storefield` receivers are non-nullable classes with the field |
-| SSA017 | Narrowed integers appear only where Narrowed Integers allows |
+| SSA017 | Narrowed integers appear only where Narrowed Integers allows (the checked operations take and return `i64` only) |
 
 `Build` verifies its result. `optimize.Run` with `optimize.WithVerify()` runs `Verify` after each pass; tests always do. `-X spry.verify` is pending.
 
 ## Related
 
-- `optimize.Run(p, level, opts...)` runs the passes of level `O0` to `O3` in place (`O0` none, `intrange` from `O1`); `ssa.Function.Renumber` and `ssa.Function.Dominators` are the hooks a pass needs.
+- `optimize.Run(p, level, opts...)` runs the passes of level `O0` to `O3` in place (`O0` none, `intrange` from `O1`, `speculate` from `O2`); `ssa.Function.Renumber` and `ssa.Function.Dominators` are the hooks a pass needs.
 - docs/typing.md, docs/compiler.md, docs/adr/0001-own-ssa-ir.md

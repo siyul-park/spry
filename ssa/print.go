@@ -132,7 +132,11 @@ func (pr *printer) instr(in *Instr) {
 		line.WriteString(" : " + in.Typ.String())
 	}
 	if in.Except != nil {
-		line.WriteString(" -> normal " + pr.edge(in.Succs[0]) + ", except " + pr.edge(*in.Except))
+		side := "except"
+		if in.Op.checked() {
+			side = "ovf"
+		}
+		line.WriteString(" -> normal " + pr.edge(in.Succs[0]) + ", " + side + " " + pr.edge(*in.Except))
 	}
 	if in.NonNeg {
 		line.WriteString(" !nonneg")

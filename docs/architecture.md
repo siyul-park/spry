@@ -18,7 +18,7 @@ Module: `github.com/siyul-park/spry`.
 | `parser` | Hand-written recursive descent following `Grammar/python.gram` (3.14); error recovery; `ParseFile`/`ParseExpr` | python.gram, go/parser |
 | `types` | Scopes and symbols, whole-program inference, specialization, `Any` fallback, diagnostics | go/types, CPython symtable |
 | `ssa` | Typed SSA IR, builder from typed AST, verifier, text printer/parser | x/tools/go/ssa |
-| `optimize` | Pass manager (`Run`, `O0`..`O3`), SSA→SSA passes (`intrange` in P3) | minivm `optimize` |
+| `optimize` | Pass manager (`Run`, `O0`..`O3`), SSA→SSA passes (`intrange`, `speculate` in P3) | minivm `optimize` |
 | `compiler` | SSA → `interp.Program`: minivm bytecode (the only backend), source map, imports and exports; minivm's bytecode optimizer, which keeps source IDs; `program.Verify` (ADR 0013) | n/a |
 | `interp` | Runtime: program artifact, linking, execution, exceptions and tracebacks, Go value handles, PEP 669 monitoring | CPython code objects, `Py_RunMain`, `traceback`, `sys.monitoring` |
 | `builtins` | Python object model on minivm: class descriptors and signatures, int (bigint slow path), str, list, dict, tuple, set, exception hierarchy, builtin functions as host functions; mirrors Python's `builtins` module | Python `builtins` |

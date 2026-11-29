@@ -44,6 +44,7 @@ var readsOnce = map[ssa.Op]bool{
 	ssa.OpSelect: true, ssa.OpConcat: true, ssa.OpFormat: true, ssa.OpI322I64: true, ssa.OpI642I32: true,
 	ssa.OpAnd: true, ssa.OpOr: true, ssa.OpXor: true, ssa.OpCall: true,
 	ssa.OpStoreGlobal: true, ssa.OpRet: true, ssa.OpBr: true, ssa.OpJump: true,
+	ssa.OpAddOvf: true, ssa.OpSubOvf: true, ssa.OpMulOvf: true, ssa.OpNegOvf: true,
 }
 
 // foldedArg maps the Source of the externs whose tuple of variadic arguments

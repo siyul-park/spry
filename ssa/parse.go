@@ -203,7 +203,7 @@ func (p *parser) instruction() error {
 			return err
 		}
 	}
-	w := p.word()
+	w := p.mnemonic()
 	op, ok := opByName[w]
 	if !ok {
 		return p.fail("unknown instruction %q", w)
@@ -264,6 +264,10 @@ func (p *parser) trailer(in *Instr, info *opInfo) (err error) {
 }
 
 func (p *parser) exceptEdges(in *Instr) error {
+	side := "except"
+	if in.Op.checked() {
+		side = "ovf"
+	}
 	if !p.acceptWord("normal") {
 		return p.fail("expected normal")
 	}
@@ -274,8 +278,8 @@ func (p *parser) exceptEdges(in *Instr) error {
 	if err := p.expect(","); err != nil {
 		return err
 	}
-	if !p.acceptWord("except") {
-		return p.fail("expected except")
+	if !p.acceptWord(side) {
+		return p.fail("expected %s", side)
 	}
 	handler, err := p.edge()
 	if err != nil {
@@ -1378,6 +1382,17 @@ func (p *parser) peek() byte {
 		return p.s[p.i]
 	}
 	return 0
+}
+
+// mnemonic reads the name of an operation: a word, and for the checked
+// operations a dot and another word (add.ovf).
+func (p *parser) mnemonic() string {
+	w := p.word()
+	if p.i+1 < len(p.s) && p.s[p.i] == '.' && isLetter(p.s[p.i+1]) {
+		p.i++
+		w += "." + p.word()
+	}
+	return w
 }
 
 func (p *parser) word() string {

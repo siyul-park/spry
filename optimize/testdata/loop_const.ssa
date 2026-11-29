@@ -28,21 +28,50 @@ b2:
 func @small() -> int source "small" {
 b0:
   jump b1(0:i32, 0)
-b1(%p0: i32, %p1: int):
-  %0 = lt %p0, 10:i32 : i1
-  br %0, b2, b4
-b2:
-  %1 = mul %p0, %p0 : i32
-  %2 = i322int %1 : int
-  %3 = add %p1, %2 : int
-  jump b3
+b1(%q5: i32, %q6: int):
+  jump b2(%q5, 0:i64)
+b2(%q1: i32, %q2: i64):
+  %0 = lt %q1, 10:i32 : i1
+  br %0, b3, b6
 b3:
-  %4 = add %p0, 1:i32 : i32
-  jump b1(%4, %3)
+  %1 = mul %q1, %q1 : i32
+  %2 = i322i64 %1 : i64
+  %3 = add.ovf %q2, %2 : i64 -> normal b4, ovf b13
 b4:
   jump b5
 b5:
-  ret %p1
+  %4 = add %q1, 1:i32 : i32
+  jump b2(%4, %3)
+b6:
+  %5 = i642int %q2 : int
+  jump b7(%5)
+b7(%q0: int):
+  jump b11
+b8(%p0: i32, %p1: int):
+  %6 = lt %p0, 10:i32 : i1
+  br %6, b9, b7(%p1)
+b9:
+  %7 = mul %p0, %p0 : i32
+  %8 = i322int %7 : int
+  %9 = add %p1, %8 : int
+  jump b10
+b10:
+  %10 = add %p0, 1:i32 : i32
+  jump b8(%10, %9)
+b11:
+  jump b12
+b12:
+  ret %q0
+b13:
+  %11 = i642int %q2 : int
+  %12 = i322int %1 : int
+  %13 = add %11, %12 : int
+  jump b14(%13, %q1)
+b14(%q3: int, %q4: i32):
+  jump b15
+b15:
+  %14 = add %q4, 1:i32 : i32
+  jump b8(%14, %q3)
 }
 
 func @nested() -> int source "nested" {
@@ -55,26 +84,57 @@ b2:
   jump b6(%p0, %p1)
 b3:
   %1 = add %p0, 1:i32 : i32
-  jump b1(%1, %p3)
+  jump b1(%1, %q0)
 b4:
   jump b5
 b5:
   ret %p1
-b6(%p2: i32, %p3: int):
-  %2 = lt %p2, 4:i32 : i1
-  br %2, b7, b9
+b6(%q5: i32, %q6: int):
+  %2 = int2i64.ovf %p1 : i64 -> normal b7, ovf b14(%q5, %q6)
 b7:
-  %3 = sub %p2, %p0 : i32
-  %4 = i322int %3 : int
-  %5 = add %p3, %4 : int
-  jump b8
-b8:
-  %6 = add %p2, 1:i32 : i32
-  jump b6(%6, %5)
+  jump b8(%q5, %2)
+b8(%q1: i32, %q2: i64):
+  %3 = lt %q1, 4:i32 : i1
+  br %3, b9, b12
 b9:
-  jump b10
+  %4 = sub %q1, %p0 : i32
+  %5 = i322i64 %4 : i64
+  %6 = add.ovf %q2, %5 : i64 -> normal b10, ovf b19
 b10:
+  jump b11
+b11:
+  %7 = add %q1, 1:i32 : i32
+  jump b8(%7, %6)
+b12:
+  %8 = i642int %q2 : int
+  jump b13(%8)
+b13(%q0: int):
+  jump b17
+b14(%p2: i32, %p3: int):
+  %9 = lt %p2, 4:i32 : i1
+  br %9, b15, b13(%p3)
+b15:
+  %10 = sub %p2, %p0 : i32
+  %11 = i322int %10 : int
+  %12 = add %p3, %11 : int
+  jump b16
+b16:
+  %13 = add %p2, 1:i32 : i32
+  jump b14(%13, %12)
+b17:
+  jump b18
+b18:
   jump b3
+b19:
+  %14 = i642int %q2 : int
+  %15 = i322int %4 : int
+  %16 = add %14, %15 : int
+  jump b20(%16, %q1)
+b20(%q3: int, %q4: i32):
+  jump b21
+b21:
+  %17 = add %q4, 1:i32 : i32
+  jump b14(%17, %q3)
 }
 
 func @triangle(%n: int) -> int source "triangle" {
@@ -88,24 +148,52 @@ b2:
   jump b6(0:i64, %p1)
 b3:
   %2 = add %p0, 1:i64 : i64
-  jump b1(%2, %p3)
+  jump b1(%2, %q0)
 b4:
   jump b5
 b5:
   ret %p1
-b6(%p2: i64, %p3: int):
-  %3 = lt %p2, %p0 : i1
-  br %3, b7, b9
+b6(%q5: i64, %q6: int):
+  %3 = int2i64.ovf %p1 : i64 -> normal b7, ovf b14(%q5, %q6)
 b7:
-  %4 = add %p3, 1 : int
-  jump b8
-b8:
-  %5 = add %p2, 1:i64 : i64
-  jump b6(%5, %4)
+  jump b8(%q5, %3)
+b8(%q1: i64, %q2: i64):
+  %4 = lt %q1, %p0 : i1
+  br %4, b9, b12
 b9:
-  jump b10
+  %5 = add.ovf %q2, 1:i64 : i64 -> normal b10, ovf b19
 b10:
+  jump b11
+b11:
+  %6 = add %q1, 1:i64 : i64
+  jump b8(%6, %5)
+b12:
+  %7 = i642int %q2 : int
+  jump b13(%7)
+b13(%q0: int):
+  jump b17
+b14(%p2: i64, %p3: int):
+  %8 = lt %p2, %p0 : i1
+  br %8, b15, b13(%p3)
+b15:
+  %9 = add %p3, 1 : int
+  jump b16
+b16:
+  %10 = add %p2, 1:i64 : i64
+  jump b14(%10, %9)
+b17:
+  jump b18
+b18:
   jump b3
+b19:
+  %11 = i642int %q2 : int
+  %12 = add %11, 1 : int
+  jump b20(%12, %q1)
+b20(%q3: int, %q4: i64):
+  jump b21
+b21:
+  %13 = add %q4, 1:i64 : i64
+  jump b14(%13, %q3)
 }
 
 module builtins

@@ -168,6 +168,68 @@ func TestVerify(t *testing.T) {
 		}
 	})
 
+	t.Run("accepts checked operations with an overflow edge and prints them back", func(t *testing.T) {
+		src, err := os.ReadFile("testdata/ir/ovf.ssa")
+		require.NoError(t, err)
+		p := mustParse(t, string(src))
+
+		require.NoError(t, ssa.Verify(p))
+		var out strings.Builder
+		require.NoError(t, ssa.Print(&out, p))
+		require.Equal(t, string(src), out.String())
+		in := entry(p, "sum").Instrs[0]
+		require.Equal(t, ssa.OpInt2I64Ovf, in.Op)
+		require.NotNil(t, in.Except)
+		require.Same(t, fn(p, "sum").Blocks[1], in.Succs[0].Block)
+	})
+
+	t.Run("reports each violation of the checked operations with its code", func(t *testing.T) {
+		src, err := os.ReadFile("testdata/ir/ovf.ssa")
+		require.NoError(t, err)
+		cases := []struct {
+			name, old, new, code string
+		}{
+			{"operands that are int", "add.ovf %x, %b : i64", "add.ovf %a, %b : i64", "SSA007"},
+			{"operands that are i32", "mul.ovf %y, 3:i64 : i64", "mul.ovf %y, 3:i32 : i64", "SSA007"},
+			{"result that is int", "sub.ovf 0:i64, %z : i64 ->", "sub.ovf 0:i64, %z : int ->", "SSA007"},
+			{"result on the overflow edge", "add.ovf %x, %b : i64 -> normal b2(%1), ovf b4(%a)", "add.ovf %x, %b : i64 -> normal b2(%1), ovf b4(%1)", "SSA010"},
+			{"overflow edge with the wrong arguments", "mul.ovf %y, 3:i64 : i64 -> normal b3(%2), ovf b4(%a)", "mul.ovf %y, 3:i64 : i64 -> normal b3(%2), ovf b4(%y)", "SSA006"},
+			{"normal successor with two predecessors", "neg.ovf %r : i64 -> normal b6(%4), ovf b4(%a)", "neg.ovf %r : i64 -> normal b5(%r), ovf b4(%a)", "SSA010"},
+		}
+		for _, c := range cases {
+			text := strings.Replace(string(src), c.old, c.new, 1)
+			require.NotEqual(t, string(src), text, c.name)
+
+			err := ssa.Verify(mustParse(t, text))
+
+			require.ErrorIs(t, err, ssa.ErrInvalid, c.name)
+			require.ErrorContains(t, err, c.code, c.name)
+		}
+	})
+
+	t.Run("rejects an overflow edge that targets a handler and a handler that an overflow edge targets", func(t *testing.T) {
+		const src = "module m\n\nfunc @f(%a: i64, %b: i64) -> int {\nb0:\n  %0 = add.ovf %a, %b : i64 -> normal b1(%0), ovf b2\nb1(%r: i64):\n  %2 = i642int %r : int\n  ret %2\nb2:\n  %1 = landingpad : any\n  ret 0\n}\n"
+
+		err := ssa.Verify(mustParse(t, src))
+
+		require.ErrorIs(t, err, ssa.ErrInvalid)
+		require.ErrorContains(t, err, "SSA009")
+	})
+
+	t.Run("rejects a checked operation that lost its overflow edge", func(t *testing.T) {
+		p := mustParse(t, "module m\n\nfunc @f(%a: i64) -> int {\nb0:\n  %0 = neg.ovf %a : i64 -> normal b1(%0), ovf b2\nb1(%r: i64):\n  %1 = i642int %r : int\n  ret %1\nb2:\n  ret 0\n}\n")
+		require.NoError(t, ssa.Verify(p))
+		in := entry(p, "f").Instrs[0]
+		in.Except = nil
+		in.Succs = in.Succs[:1]
+
+		err := ssa.Verify(p)
+
+		require.ErrorIs(t, err, ssa.ErrInvalid)
+		require.ErrorContains(t, err, "SSA001")
+		require.ErrorContains(t, err, "needs an overflow edge")
+	})
+
 	t.Run("checks the nonneg mark of an index and prints it back", func(t *testing.T) {
 		const src = "module m\n\nfunc @f(%xs: list<int>, %i: int, %d: dict<int, int>) -> int {\nb0:\n  %0 = index %xs, %i : int !nonneg\n  %1 = index %d, %i : int\n  setindex %xs, 0, %0 !nonneg\n  ret %0\n}\n"
 		p := mustParse(t, src)

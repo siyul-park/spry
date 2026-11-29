@@ -7,7 +7,7 @@ MADR format. Each record has Status, Context, Decision, Consequences, Alternativ
 | [0001](0001-own-ssa-ir.md) | Own SSA IR instead of minivm's internal SSA | Accepted |
 | [0002](0002-whole-program-inference.md) | Whole-program type inference | Accepted |
 | [0003](0003-python-3.14-grammar-baseline.md) | Python 3.14 grammar baseline | Accepted |
-| [0004](0004-int-representation.md) | Integer representation | Proposed (fast path measured; criterion not met) |
+| [0004](0004-int-representation.md) | Integer representation | Proposed (loop kernels meet the criterion since 0018; `fib` does not) |
 | [0005](0005-lighthouse-design-enforcement.md) | Lighthouse for design enforcement | Accepted |
 | [0006](0006-baseline-benchmark-harness.md) | Baseline and benchmark harness | Accepted |
 | [0007](0007-cpython-compatible-cli.md) | CPython-compatible CLI | Accepted; superseded in part by 0010 |
@@ -21,3 +21,4 @@ MADR format. Each record has Status, Context, Decision, Consequences, Alternativ
 | [0015](0015-integer-range-narrowing.md) | Integer range narrowing | Accepted |
 | [0016](0016-module-abi.md) | Module ABI for minivm interoperation | Accepted |
 | [0017](0017-monitoring-and-profiling.md) | Monitoring, profiling and debugging | Accepted |
+| [0018](0018-speculative-integers.md) | Speculative integers | Accepted |

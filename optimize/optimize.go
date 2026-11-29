@@ -38,6 +38,7 @@ var (
 
 var passes = []pass{
 	{name: "intrange", level: O1, run: intrange},
+	{name: "speculate", level: O2, run: speculate},
 }
 
 // WithVerify makes Run call ssa.Verify on the program after every pass.

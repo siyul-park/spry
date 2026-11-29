@@ -391,13 +391,17 @@ func stepFits(v ssa.Value, cmp ssa.Op) bool {
 
 // edgesOf returns the edges that leave b.
 func edgesOf(b *ssa.Block) []*ssa.Edge {
-	last := b.Instrs[len(b.Instrs)-1]
+	return instrEdges(b.Instrs[len(b.Instrs)-1])
+}
+
+// instrEdges returns the edges of the instruction in, which ends its block.
+func instrEdges(in *ssa.Instr) []*ssa.Edge {
 	var out []*ssa.Edge
-	for i := range last.Succs {
-		out = append(out, &last.Succs[i])
+	for i := range in.Succs {
+		out = append(out, &in.Succs[i])
 	}
-	if last.Except != nil {
-		out = append(out, last.Except)
+	if in.Except != nil {
+		out = append(out, in.Except)
 	}
 	return out
 }

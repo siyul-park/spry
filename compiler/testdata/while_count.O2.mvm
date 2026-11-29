@@ -3,28 +3,28 @@
 ; while_count.py:0
 0000:	global.get 0x0000
 0003:	local.tee 0x00
-0005:	const.get 0x0007
-0008:	i32.ne
-0009:	br_if L0060
-0012:	const.get 0x0008
-0015:	global.set 0x0000
-0018:	const.get 0x0000
-0021:	global.set 0x0001
-0024:	const.get 0x0001
-0027:	global.set 0x0002
+0005:	i32.const 0x00000000
+0010:	i32.ne
+0011:	br_if L0062
+0014:	const.get 0x0007
+0017:	global.set 0x0000
+0020:	const.get 0x0000
+0023:	global.set 0x0001
+0026:	const.get 0x0001
+0029:	global.set 0x0002
 ; while_count.py:8
-0030:	i64.const 0x00000000001E8480
-0039:	const.get 0x0002
-0042:	call
-0043:	local.tee 0x01
-0045:	const.get 0x0003
-0048:	call
-0049:	const.get 0x0004
-0052:	string.concat
-0053:	const.get 0x0005
-0056:	call
-0057:	br L0060
-L0060:
+0032:	i64.const 0x00000000001E8480
+0041:	const.get 0x0002
+0044:	call
+0045:	local.tee 0x01
+0047:	const.get 0x0003
+0050:	call
+0051:	const.get 0x0004
+0054:	string.concat
+0055:	const.get 0x0005
+0058:	call
+0059:	br L0062
+L0062:
 .locals
 0000:	i1
 0001:	any
@@ -113,16 +113,15 @@ L0060:
 0006:	func(any) any
 	name "spry.int.clamp62"
 	0000:	unreachable
-0007:	i1 false
-0008:	i1 true
+0007:	i1 true
 .types
 0000:	i64
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2
-0002:	ip=12 source=4
-0003:	ip=18 source=5
-0004:	ip=24 source=6
-0005:	ip=30 source=7
-0006:	ip=45 source=8
-0007:	ip=57 source=9
+0002:	ip=14 source=4
+0003:	ip=20 source=5
+0004:	ip=26 source=6
+0005:	ip=32 source=7
+0006:	ip=47 source=8
+0007:	ip=59 source=9

@@ -180,13 +180,13 @@ L0258:
 	position ip=0 source=28
 	position ip=11 source=29
 	position ip=22 source=31
-	position ip=37 source=30
-	position ip=44 source=32
-	position ip=51 source=34
-	position ip=53 source=35
-	position ip=58 source=34
-	position ip=59 source=33
-	position ip=64 source=37
+	position ip=36 source=30
+	position ip=40 source=32
+	position ip=47 source=34
+	position ip=49 source=35
+	position ip=54 source=34
+	position ip=55 source=33
+	position ip=60 source=37
 	[]f64
 	i32
 	f64
@@ -206,26 +206,24 @@ L0258:
 	0031:	local.set 0x02
 	0033:	local.get 0x01
 	0035:	array.len
-	0036:	i32.lt_s
-	0037:	const.get 0x000E
-	0040:	i32.eq
-	0041:	br_if L0064
-	0044:	local.get 0x01
-	0046:	local.get 0x02
-	0048:	array.get
-	0049:	local.set 0x04
+	0036:	i32.ge_s
+	0037:	br_if L0060
+	0040:	local.get 0x01
+	0042:	local.get 0x02
+	0044:	array.get
+	0045:	local.set 0x04
 	; lists.py:11
-	0051:	local.get 0x03
-	0053:	local.get 0x04
-	0055:	local.get 0x04
-	0057:	f64.mul
-	0058:	f64.add
-	0059:	local.set 0x03
-	0061:	br L0022
+	0047:	local.get 0x03
+	0049:	local.get 0x04
+	0051:	local.get 0x04
+	0053:	f64.mul
+	0054:	f64.add
+	0055:	local.set 0x03
+	0057:	br L0022
 	; lists.py:12
-	L0064:
-	0064:	local.get 0x03
-	0066:	return
+	L0060:
+	0060:	local.get 0x03
+	0062:	return
 0004:	func([]f64, any) f64
 	name "__main__.pick"
 	position ip=0 source=38
@@ -375,7 +373,6 @@ L0258:
 0013:	func(any, any)
 	name "spry.seq.unpack"
 	0000:	unreachable
-0014:	i1 false
 .types
 0000:	[]any
 0001:	[]f64

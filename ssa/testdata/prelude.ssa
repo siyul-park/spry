@@ -246,52 +246,50 @@ b17:
 
 func @__maxkey__(%iterable: list<@__main__.P>, %key: func(@__main__.P) -> int) -> @__main__.P source "__maxkey__" {
 b0:
-  %0 = newlist : list<@__main__.P>
-  %1 = newlist : list<int>
-  %2 = iter %iterable : iter<@__main__.P>
-  jump b1
-b1:
-  %3 = next %2 : i1
-  br %3, b2, b3
+  %0 = iter %iterable : iter<@__main__.P>
+  jump b1(True, False, undef:int, False, undef:@__main__.P)
+b1(%p0: i1, %p1: i1, %p2: int, %p3: i1, %p4: @__main__.P):
+  %1 = next %0 : i1
+  br %1, b2, b3
 b2:
-  %4 = current %2 : @__main__.P
-  %5 = callclosure %key(%4) : int
-  %6 = len %0 : int
-  %7 = ne %6, 0 : i1
-  br %7, b6, b5
+  %2 = current %0 : @__main__.P
+  %3 = callclosure %key(%2) : int
+  br %p0, b5, b6
 b3:
   jump b4
 b4:
-  %8 = len %0 : int
-  %9 = ne %8, 0 : i1
-  br %9, b12, b11
+  br %p0, b13, b14
 b5:
-  append %0, %4
-  append %1, %5
-  jump b7
+  jump b7(False, True, %3, True, %2)
 b6:
-  %10 = index %1, 0 : int
-  %11 = gt %5, %10 : i1
-  br %11, b8, b9
-b7:
-  jump b1
+  br %p1, b11, b12
+b7(%p5: i1, %p6: i1, %p7: int, %p8: i1, %p9: @__main__.P):
+  jump b1(%p5, %p6, %p7, %p8, %p9)
 b8:
-  setindex %0, 0, %4
-  setindex %1, 0, %5
-  jump b10
+  jump b10(True, %3, True, %2)
 b9:
-  jump b10
-b10:
-  jump b7
+  jump b10(%p1, %p2, %p3, %p4)
+b10(%p10: i1, %p11: int, %p12: i1, %p13: @__main__.P):
+  jump b7(%p0, %p10, %p11, %p12, %p13)
 b11:
-  %12 = newtuple 'max() iterable argument is empty':any : tuple<any...>
-  %13 = call @BaseException.__init__(%12) : @ValueError
-  raise %13
+  %4 = gt %3, %p2 : i1
+  br %4, b8, b9
 b12:
-  jump b13
+  %5 = call @UnboundLocalError("name 'kbest' is not bound") : @UnboundLocalError
+  raise %5
 b13:
-  %14 = index %0, 0 : @__main__.P
-  ret %14
+  %6 = newtuple 'max() iterable argument is empty':any : tuple<any...>
+  %7 = call @BaseException.__init__(%6) : @ValueError
+  raise %7
+b14:
+  jump b15
+b15:
+  br %p3, b16, b17
+b16:
+  ret %p4
+b17:
+  %8 = call @UnboundLocalError("name 'best' is not bound") : @UnboundLocalError
+  raise %8
 }
 
 func @__max2__(%a: @__main__.P, %b: @__main__.P) -> @__main__.P source "__max2__" {

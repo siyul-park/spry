@@ -502,15 +502,15 @@ L0264:
 	position ip=155 source=111
 	position ip=181 source=110
 	position ip=187 source=112
-	position ip=250 source=113
-	position ip=268 source=114
-	position ip=281 source=115
-	position ip=335 source=116
-	position ip=353 source=118
-	position ip=359 source=119
-	position ip=362 source=120
-	position ip=425 source=121
-	position ip=443 source=111
+	position ip=226 source=113
+	position ip=244 source=114
+	position ip=257 source=115
+	position ip=287 source=116
+	position ip=305 source=118
+	position ip=311 source=119
+	position ip=314 source=120
+	position ip=353 source=121
+	position ip=371 source=111
 	[]any
 	i32
 	i1
@@ -566,8 +566,8 @@ L0264:
 	; @b4
 	L0071:
 	0071:	local.get 0x03
-	0073:	br_if L0268
-	0076:	br L0353
+	0073:	br_if L0244
+	0076:	br L0305
 	; @b5
 	L0079:
 	0079:	i32.const 0x00000001
@@ -620,7 +620,7 @@ L0264:
 	0162:	ref.test 0x0002
 	0165:	i32.and
 	0166:	i32.eqz
-	0167:	br_if L0443
+	0167:	br_if L0371
 	0170:	local.get 0x06
 	0172:	ref.cast 0x0002
 	0175:	local.get 0x05
@@ -636,124 +636,88 @@ L0264:
 	0191:	i32.const 0x00000000
 	0196:	i32.const 0x00000003
 	0201:	struct.set
-	0202:	dup
-	0203:	i32.const 0x00000002
-	0208:	ref.null
-	0209:	struct.set
-	0210:	dup
-	0211:	i32.const 0x00000003
-	0216:	ref.null
-	0217:	struct.set
-	0218:	dup
-	0219:	i32.const 0x00000005
-	0224:	ref.null
-	0225:	struct.set
-	0226:	const.get 0x0014
-	0229:	i32.const 0x00000001
-	0234:	array.new 0x0001
-	0237:	local.set 0x0B
-	0239:	dup
-	0240:	i32.const 0x00000001
-	0245:	local.get 0x0B
-	0247:	struct.set
-	0248:	local.set 0x0A
-	0250:	local.get 0x0A
-	0252:	local.get 0x0A
-	0254:	i32.const 0x00000000
-	0259:	struct.get
-	0260:	i32.const 0x00100000
-	0265:	i32.add
-	0266:	error.new
-	0267:	throw
+	0202:	const.get 0x0014
+	0205:	i32.const 0x00000001
+	0210:	array.new 0x0001
+	0213:	local.set 0x0B
+	0215:	dup
+	0216:	i32.const 0x00000001
+	0221:	local.get 0x0B
+	0223:	struct.set
+	0224:	local.set 0x0A
+	0226:	local.get 0x0A
+	0228:	local.get 0x0A
+	0230:	i32.const 0x00000000
+	0235:	struct.get
+	0236:	i32.const 0x00100000
+	0241:	i32.add
+	0242:	error.new
+	0243:	throw
 	; @b13
-	L0268:
-	0268:	const.get 0x0015
-	0271:	i32.const 0x00000001
-	0276:	array.new 0x0001
-	0279:	local.set 0x01
-	0281:	struct.new_default 0x0003
-	0284:	dup
-	0285:	i32.const 0x00000000
-	0290:	i32.const 0x00000004
-	0295:	struct.set
-	0296:	dup
-	0297:	i32.const 0x00000002
-	0302:	ref.null
-	0303:	struct.set
-	0304:	dup
-	0305:	i32.const 0x00000003
-	0310:	ref.null
-	0311:	struct.set
-	0312:	dup
-	0313:	i32.const 0x00000005
-	0318:	ref.null
-	0319:	struct.set
-	0320:	local.get 0x01
-	0322:	local.set 0x0B
-	0324:	dup
-	0325:	i32.const 0x00000001
-	0330:	local.get 0x0B
-	0332:	struct.set
-	0333:	local.set 0x0A
-	0335:	local.get 0x0A
-	0337:	local.get 0x0A
-	0339:	i32.const 0x00000000
-	0344:	struct.get
-	0345:	i32.const 0x00100000
-	0350:	i32.add
-	0351:	error.new
-	0352:	throw
+	L0244:
+	0244:	const.get 0x0015
+	0247:	i32.const 0x00000001
+	0252:	array.new 0x0001
+	0255:	local.set 0x01
+	0257:	struct.new_default 0x0003
+	0260:	dup
+	0261:	i32.const 0x00000000
+	0266:	i32.const 0x00000004
+	0271:	struct.set
+	0272:	local.get 0x01
+	0274:	local.set 0x0B
+	0276:	dup
+	0277:	i32.const 0x00000001
+	0282:	local.get 0x0B
+	0284:	struct.set
+	0285:	local.set 0x0A
+	0287:	local.get 0x0A
+	0289:	local.get 0x0A
+	0291:	i32.const 0x00000000
+	0296:	struct.get
+	0297:	i32.const 0x00100000
+	0302:	i32.add
+	0303:	error.new
+	0304:	throw
 	; @b14
 	; @b15
-	L0353:
-	0353:	local.get 0x04
-	0355:	i32.eqz
-	0356:	br_if L0362
+	L0305:
+	0305:	local.get 0x04
+	0307:	i32.eqz
+	0308:	br_if L0314
 	; @b16
-	0359:	local.get 0x05
-	0361:	return
+	0311:	local.get 0x05
+	0313:	return
 	; @b17
-	L0362:
-	0362:	struct.new_default 0x0003
-	0365:	dup
-	0366:	i32.const 0x00000000
-	0371:	i32.const 0x00000003
-	0376:	struct.set
-	0377:	dup
-	0378:	i32.const 0x00000002
-	0383:	ref.null
-	0384:	struct.set
-	0385:	dup
-	0386:	i32.const 0x00000003
-	0391:	ref.null
-	0392:	struct.set
-	0393:	dup
-	0394:	i32.const 0x00000005
-	0399:	ref.null
-	0400:	struct.set
-	0401:	const.get 0x0014
-	0404:	i32.const 0x00000001
-	0409:	array.new 0x0001
-	0412:	local.set 0x0B
-	0414:	dup
-	0415:	i32.const 0x00000001
-	0420:	local.get 0x0B
-	0422:	struct.set
-	0423:	local.set 0x0A
-	0425:	local.get 0x0A
-	0427:	local.get 0x0A
-	0429:	i32.const 0x00000000
-	0434:	struct.get
-	0435:	i32.const 0x00100000
-	0440:	i32.add
-	0441:	error.new
-	0442:	throw
-	L0443:
-	0443:	local.get 0x06
-	0445:	local.get 0x05
-	0447:	const.get 0x0016
-	0450:	call
-	0451:	br L0181
+	L0314:
+	0314:	struct.new_default 0x0003
+	0317:	dup
+	0318:	i32.const 0x00000000
+	0323:	i32.const 0x00000003
+	0328:	struct.set
+	0329:	const.get 0x0014
+	0332:	i32.const 0x00000001
+	0337:	array.new 0x0001
+	0340:	local.set 0x0B
+	0342:	dup
+	0343:	i32.const 0x00000001
+	0348:	local.get 0x0B
+	0350:	struct.set
+	0351:	local.set 0x0A
+	0353:	local.get 0x0A
+	0355:	local.get 0x0A
+	0357:	i32.const 0x00000000
+	0362:	struct.get
+	0363:	i32.const 0x00100000
+	0368:	i32.add
+	0369:	error.new
+	0370:	throw
+	L0371:
+	0371:	local.get 0x06
+	0373:	local.get 0x05
+	0375:	const.get 0x0016
+	0378:	call
+	0379:	br L0181
 0016:	func(f64) any
 	name "spry.math.floor"
 	0000:	unreachable

@@ -3,7 +3,7 @@ module github.com/siyul-park/spry/benchmarks
 go 1.26.2
 
 require (
-	github.com/siyul-park/minivm v0.0.0-20261128130836-dc310dc2cba1
+	github.com/siyul-park/minivm v0.0.0-20261129133055-4de67f5250db
 	github.com/siyul-park/spry v0.0.0
 	github.com/stretchr/testify v1.12.1
 )

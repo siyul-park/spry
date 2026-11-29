@@ -118,15 +118,15 @@ L0158:
 	position ip=245 source=27
 	position ip=252 source=28
 	position ip=265 source=29
-	position ip=319 source=30
-	position ip=323 source=31
-	position ip=333 source=32
-	position ip=347 source=33
-	position ip=351 source=34
-	position ip=361 source=35
-	position ip=379 source=36
-	position ip=418 source=15
-	position ip=492 source=20
+	position ip=295 source=30
+	position ip=299 source=31
+	position ip=309 source=32
+	position ip=323 source=33
+	position ip=327 source=34
+	position ip=337 source=35
+	position ip=355 source=36
+	position ip=394 source=15
+	position ip=468 source=20
 	any
 	any
 	i1
@@ -138,14 +138,14 @@ L0158:
 	i32
 	any
 	[]any
-	; handler start=0 end=96 catch=418 depth=13
-	; handler start=423 end=492 catch=418 depth=13
+	; handler start=0 end=96 catch=394 depth=13
+	; handler start=399 end=468 catch=394 depth=13
 	; exceptions.py:11
 	0000:	local.get 0x00
 	0002:	local.get 0x01
 	0004:	ref.test 0x0001
 	0007:	i32.eqz
-	0008:	br_if L0423
+	0008:	br_if L0399
 	0011:	local.get 0x01
 	0013:	ref.cast 0x0001
 	0016:	local.set 0x09
@@ -206,12 +206,12 @@ L0158:
 	0149:	local.get 0x02
 	0151:	ref.test 0x0001
 	0154:	i32.eqz
-	0155:	br_if L0493
+	0155:	br_if L0469
 	0158:	local.get 0x02
 	0160:	ref.cast 0x0001
 	0163:	i64.const 0x0000000000000001
 	0172:	i64.add_ovf_s
-	0173:	br_if L0492
+	0173:	br_if L0468
 	L0176:
 	0176:	local.set 0x02
 	0178:	local.get 0x02
@@ -248,7 +248,7 @@ L0158:
 	0237:	local.set 0x04
 	0239:	local.get 0x04
 	0241:	i32.eqz
-	0242:	br_if L0379
+	0242:	br_if L0355
 	0245:	local.get 0x03
 	0247:	ref.cast 0x0002
 	0250:	local.set 0x06
@@ -262,104 +262,92 @@ L0158:
 	0269:	i32.const 0x00000000
 	0274:	i32.const 0x00000006
 	0279:	struct.set
-	0280:	dup
-	0281:	i32.const 0x00000002
-	0286:	ref.null
-	0287:	struct.set
-	0288:	dup
-	0289:	i32.const 0x00000003
-	0294:	ref.null
-	0295:	struct.set
-	0296:	dup
-	0297:	i32.const 0x00000005
-	0302:	ref.null
-	0303:	struct.set
-	0304:	local.get 0x07
-	0306:	local.set 0x0C
-	0308:	dup
-	0309:	i32.const 0x00000001
-	0314:	local.get 0x0C
-	0316:	struct.set
-	0317:	local.set 0x08
-	0319:	local.get 0x06
-	0321:	local.set 0x02
-	0323:	local.get 0x08
-	0325:	i32.const 0x00000002
-	0330:	local.get 0x02
-	0332:	struct.set
-	0333:	local.get 0x08
-	0335:	i32.const 0x00000004
-	0340:	i32.const 0x00000000
-	0345:	i32.eqz
-	0346:	struct.set
-	0347:	local.get 0x03
-	0349:	local.set 0x02
-	0351:	local.get 0x08
-	0353:	i32.const 0x00000003
-	0358:	local.get 0x02
-	0360:	struct.set
-	0361:	local.get 0x08
-	0363:	local.get 0x08
-	0365:	i32.const 0x00000000
-	0370:	struct.get
-	0371:	i32.const 0x00100000
-	0376:	i32.add
-	0377:	error.new
-	0378:	throw
-	L0379:
-	0379:	local.get 0x03
-	0381:	ref.cast 0x0002
-	0384:	i32.const 0x00000005
-	0389:	struct.get
-	0390:	dup
-	0391:	ref.is_null
-	0392:	br_if L0396
-	0395:	throw
-	L0396:
-	0396:	drop
-	0397:	local.get 0x03
-	0399:	local.get 0x03
-	0401:	ref.cast 0x0002
-	0404:	i32.const 0x00000000
-	0409:	struct.get
-	0410:	i32.const 0x00100000
-	0415:	i32.add
-	0416:	error.new
-	0417:	throw
+	0280:	local.get 0x07
+	0282:	local.set 0x0C
+	0284:	dup
+	0285:	i32.const 0x00000001
+	0290:	local.get 0x0C
+	0292:	struct.set
+	0293:	local.set 0x08
+	0295:	local.get 0x06
+	0297:	local.set 0x02
+	0299:	local.get 0x08
+	0301:	i32.const 0x00000002
+	0306:	local.get 0x02
+	0308:	struct.set
+	0309:	local.get 0x08
+	0311:	i32.const 0x00000004
+	0316:	i32.const 0x00000000
+	0321:	i32.eqz
+	0322:	struct.set
+	0323:	local.get 0x03
+	0325:	local.set 0x02
+	0327:	local.get 0x08
+	0329:	i32.const 0x00000003
+	0334:	local.get 0x02
+	0336:	struct.set
+	0337:	local.get 0x08
+	0339:	local.get 0x08
+	0341:	i32.const 0x00000000
+	0346:	struct.get
+	0347:	i32.const 0x00100000
+	0352:	i32.add
+	0353:	error.new
+	0354:	throw
+	L0355:
+	0355:	local.get 0x03
+	0357:	ref.cast 0x0002
+	0360:	i32.const 0x00000005
+	0365:	struct.get
+	0366:	dup
+	0367:	ref.is_null
+	0368:	br_if L0372
+	0371:	throw
+	L0372:
+	0372:	drop
+	0373:	local.get 0x03
+	0375:	local.get 0x03
+	0377:	ref.cast 0x0002
+	0380:	i32.const 0x00000000
+	0385:	struct.get
+	0386:	i32.const 0x00100000
+	0391:	i32.add
+	0392:	error.new
+	0393:	throw
 	; exceptions.py:11
-	0418:	local.set 0x0B
-	0420:	br L0096
-	L0423:
-	0423:	local.get 0x01
-	0425:	const.get 0x000D
-	0428:	call
-	0429:	ref.cast 0x0001
-	0432:	local.set 0x09
-	0434:	i64.const 0x000000007FFFFFFF
-	0443:	local.get 0x09
+	0394:	local.set 0x0B
+	0396:	br L0096
+	L0399:
+	0399:	local.get 0x01
+	0401:	const.get 0x000D
+	0404:	call
+	0405:	ref.cast 0x0001
+	0408:	local.set 0x09
+	0410:	i64.const 0x000000007FFFFFFF
+	0419:	local.get 0x09
+	0421:	local.get 0x09
+	0423:	i64.const 0x000000007FFFFFFF
+	0432:	i64.gt_s
+	0433:	select
+	0434:	local.set 0x09
+	0436:	i64.const 0xFFFFFFFF80000000
 	0445:	local.get 0x09
-	0447:	i64.const 0x000000007FFFFFFF
-	0456:	i64.gt_s
-	0457:	select
-	0458:	local.set 0x09
-	0460:	i64.const 0xFFFFFFFF80000000
-	0469:	local.get 0x09
-	0471:	local.get 0x09
-	0473:	i64.const 0xFFFFFFFF80000000
-	0482:	i64.lt_s
-	0483:	select
-	0484:	local.set 0x09
-	0486:	local.get 0x09
-	0488:	i64.to_i32
-	0489:	br L0073
-	L0492:
-	0492:	drop
-	L0493:
-	0493:	local.get 0x02
-	0495:	i64.const 0x0000000000000001
-	0504:	const.get 0x0009
-	0507:	call
-	0508:	br L0176
+	0447:	local.get 0x09
+	0449:	i64.const 0xFFFFFFFF80000000
+	0458:	i64.lt_s
+	0459:	select
+	0460:	local.set 0x09
+	0462:	local.get 0x09
+	0464:	i64.to_i32
+	0465:	br L0073
+	L0468:
+	0468:	drop
+	L0469:
+	0469:	local.get 0x02
+	0471:	i64.const 0x0000000000000001
+	0480:	const.get 0x0009
+	0483:	call
+	0484:	br L0176
 0004:	func(any) any
 	name "__main__.cleanup"
 	position ip=0 source=45
@@ -463,71 +451,59 @@ L0158:
 	position ip=0 source=38
 	position ip=24 source=37
 	position ip=28 source=39
-	position ip=69 source=40
-	position ip=82 source=41
-	position ip=92 source=42
-	position ip=110 source=44
-	position ip=113 source=38
+	position ip=45 source=40
+	position ip=58 source=41
+	position ip=68 source=42
+	position ip=86 source=44
+	position ip=89 source=38
 	struct {i32; any; any; any; i1; any}
 	[]any
 	; exceptions.py:19
 	0000:	local.get 0x00
 	0002:	ref.test 0x0001
 	0005:	i32.eqz
-	0006:	br_if L0113
+	0006:	br_if L0089
 	0009:	local.get 0x00
 	0011:	ref.cast 0x0001
 	0014:	i64.const 0x0000000000000002
 	0023:	i64.gt_s
 	L0024:
 	0024:	i32.eqz
-	0025:	br_if L0110
+	0025:	br_if L0086
 	; exceptions.py:20
 	0028:	struct.new_default 0x0002
 	0031:	dup
 	0032:	i32.const 0x00000000
 	0037:	i32.const 0x00000002
 	0042:	struct.set
-	0043:	dup
-	0044:	i32.const 0x00000002
-	0049:	ref.null
-	0050:	struct.set
-	0051:	dup
-	0052:	i32.const 0x00000003
-	0057:	ref.null
-	0058:	struct.set
-	0059:	dup
-	0060:	i32.const 0x00000005
-	0065:	ref.null
-	0066:	struct.set
-	0067:	local.set 0x01
-	0069:	const.get 0x000E
-	0072:	i32.const 0x00000001
-	0077:	array.new 0x0000
-	0080:	local.set 0x02
-	0082:	local.get 0x01
-	0084:	i32.const 0x00000001
-	0089:	local.get 0x02
-	0091:	struct.set
-	0092:	local.get 0x01
-	0094:	local.get 0x01
-	0096:	i32.const 0x00000000
-	0101:	struct.get
-	0102:	i32.const 0x00100000
-	0107:	i32.add
-	0108:	error.new
-	0109:	throw
+	0043:	local.set 0x01
+	0045:	const.get 0x000E
+	0048:	i32.const 0x00000001
+	0053:	array.new 0x0000
+	0056:	local.set 0x02
+	0058:	local.get 0x01
+	0060:	i32.const 0x00000001
+	0065:	local.get 0x02
+	0067:	struct.set
+	0068:	local.get 0x01
+	0070:	local.get 0x01
+	0072:	i32.const 0x00000000
+	0077:	struct.get
+	0078:	i32.const 0x00100000
+	0083:	i32.add
+	0084:	error.new
+	0085:	throw
 	; exceptions.py:21
-	L0110:
-	0110:	local.get 0x00
-	0112:	return
+	L0086:
+	0086:	local.get 0x00
+	0088:	return
 	; exceptions.py:19
-	L0113:
-	0113:	local.get 0x00
-	0115:	i64.const 0x0000000000000002
-	0124:	const.get 0x000F
-	0127:	call
-	0128:	br L0024
+	L0089:
+	0089:	local.get 0x00
+	0091:	i64.const 0x0000000000000002
+	0100:	const.get 0x000F
+	0103:	call
+	0104:	br L0024
 0017:	string "done\n"
 .types
 0000:	[]any

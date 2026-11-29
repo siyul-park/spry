@@ -174,10 +174,10 @@ L0214:
 	position ip=0 source=45
 	position ip=8 source=46
 	position ip=15 source=47
-	position ip=22 source=50
-	position ip=29 source=51
-	position ip=35 source=48
-	position ip=43 source=53
+	position ip=24 source=50
+	position ip=31 source=51
+	position ip=37 source=48
+	position ip=45 source=53
 	any
 	i1
 	i32
@@ -190,24 +190,24 @@ L0214:
 	0009:	const.get 0x0009
 	0012:	call
 	0013:	local.tee 0x02
-	0015:	const.get 0x0011
-	0018:	i32.ne
-	0019:	br_if L0035
-	0022:	i32.const 0xFFFFFFFF
-	0027:	local.tee 0x03
+	0015:	i32.const 0x00000000
+	0020:	i32.ne
+	0021:	br_if L0037
+	0024:	i32.const 0xFFFFFFFF
+	0029:	local.tee 0x03
 	; generators.py:0
-	0029:	i32.to_i64_s
-	0030:	local.set 0x01
-	0032:	br L0043
+	0031:	i32.to_i64_s
+	0032:	local.set 0x01
+	0034:	br L0045
 	; generators.py:24
-	L0035:
-	0035:	local.get 0x01
-	0037:	const.get 0x000A
-	0040:	call
-	0041:	local.set 0x01
-	L0043:
-	0043:	local.get 0x01
-	0045:	return
+	L0037:
+	0037:	local.get 0x01
+	0039:	const.get 0x000A
+	0042:	call
+	0043:	local.set 0x01
+	L0045:
+	0045:	local.get 0x01
+	0047:	return
 0004:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable
@@ -420,7 +420,6 @@ L0214:
 0016:	func(any, any) any
 	name "spry.int.mul"
 	0000:	unreachable
-0017:	i1 false
 .types
 0000:	[]any
 0001:	i64

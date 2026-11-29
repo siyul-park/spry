@@ -55,7 +55,7 @@ func newClassTable(classes []*ssa.Class) *classTable {
 	return t
 }
 
-// alloc lowers alloc @C: a zeroed struct whose header holds the class ID.
+// alloc lowers alloc @C: a default struct whose header holds the class ID.
 func (l *lowerer) alloc(in *ssa.Instr) {
 	if in.Class.Extern {
 		l.unsupported(in, "an instance of the builtin class "+in.Class.Name)
@@ -69,7 +69,6 @@ func (l *lowerer) alloc(in *ssa.Instr) {
 	l.emit(instr.I32_CONST, 0)
 	l.emit(instr.I32_CONST, uint64(l.classIDOf(in.Class)))
 	l.emit(instr.STRUCT_SET)
-	l.nullExceptionFields(in.Class)
 }
 
 func (l *lowerer) loadField(in *ssa.Instr) {

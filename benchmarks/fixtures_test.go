@@ -10,7 +10,7 @@ import (
 func TestFixtures(t *testing.T) {
 	all, err := Fixtures()
 	require.NoError(t, err)
-	require.Len(t, all, 32)
+	require.Len(t, all, 33)
 	for _, f := range all {
 		require.Contains(t, f.Source, "def run(", f.Name)
 		require.Contains(t, f.MVM, ".code", f.Name)

@@ -925,39 +925,37 @@ def __mind__(iterable, default):
     return best
 
 
-# The best item and its key are one-item lists, so that the loop has no name
-# that may be unbound while it calls key (minivm's optimizer fails on that), and
 # key runs once per item.
 def __minkey__(iterable, key):
-    best = []
-    kbest = []
+    first = True
     for item in iterable:
         k = key(item)
-        if not best:
-            best.append(item)
-            kbest.append(k)
-        elif k < kbest[0]:
-            best[0] = item
-            kbest[0] = k
-    if not best:
+        if first:
+            best = item
+            kbest = k
+            first = False
+        elif k < kbest:
+            best = item
+            kbest = k
+    if first:
         raise ValueError("min() iterable argument is empty")
-    return best[0]
+    return best
 
 
 def __minkd__(iterable, key, default):
-    best = []
-    kbest = []
+    first = True
     for item in iterable:
         k = key(item)
-        if not best:
-            best.append(item)
-            kbest.append(k)
-        elif k < kbest[0]:
-            best[0] = item
-            kbest[0] = k
-    if not best:
+        if first:
+            best = item
+            kbest = k
+            first = False
+        elif k < kbest:
+            best = item
+            kbest = k
+    if first:
         return default
-    return best[0]
+    return best
 
 
 def __min2__(a, b):
@@ -1025,39 +1023,37 @@ def __maxd__(iterable, default):
     return best
 
 
-# The best item and its key are one-item lists, so that the loop has no name
-# that may be unbound while it calls key (minivm's optimizer fails on that), and
 # key runs once per item.
 def __maxkey__(iterable, key):
-    best = []
-    kbest = []
+    first = True
     for item in iterable:
         k = key(item)
-        if not best:
-            best.append(item)
-            kbest.append(k)
-        elif k > kbest[0]:
-            best[0] = item
-            kbest[0] = k
-    if not best:
+        if first:
+            best = item
+            kbest = k
+            first = False
+        elif k > kbest:
+            best = item
+            kbest = k
+    if first:
         raise ValueError("max() iterable argument is empty")
-    return best[0]
+    return best
 
 
 def __maxkd__(iterable, key, default):
-    best = []
-    kbest = []
+    first = True
     for item in iterable:
         k = key(item)
-        if not best:
-            best.append(item)
-            kbest.append(k)
-        elif k > kbest[0]:
-            best[0] = item
-            kbest[0] = k
-    if not best:
+        if first:
+            best = item
+            kbest = k
+            first = False
+        elif k > kbest:
+            best = item
+            kbest = k
+    if first:
         return default
-    return best[0]
+    return best
 
 
 def __max2__(a, b):

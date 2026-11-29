@@ -107,41 +107,6 @@ func render(stdout, stderr string, code int) string {
 	return stdout + "exit: " + strconv.Itoa(code) + "\n" + carets.ReplaceAllString(stderr, "")
 }
 
-// stripComments removes the `;` comments from minivm text. A comment starts at
-// a `;` that begins the line or follows white space, outside a quoted string;
-// the `;` that separates the fields of a struct type follows a type and stays.
-//
-// minivm's text format has no comments yet (minivm#379), so a reader of spry's
-// .mvm files strips them before program.Parse. Delete this function when that
-// lands.
-func stripComments(text string) string {
-	var out strings.Builder
-	for _, line := range strings.Split(text, "\n") {
-		quoted, escaped := false, false
-		cut := len(line)
-		for i := 0; i < len(line); i++ {
-			c := line[i]
-			switch {
-			case escaped:
-				escaped = false
-			case quoted && c == '\\':
-				escaped = true
-			case c == '"':
-				quoted = !quoted
-			case c == ';' && !quoted && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t'):
-				cut = i
-			}
-			if cut != len(line) {
-				break
-			}
-		}
-		if rest := strings.TrimRight(line[:cut], " \t"); rest != "" {
-			out.WriteString(rest + "\n")
-		}
-	}
-	return out.String()
-}
-
 // diff lists the mnemonics whose count differs, as `op got/want`.
 func (o opcodes) diff(want opcodes) string {
 	a, b := o.count(), want.count()
@@ -795,14 +760,6 @@ func TestReferenceStructure(t *testing.T) {
 	}
 }
 
-func TestStripComments(t *testing.T) {
-	text := "; head\n.code\n    nop  ; trailing\n0000:\tstring \"a ; b\\\" ; c\" ; tail\nstruct {a: i32; b: i32}\n"
-
-	got := stripComments(text)
-
-	require.Equal(t, ".code\n    nop\n0000:\tstring \"a ; b\\\" ; c\"\nstruct {a: i32; b: i32}\n", got)
-}
-
 // asm0 is the O0 listing of src.
 func asm0(t *testing.T, src string) string {
 	t.Helper()
@@ -903,10 +860,10 @@ func referenceKernel(tb testing.TB, name string) *interp.Program {
 	return referenceProgram(tb, parseMVM(tb, name+".mvm", readFile(tb, name+".mvm")), name+".py")
 }
 
-// parseMVM parses and verifies minivm text after stripping its comments.
+// parseMVM parses and verifies minivm text, comments included.
 func parseMVM(tb testing.TB, name, text string) *program.Program {
 	tb.Helper()
-	p, err := program.Parse(strings.NewReader(stripComments(text)))
+	p, err := program.Parse(strings.NewReader(text))
 	require.NoError(tb, err, name)
 	require.NoError(tb, program.Verify(p), name)
 	return p

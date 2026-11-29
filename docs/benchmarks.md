@@ -32,7 +32,7 @@ make fixtures     # re-vendor the kernels from the minivm commit pinned in go.mo
 
 ## Fixtures
 
-`benchmarks/fixtures/` holds `<kernel>.py`, `<kernel>.mvm` and `<kernel>.expected` for 32 kernels. They are copies of minivm's `benchmarks/fixtures` at the commit in `fixtures/SOURCE`; `<kernel>.expected` is regenerated from CPython by `make fixtures`. `host-call` is not vendored: its `.py` calls a host function only minivm provides. Nothing downloads during tests or `make bench`.
+`benchmarks/fixtures/` holds `<kernel>.py`, `<kernel>.mvm` and `<kernel>.expected` for 33 kernels. They are copies of minivm's `benchmarks/fixtures` at the commit in `fixtures/SOURCE`; `<kernel>.expected` is regenerated from CPython by `make fixtures`. `host-call` is not vendored: its `.py` calls a host function only minivm provides. Nothing downloads during tests or `make bench`.
 
 `BenchmarkReference` and `TestReferenceJIT` in `compiler/` time the codegen goldens against their reference programs (ADR 0004); they are not part of `make bench`.
 
@@ -40,48 +40,49 @@ make fixtures     # re-vendor the kernels from the minivm commit pinned in go.mo
 
 <!-- BEGIN GENERATED results -->
 
-- Date: 2026-11-29 17:58 UTC
-- Commit: a9dcf09
+- Date: 2026-11-29 18:09 UTC
+- Commit: 81fdb4f
 - System: darwin/arm64
 - CPU: Apple M4 Pro (12 threads)
 - Go: go1.26.2
-- Runners: cpython Python 3.14.10, spry workspace, minivm v0.0.0-20261128130836-dc310dc2cba1
+- Runners: cpython Python 3.14.10, spry workspace, minivm v0.0.0-20261129133055-4de67f5250db
 
 | kernel                     | CPython µs | spry µs (threaded) | spry µs (jit) | minivm µs (threaded) | minivm µs (jit) | spry÷CPython | spry÷minivm | status                                   |
 | -------------------------- | ---------: | -----------------: | ------------: | -------------------: | --------------: | -----------: | ----------: | ---------------------------------------- |
-| allocation-graph           |       2.69 |               9.71 |          20.1 |                 9.04 |            12.2 |        3.62× |       1.07× | ok                                       |
-| binary-trees               |        789 |                  - |             - |                  894 |            1347 |            - |           - | spry: GEN: type none                     |
-| branch-tree                |       4.52 |               11.4 |          34.6 |                 0.58 |            92.0 |        2.52× |      19.48× | ok                                       |
-| closure-counter            |       3.52 |               18.7 |          35.3 |                 2.42 |            13.4 |        5.30× |       7.72× | ok                                       |
-| coroutine-gen              |       28.8 |                119 |           181 |                 31.8 |            52.3 |        4.14× |       3.76× | ok                                       |
-| fannkuch                   |        281 |               2459 |          2653 |                  371 |             487 |        8.74× |       6.63× | ok                                       |
-| fnv1a64                    |       64.0 |                726 |           782 |                 45.2 |            65.0 |       11.35× |      16.05× | ok                                       |
-| i64-wide-fib               |      15310 |             168533 |        167173 |                 9227 |             969 |       10.92× |     172.51× | ok                                       |
-| indirect-recursive-fib     |        343 |                  - |             - |                  452 |             652 |            - |           - | spry: GEN: unbox to func(int,any) -> int |
-| iterative-fib              |       0.32 |               1.92 |          11.8 |                 0.46 |            5.42 |        5.99× |       4.18× | ok                                       |
-| mandelbrot                 |        180 |                191 |           270 |                  130 |             185 |        1.06× |       1.47× | ok                                       |
-| map-churn                  |       2029 |               4957 |          5132 |                 1323 |            1346 |        2.44× |       3.75× | ok                                       |
-| map-iter                   |        633 |               5014 |          5175 |                 1413 |            1522 |        7.92× |       3.55× | ok                                       |
-| map-ops                    |       51.8 |                  - |             - |                 34.2 |            61.6 |            - |           - | spry: GEN: identity of any               |
-| map-string                 |       1860 |               6400 |          6581 |                 3839 |            5024 |        3.44× |       1.67× | ok                                       |
-| mat-mul                    |        189 |               1502 |          1632 |                  161 |             229 |        7.96× |       9.34× | ok                                       |
-| n-body                     |        268 |               1849 |          2377 |                  287 |             388 |        6.90× |       6.45× | ok                                       |
-| n-queens                   |        146 |               1520 |          1593 |                  148 |             193 |       10.43× |      10.25× | ok                                       |
-| naive-checksum             |        282 |                256 |           308 |                  124 |             151 |        0.91× |       2.07× | ok                                       |
-| permutation-flips          |       32.7 |                129 |           179 |                 54.1 |            74.4 |        3.93× |       2.38× | ok                                       |
-| recursive-fib-20           |        306 |               2006 |          2099 |                  287 |             352 |        6.55× |       6.99× | ok                                       |
-| recursive-fib-35           |     419139 |            2806970 |       2812263 |               425262 |           35238 |        6.70× |      79.66× | ok                                       |
-| sieve                      |       8.70 |               66.1 |           114 |                 6.54 |            19.0 |        7.60× |      10.11× | ok                                       |
-| sort-stress                |        191 |               2813 |          2936 |                  187 |             242 |       14.71× |      15.03× | ok                                       |
-| spectral-norm              |        410 |               2201 |          2479 |                  264 |             404 |        5.36× |       8.35× | ok                                       |
-| string-build               |        269 |               1475 |          1582 |                  360 |             435 |        5.48× |       4.09× | ok                                       |
-| string-compare             |        205 |               1171 |          1252 |                  490 |             736 |        5.72× |       2.39× | ok                                       |
-| struct-tree-walk           |       95.3 |                425 |           578 |                  196 |             269 |        4.46× |       2.17× | ok                                       |
-| tail-ping-pong             |       15.1 |               30.2 |          51.3 |                 10.0 |            15.3 |        2.00× |       3.00× | ok                                       |
-| tail-sum                   |       14.8 |               30.2 |          50.7 |                 16.5 |            14.7 |        2.05× |       2.06× | ok                                       |
-| typed-array-sum            |       2.13 |               9.54 |          24.0 |                 2.88 |            7.04 |        4.49× |       3.32× | ok                                       |
-| xorshift-i64               |       53.7 |                898 |           916 |                 43.8 |            64.1 |       16.71× |      20.52× | ok                                       |
-| geomean (29 of 32 kernels) |        105 |                526 |           726 |                  104 |             161 |        5.02× |       5.95× |                                          |
+| allocation-graph           |       2.74 |               11.2 |          25.8 |                 8.38 |            12.8 |        4.11× |       1.34× | ok                                       |
+| binary-trees               |        850 |                  - |             - |                  915 |            1244 |            - |           - | spry: GEN: type none                     |
+| branch-tree                |       4.41 |               10.6 |          36.8 |                 0.50 |            92.0 |        2.40× |      21.17× | ok                                       |
+| checked-sum                |       2987 |               6762 |          1744 |                 2663 |             355 |        0.58× |       4.91× | ok                                       |
+| closure-counter            |       3.48 |               18.1 |          41.6 |                 2.38 |            13.3 |        5.21× |       7.63× | ok                                       |
+| coroutine-gen              |       28.6 |                119 |           175 |                 31.2 |            50.5 |        4.15× |       3.80× | ok                                       |
+| fannkuch                   |        276 |               2472 |          2568 |                  387 |             487 |        8.96× |       6.39× | ok                                       |
+| fnv1a64                    |       64.3 |                701 |           776 |                 46.5 |            63.8 |       10.90× |      15.08× | ok                                       |
+| i64-wide-fib               |      14964 |             166229 |        166620 |                 9222 |            1338 |       11.11× |     124.25× | ok                                       |
+| indirect-recursive-fib     |        345 |                  - |             - |                  469 |             633 |            - |           - | spry: GEN: unbox to func(int,any) -> int |
+| iterative-fib              |       0.31 |               1.75 |          12.4 |                 0.50 |            5.12 |        5.57× |       3.50× | ok                                       |
+| mandelbrot                 |        182 |                189 |           267 |                  134 |             180 |        1.04× |       1.41× | ok                                       |
+| map-churn                  |       2061 |               4953 |          5040 |                 1272 |            1390 |        2.40× |       3.89× | ok                                       |
+| map-iter                   |        640 |               4958 |          5137 |                 1356 |            1708 |        7.75× |       3.66× | ok                                       |
+| map-ops                    |       51.2 |                118 |           173 |                 34.5 |            62.4 |        2.30× |       3.42× | ok                                       |
+| map-string                 |       1890 |               6259 |          6346 |                 3768 |            4441 |        3.31× |       1.66× | ok                                       |
+| mat-mul                    |        193 |               1514 |          1622 |                  158 |             267 |        7.85× |       9.60× | ok                                       |
+| n-body                     |        267 |               1851 |          2416 |                  304 |             390 |        6.92× |       6.09× | ok                                       |
+| n-queens                   |        149 |               1464 |          1547 |                  148 |             204 |        9.82× |       9.91× | ok                                       |
+| naive-checksum             |        288 |                256 |           306 |                  114 |             150 |        0.89× |       2.24× | ok                                       |
+| permutation-flips          |       32.4 |                134 |           179 |                 50.1 |            74.8 |        4.15× |       2.68× | ok                                       |
+| recursive-fib-20           |        306 |               1961 |          2050 |                  292 |             372 |        6.41× |       6.72× | ok                                       |
+| recursive-fib-35           |     421767 |            2801485 |       2824772 |               414511 |           35231 |        6.64× |      79.52× | ok                                       |
+| sieve                      |       8.73 |               73.2 |           116 |                 7.50 |            17.8 |        8.38× |       9.76× | ok                                       |
+| sort-stress                |        191 |               2914 |          3055 |                  193 |             256 |       15.25× |      15.09× | ok                                       |
+| spectral-norm              |        392 |               2200 |          2655 |                  254 |             383 |        5.61× |       8.66× | ok                                       |
+| string-build               |        281 |               1479 |          1831 |                  341 |             446 |        5.26× |       4.33× | ok                                       |
+| string-compare             |        204 |               1180 |          1227 |                  514 |             618 |        5.79× |       2.29× | ok                                       |
+| struct-tree-walk           |       95.9 |                491 |           582 |                  214 |             312 |        5.13× |       2.30× | ok                                       |
+| tail-ping-pong             |       14.9 |               21.8 |          44.1 |                 10.3 |            16.0 |        1.47× |       2.12× | ok                                       |
+| tail-sum                   |       14.8 |               22.2 |          41.1 |                 10.2 |            14.7 |        1.50× |       2.17× | ok                                       |
+| typed-array-sum            |       2.17 |               8.38 |          20.3 |                 2.83 |            7.75 |        3.86× |       2.96× | ok                                       |
+| xorshift-i64               |       53.2 |                909 |           952 |                 45.0 |            68.5 |       17.10× |      20.18× | ok                                       |
+| geomean (31 of 33 kernels) |        114 |                533 |           715 |                  110 |             164 |        4.48× |       5.71× |                                          |
 
 Times: fastest of 10 runs after 2 warmups, in process, compile time excluded. Ratios: the first group's fastest tier ÷ the other's fastest tier (below 1 is faster); geomean over the kernels where every column ran.
 

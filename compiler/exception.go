@@ -295,7 +295,6 @@ func (l *lowerer) newException(in *ssa.Instr, cls *ssa.Class) {
 	l.emit(instr.I32_CONST, 0)
 	l.emit(instr.I32_CONST, uint64(l.classIDOf(cls)))
 	l.emit(instr.STRUCT_SET)
-	l.nullExceptionFields(cls)
 	args := l.pushArgs(in)
 	l.storeException(cls, "args", func() { l.emit(instr.LOCAL_GET, uint64(args)) })
 	l.storeDerived(in, cls, args)
@@ -404,23 +403,6 @@ func (u *unit) findBase() *ssa.Class {
 func hasField(c *ssa.Class, name string) bool {
 	_, _, ok := fieldIndex(c, name)
 	return ok
-}
-
-// nullExceptionFields sets the fields of a new exception that hold None, which
-// the zeroed struct leaves as a zero word, to a null reference. The struct
-// is on top of the stack and stays.
-func (l *lowerer) nullExceptionFields(cls *ssa.Class) {
-	if !isException(cls) {
-		return
-	}
-	for _, name := range []string{"__cause__", "__context__", "__traceback__"} {
-		if idx, _, ok := fieldIndex(cls, name); ok {
-			l.emit(instr.DUP)
-			l.emit(instr.I32_CONST, uint64(idx))
-			l.emit(instr.REF_NULL)
-			l.emit(instr.STRUCT_SET)
-		}
-	}
 }
 
 // isException reports whether c is a builtin exception class or derives from

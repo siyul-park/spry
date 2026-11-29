@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/siyul-park/minivm/instr"
+	vmtypes "github.com/siyul-park/minivm/types"
 
 	"github.com/siyul-park/spry/ast"
 	"github.com/siyul-park/spry/builtins"
@@ -229,6 +230,9 @@ func (l *lowerer) identity(in *ssa.Instr) {
 	if l.refIdentity(in) {
 		return
 	}
+	if l.anyNullIdentity(in) {
+		return
+	}
 	if staticType(in.Args[0]).Kind != ssa.KindI1 {
 		l.unsupported(in, "identity of "+staticType(in.Args[0]).String())
 	}
@@ -237,6 +241,32 @@ func (l *lowerer) identity(in *ssa.Instr) {
 		op = instr.I32_NE
 	}
 	l.operands(in, op)
+}
+
+// anyNullIdentity lowers is and is not against None when the other operand is
+// an any: REF_IS_NULL is true exactly for the null word, so a boxed int, float
+// or bool is never None. It reports whether it did. Two non-None any operands
+// stay unsupported: minivm defines REF_EQ for references, not for scalar words.
+func (l *lowerer) anyNullIdentity(in *ssa.Instr) bool {
+	a, b := staticType(in.Args[0]), staticType(in.Args[1])
+	var other ssa.Value
+	switch {
+	case b.Kind == ssa.KindNone && a.Kind != ssa.KindNone:
+		other = in.Args[0]
+	case a.Kind == ssa.KindNone && b.Kind != ssa.KindNone:
+		other = in.Args[1]
+	default:
+		return false
+	}
+	if t, err := vmType(staticType(other)); err != nil || t != vmtypes.TypeAny() {
+		return false
+	}
+	l.push(other)
+	l.emit(instr.REF_IS_NULL)
+	if in.Op == ssa.OpIsNot {
+		l.emit(instr.I32_EQZ)
+	}
+	return true
 }
 
 func (l *lowerer) operands(in *ssa.Instr, op instr.Opcode) {

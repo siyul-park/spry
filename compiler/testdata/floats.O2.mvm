@@ -3,40 +3,40 @@
 ; floats.py:0
 0000:	global.get 0x0000
 0003:	local.tee 0x00
-0005:	const.get 0x0009
-0008:	i32.ne
-0009:	br_if L0097
-0012:	const.get 0x000A
-0015:	global.set 0x0000
-0018:	const.get 0x0000
-0021:	global.set 0x0001
-0024:	const.get 0x0001
-0027:	global.set 0x0002
+0005:	i32.const 0x00000000
+0010:	i32.ne
+0011:	br_if L0099
+0014:	const.get 0x0009
+0017:	global.set 0x0000
+0020:	const.get 0x0000
+0023:	global.set 0x0001
+0026:	const.get 0x0001
+0029:	global.set 0x0002
 ; floats.py:13
-0030:	f64.const 0x4000000000000000
-0039:	f64.const 0x4010000000000000
-0048:	const.get 0x0002
-0051:	call
-0052:	local.set 0x01
-0054:	f64.const 0x3FF0000000000000
-0063:	const.get 0x0003
-0066:	call
-0067:	local.set 0x02
-0069:	local.get 0x01
-0071:	const.get 0x0004
-0074:	call
-0075:	const.get 0x0005
-0078:	string.concat
-0079:	local.get 0x02
-0081:	const.get 0x0004
-0084:	call
-0085:	string.concat
-0086:	const.get 0x0006
-0089:	string.concat
-0090:	const.get 0x0007
-0093:	call
-0094:	br L0097
-L0097:
+0032:	f64.const 0x4000000000000000
+0041:	f64.const 0x4010000000000000
+0050:	const.get 0x0002
+0053:	call
+0054:	local.set 0x01
+0056:	f64.const 0x3FF0000000000000
+0065:	const.get 0x0003
+0068:	call
+0069:	local.set 0x02
+0071:	local.get 0x01
+0073:	const.get 0x0004
+0076:	call
+0077:	const.get 0x0005
+0080:	string.concat
+0081:	local.get 0x02
+0083:	const.get 0x0004
+0086:	call
+0087:	string.concat
+0088:	const.get 0x0006
+0091:	string.concat
+0092:	const.get 0x0007
+0095:	call
+0096:	br L0099
+L0099:
 .locals
 0000:	i1
 0001:	f64
@@ -128,15 +128,14 @@ L0097:
 0008:	func(f64, f64) f64
 	name "spry.float.truediv"
 	0000:	unreachable
-0009:	i1 false
-0010:	i1 true
+0009:	i1 true
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2
-0002:	ip=12 source=4
-0003:	ip=18 source=5
-0004:	ip=24 source=6
-0005:	ip=30 source=7
-0006:	ip=54 source=8
-0007:	ip=69 source=9
-0008:	ip=94 source=10
+0002:	ip=14 source=4
+0003:	ip=20 source=5
+0004:	ip=26 source=6
+0005:	ip=32 source=7
+0006:	ip=56 source=8
+0007:	ip=71 source=9
+0008:	ip=96 source=10

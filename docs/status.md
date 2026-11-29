@@ -34,13 +34,8 @@ minivm issues spry waits on (https://github.com/siyul-park/minivm/issues). Maint
 | [#374](https://github.com/siyul-park/minivm/issues/374) | value-keyed maps (tuple, structural keys) | hashed table for tuple and `__eq__` keys |
 | [#377](https://github.com/siyul-park/minivm/issues/377) | branching cast for typed fast paths on `any` | `REF_TEST` + `BR_IF` + `REF_CAST` |
 | [#378](https://github.com/siyul-park/minivm/issues/378) | `REF_CAST` to a scalar gives the scalar kind | typed fast paths over `any` are not compiled by the JIT |
-| [#379](https://github.com/siyul-park/minivm/issues/379) | line comments in the text format | goldens strip comments before parsing |
 | [#380](https://github.com/siyul-park/minivm/issues/380) | map and string iteration without `RESUME` | iterator handles through the resume helper |
-| [#381](https://github.com/siyul-park/minivm/issues/381) | `SSAPass` keeps checked-arithmetic loops fast in the threaded tier | slower threaded loops at O2 |
-| [#386](https://github.com/siyul-park/minivm/issues/386) | `STRUCT_NEW_DEFAULT` makes `any` fields null | explicit `REF_NULL` store per `any` field |
-| [#387](https://github.com/siyul-park/minivm/issues/387) | exact null test on `any` | `is`/`is not` on `any` is `GEN` (map-ops) |
 | [#390](https://github.com/siyul-park/minivm/issues/390) | host-side `Resume` of a coroutine without the codec | builtins over generators compile a guest loop per call site; host builtins reject generators |
-| [#391](https://github.com/siyul-park/minivm/issues/391) | `SimplifyPass` must not panic on verified programs | the prelude avoids a loop with two maybe-unbound locals set after a call (`__minkey__`); user code of that shape crashes at O1+ |
 | [#392](https://github.com/siyul-park/minivm/issues/392) | `ARRAY_APPEND`'s stack effect documented and verified | the compiler drops the array after every append |
 | [#393](https://github.com/siyul-park/minivm/issues/393) | transcendental f64 opcodes or native-callable pure host functions | `math.sin`, `exp`, `log`, `pow`, ... are host calls |
 | [#394](https://github.com/siyul-park/minivm/issues/394) | native `ARRAY_APPEND` under the JIT | list building bridges to Go per element |

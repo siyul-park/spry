@@ -113,6 +113,7 @@ func (l *lowerer) appendItem(in *ssa.Instr) {
 	l.push(in.Args[1])
 	l.emit(instr.I32_CONST, 1)
 	l.emit(instr.ARRAY_APPEND)
+	l.emit(instr.DROP) // ARRAY_APPEND leaves the array on the stack (minivm#392)
 }
 
 func (l *lowerer) length(in *ssa.Instr) {

@@ -121,6 +121,11 @@ The backend (ADR 0013) differs from CPython in these places, which are not bugs:
 - A traceback names a frame by `co_name` (`g`, not `f.<locals>.g`), as CPython.
 - Known gap (ssa builder): a def of a module that runs more than once (in a loop or an `if`) keeps one set of defaults, those of its last run, for its calls; a nested def or a lambda has its defaults per function object (docs/ssa.md).
 - An instance is a key of a dict or set by identity. A class that defines `__eq__` or `__hash__` as the type of keys or items is a `GEN` error (the hashed table, ADR 0013). `repr` of a list, tuple, dict or set that holds instances is a `GEN` error: the host cannot call `__repr__`.
+- `sorted` of floats, ints and strs without `key=` runs in the host as a stable merge sort that compares with `<`; with NaNs in the list the order can differ from CPython's timsort. Other `sorted` calls (a key, instances with `__lt__`) are a compiled merge sort, which has the same difference.
+- `int()` and `float()` of a str accept ASCII digits only; non-ASCII Unicode decimal digits (`int("٣")`) are not parsed.
+- `sum([])` of a `list[float]` prints `0.0`; CPython returns the int `0`.
+- `math.log` of an int beyond the range of float is computed from its top bits, so the last digit can differ from CPython's.
+- Not lowered (a `GEN` error or a type error names them): a mixed int and float list in `max`, `min` or `sum`; list or tuple items in `max`, `min` or `sorted` (the `<` of sequences); a tuple as the `start` of `sum`; `zip` nested inside `enumerate`; `iter()`; a builtin or method passed as `key=` (`key=len`); `sum` of bytes.
 
 ## Related
 

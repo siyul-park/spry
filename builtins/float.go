@@ -3,6 +3,8 @@ package builtins
 import (
 	"math"
 	"math/big"
+	"strconv"
+	"strings"
 
 	"github.com/siyul-park/minivm/interp"
 	"github.com/siyul-park/minivm/types"
@@ -25,6 +27,7 @@ func (r *Runtime) registerFloat() {
 	r.floatBinary("floordiv", floatFloorDiv)
 	r.floatBinary("mod", floatMod)
 	r.floatBinary("pow", floatPow)
+	r.register(modFloat, "parse", Signature{[]string{"str"}, "f64"}, r.floatParse)
 	r.register(modFloat, "toint", Signature{[]string{"f64"}, "int"}, r.floatToInt)
 }
 
@@ -54,6 +57,18 @@ func (r *Runtime) floatToInt(vm *interp.Interpreter, p []types.Boxed) ([]types.B
 	}
 	x, _ := new(big.Float).SetFloat64(math.Trunc(f)).Int(nil)
 	return r.intResult(vm, x)
+}
+
+func (r *Runtime) floatParse(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, err := strOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	f, ok := parseFloat(s)
+	if !ok {
+		return nil, &Raise{"ValueError", "could not convert string to float: " + reprStr(s)}
+	}
+	return []types.Boxed{types.BoxF64(f)}, nil
 }
 
 // floatMod is Python's float %: the result takes the sign of y.
@@ -102,4 +117,42 @@ func floatPow(x, y float64) (float64, error) {
 		return 0, &Raise{"OverflowError", "(34, 'Numerical result out of range')"}
 	}
 	return z, nil
+}
+
+// parseFloat is float(s): whitespace, a sign, decimal digits with single
+// underscores between them, a fraction and exponent, inf, infinity and nan in
+// any case. A hexadecimal float is not accepted, as in Python.
+func parseFloat(s string) (float64, bool) {
+	t := strings.TrimSpace(s)
+	sign := 1.0
+	body := t
+	if body != "" && (body[0] == '+' || body[0] == '-') {
+		if body[0] == '-' {
+			sign = -1
+		}
+		body = body[1:]
+	}
+	switch strings.ToLower(body) {
+	case "nan":
+		return math.NaN(), true
+	case "inf", "infinity":
+		return math.Inf(int(sign)), true
+	}
+	if body == "" || strings.ContainsAny(body, "xXpPnNiI") || body[0] == '_' || body[len(body)-1] == '_' {
+		return 0, false
+	}
+	for i := 1; i < len(body); i++ {
+		if body[i] == '_' && (!isDigit(body[i-1]) || i+1 >= len(body) || !isDigit(body[i+1])) {
+			return 0, false
+		}
+	}
+	f, err := strconv.ParseFloat(strings.ReplaceAll(body, "_", ""), 64)
+	if err != nil && !math.IsInf(f, 0) {
+		return 0, false
+	}
+	return sign * f, true
+}
+
+func isDigit(b byte) bool {
+	return b >= '0' && b <= '9'
 }

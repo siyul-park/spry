@@ -1,0 +1,8 @@
+20 10 [10, 20, 10, 20]
+3 2 [3, 1, 2, 5, 4, 3, 1, 2, 5, 4]
+9 3
+5 7 8
+nan 1.0 nan 1.0 nan 1.0 nan 1.0
+sum() can't sum strings [use ''.join(seq) instead]
+min() iterable argument is empty
+exit: 0

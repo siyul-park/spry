@@ -58,6 +58,7 @@ func (r *Runtime) registerInt() {
 	r.compare("ge", func(c int) bool { return c >= 0 })
 	r.register(modInt, "str", Signature{[]string{"int"}, "str"}, r.toStr)
 	r.register(modInt, "parse", Signature{[]string{"str"}, "int"}, r.parse)
+	r.register(modInt, "parsebase", Signature{[]string{"str", "int"}, "int"}, r.parseBase)
 	r.register(modInt, "hash", intSig, r.hash)
 	r.register(modInt, "tofloat", Signature{[]string{"int"}, "f64"}, r.toFloat)
 	r.register(modInt, "truediv", Signature{[]string{"int", "int"}, "f64"}, r.trueDiv)
@@ -117,6 +118,25 @@ func (r *Runtime) parse(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed,
 	x, ok := parseInt(s)
 	if !ok {
 		return nil, &Raise{"ValueError", "invalid literal for int() with base 10: " + reprStr(s)}
+	}
+	return r.intResult(vm, x)
+}
+
+func (r *Runtime) parseBase(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, err := strOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	b, err := Int(vm, p[1])
+	if err != nil {
+		return nil, err
+	}
+	if !b.IsInt64() || b.Int64() != 0 && (b.Int64() < 2 || b.Int64() > 36) {
+		return nil, &Raise{"ValueError", "int() base must be >= 2 and <= 36, or 0"}
+	}
+	x, ok := parseIntBase(s, int(b.Int64()))
+	if !ok {
+		return nil, &Raise{"ValueError", "invalid literal for int() with base " + b.String() + ": " + reprStr(s)}
 	}
 	return r.intResult(vm, x)
 }
@@ -273,4 +293,40 @@ func parseInt(s string) (*big.Int, bool) {
 		}
 	}
 	return new(big.Int).SetString(sign+t, 10)
+}
+
+// parseIntBase is int(s, base) for a base of 2 to 36, or 0 to read the base
+// from a 0b, 0o or 0x prefix; a prefix that matches base is allowed.
+func parseIntBase(s string, base int) (*big.Int, bool) {
+	t := strings.TrimSpace(s)
+	neg := false
+	if t != "" && (t[0] == '+' || t[0] == '-') {
+		neg, t = t[0] == '-', t[1:]
+	}
+	if len(t) > 1 && t[0] == '0' {
+		prefix := map[byte]int{'b': 2, 'o': 8, 'x': 16}[t[1]|0x20]
+		if prefix != 0 && (base == 0 || base == prefix) {
+			base, t = prefix, t[2:]
+			if t != "" && t[0] == '_' {
+				t = t[1:]
+			}
+		}
+	}
+	if base == 0 {
+		base = 10
+		if len(t) > 1 && t[0] == '0' && strings.Trim(t, "0_") != "" {
+			return nil, false
+		}
+	}
+	if t == "" || t[0] == '_' || t[len(t)-1] == '_' || strings.Contains(t, "__") {
+		return nil, false
+	}
+	x, ok := new(big.Int).SetString(strings.ReplaceAll(t, "_", ""), base)
+	if !ok {
+		return nil, false
+	}
+	if neg {
+		x.Neg(x)
+	}
+	return x, true
 }

@@ -39,7 +39,7 @@ func TestSpry(t *testing.T) {
 }
 
 func TestSpryUnsupported(t *testing.T) {
-	bad := benchmarks.Fixture{Name: "bad", Source: "import math\n\ndef run():\n    return math.sqrt(4.0)\n"}
+	bad := benchmarks.Fixture{Name: "bad", Source: "import math\n\ndef run():\n    return math.gcd(4, 6)\n"}
 	_, err := runner.Spry().Run(context.Background(), bad, "threaded", quick)
 	require.ErrorIs(t, err, runner.ErrUnsupported)
 	require.Contains(t, err.Error(), "GEN")

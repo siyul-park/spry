@@ -2,6 +2,7 @@ package ssa
 
 import (
 	"math/big"
+	"strings"
 
 	"github.com/siyul-park/spry/ast"
 	"github.com/siyul-park/spry/types"
@@ -14,6 +15,16 @@ func (f *fbuild) call(e *ast.Call) Value {
 	}
 	c := f.spec.Calls[e]
 	switch {
+	case c == nil && isNever(f.typeOf(e)):
+		// An argument that never returns (it raises) ends the call: the
+		// arguments before it, and it, still run.
+		for _, a := range e.Args {
+			f.expr(a)
+		}
+		for _, k := range e.Keywords {
+			f.expr(k.Value)
+		}
+		return f.undef(want)
 	case c == nil:
 		return f.undef(want)
 	case c.Kind == types.Dynamic:
@@ -26,6 +37,9 @@ func (f *fbuild) call(e *ast.Call) Value {
 	case f.isUserCall(c) && f.isMethodCall(e):
 		return f.conv(f.methodCall(e, e.Func.(*ast.Attribute), c), want)
 	case c.Target != nil:
+		if v, ok := f.foldCall(e, c); ok {
+			return f.conv(v, want)
+		}
 		return f.conv(f.callUser(e, c), want)
 	case c.Slot == "isinstance":
 		return f.isinstance(e)
@@ -122,6 +136,10 @@ func (f *fbuild) callExtern(e *ast.Call, c *types.Call) Value {
 	if eagerConsumers[c.Func.Name()] {
 		f.eager++
 		defer func() { f.eager-- }()
+	}
+	if c.Func.Module().Name() == "math" && strings.HasPrefix(c.Func.Name(), "log") {
+		f.keepInt = true
+		defer func() { f.keepInt = false }()
 	}
 	args := f.bindArgs(e, params, ptypes, func(i int) Value {
 		return f.defaultArg(c.Func, params[i], ptypes[i])
@@ -227,15 +245,24 @@ func (f *fbuild) bindArgs(e *ast.Call, params []*types.Var, ptypes []Type, dflt 
 	var extra []Value
 	var kwNames []string
 	var kwVals []Value
+	var spread Value
 	next := 0
 	for _, a := range e.Args {
-		v := f.expr(a)
-		for next < len(params) && params[next].ParamKind() > types.PositionalOrKeyword {
-			break
+		if st, ok := a.(*ast.Starred); ok && (next >= len(params) || params[next].ParamKind() > types.PositionalOrKeyword) {
+			if spread == nil {
+				spread = f.val(OpNewList, Type{Kind: KindList, Elems: []Type{tyAny}}, f.convAll(extra, tyAny)...)
+			}
+			f.spreadInto(spread, st)
+			continue
 		}
+		v := f.expr(a)
 		if next < len(params) && params[next].ParamKind() <= types.PositionalOrKeyword {
 			vals[next] = f.conv(v, ptypes[next])
 			next++
+			continue
+		}
+		if spread != nil {
+			f.emit(OpAppend, Type{}, spread, f.conv(v, tyAny))
 			continue
 		}
 		extra = append(extra, v)
@@ -251,6 +278,8 @@ func (f *fbuild) bindArgs(e *ast.Call, params []*types.Var, ptypes []Type, dflt 
 	}
 	for i, p := range params {
 		switch {
+		case p.ParamKind() == types.VarPositional && spread != nil:
+			vals[i] = f.callFn(f.b.helper("tuple", []Type{tyAny}, ptypes[i]), []Value{spread})
 		case p.ParamKind() == types.VarPositional:
 			vals[i] = f.packTuple(extra, ptypes[i])
 		case p.ParamKind() == types.VarKeyword:
@@ -260,6 +289,34 @@ func (f *fbuild) bindArgs(e *ast.Call, params []*types.Var, ptypes []Type, dflt 
 		}
 	}
 	return vals
+}
+
+// spreadInto appends the items of the operand of a starred argument to the
+// list of the variadic arguments, boxed.
+func (f *fbuild) spreadInto(acc Value, st *ast.Starred) {
+	v := f.expr(st.Value)
+	t := TypeOf(v)
+	item := tyAny
+	switch {
+	case t.Nullable:
+		return
+	case t.Kind == KindStr:
+		item = tyStr
+	case t.Kind == KindTuple && !t.Variadic:
+		for i, el := range t.Elems {
+			f.emit(OpAppend, Type{}, acc, f.conv(f.val(OpIndex, el, v, intConst(int64(i))), tyAny))
+		}
+		return
+	case len(t.Elems) == 1 && (t.Kind == KindList || t.Kind == KindSet || t.Kind == KindTuple || t.Kind == KindIter || t.Kind == KindGen):
+		item = t.Elems[0]
+	case t.Kind == KindDict:
+		item = t.Elems[0]
+	default:
+		return
+	}
+	f.forEach(types.Site{Node: st, Kind: types.SiteIter}, types.Site{Node: st, Kind: types.SiteNext}, v, item, func(cur Value) {
+		f.emit(OpAppend, Type{}, acc, f.conv(cur, tyAny))
+	})
 }
 
 func keywordParam(params []*types.Var, name string) int {
@@ -348,12 +405,28 @@ func (f *fbuild) containerCtor(e *ast.Call, name string) Value {
 	if len(e.Keywords) > 0 {
 		return f.dictOfKeywords(e, want)
 	}
+	if len(e.Args) == 1 {
+		if fname, fargs, ok := f.fusedCall(e.Args[0]); ok {
+			pair := f.irType(e.Args[0]).Elems[0]
+			list := f.val(OpNewList, Type{Kind: KindList, Elems: []Type{pair}})
+			done := f.fusedLoop(e.Args[0], fname, fargs, func(items []Value, _ Type, cont *Block) {
+				f.emit(OpAppend, Type{}, list, f.val(OpNewTuple, pair, items...))
+			})
+			f.start(done)
+			return f.fromItems(name, list, want)
+		}
+	}
 	vals := make([]Value, len(e.Args))
 	for i, a := range e.Args {
 		vals[i] = f.expr(a)
 	}
-	if len(vals) == 1 && TypeOf(vals[0]).Kind == KindGen && !TypeOf(vals[0]).Nullable {
+	if len(vals) == 1 && isStream(TypeOf(vals[0])) {
 		return f.fromGenerator(name, vals[0], want)
+	}
+	if name == "dict" && len(vals) == 1 && want.Kind == KindDict && !isStream(TypeOf(vals[0])) {
+		if d, ok := f.dictOfPairs(vals[0], want); ok {
+			return d
+		}
 	}
 	empty := map[string]Op{"list": OpNewList, "set": OpNewSet, "dict": OpNewDict, "tuple": OpNewTuple}
 	switch {
@@ -368,10 +441,20 @@ func (f *fbuild) containerCtor(e *ast.Call, name string) Value {
 	return f.undef(want)
 }
 
+// isStream reports whether t is a generator or an iterator, whose items only
+// a loop of compiled code can read.
+func isStream(t Type) bool {
+	return (t.Kind == KindGen || t.Kind == KindIter) && !t.Nullable
+}
+
 // fromGenerator lowers list(g), set(g), tuple(g) and frozenset(g): the items
 // of the generator are collected in a list first.
 func (f *fbuild) fromGenerator(name string, g Value, want Type) Value {
-	items := f.drain(g)
+	return f.fromItems(name, f.drain(g), want)
+}
+
+// fromItems builds the container name of the items in a list.
+func (f *fbuild) fromItems(name string, items Value, want Type) Value {
 	switch {
 	case name == "list":
 		return f.conv(items, want)
@@ -382,7 +465,32 @@ func (f *fbuild) fromGenerator(name string, g Value, want Type) Value {
 		})
 		return set
 	}
+	if name == "dict" && want.Kind == KindDict {
+		if d, ok := f.dictOfPairs(items, want); ok {
+			return d
+		}
+	}
 	return f.callFn(f.b.helper(name, []Type{tyAny}, want), []Value{items})
+}
+
+// dictOfPairs lowers dict(pairs) for a list or tuple of pairs as a loop that
+// stores each pair; a later pair replaces the value of an earlier key.
+func (f *fbuild) dictOfPairs(pairs Value, want Type) (Value, bool) {
+	t := TypeOf(pairs)
+	if t.Nullable || (t.Kind != KindList && !(t.Kind == KindTuple && t.Variadic)) || len(t.Elems) != 1 {
+		return nil, false
+	}
+	pair := t.Elems[0]
+	if pair.Kind != KindTuple || pair.Nullable || pair.Variadic || len(pair.Elems) != 2 {
+		return nil, false
+	}
+	d := f.val(OpNewDict, want)
+	f.forEach(nil, nil, pairs, pair, func(cur Value) {
+		k := f.conv(f.val(OpIndex, pair.Elems[0], cur, intConst(0)), want.Elems[0])
+		v := f.conv(f.val(OpIndex, pair.Elems[1], cur, intConst(1)), want.Elems[1])
+		f.emit(OpSetIndex, Type{}, d, k, v)
+	})
+	return d, true
 }
 
 // dictOfKeywords lowers dict(a=1, b=2).

@@ -1,0 +1,6 @@
+2.0
+exit: 1
+Traceback (most recent call last):
+  File "math_uncaught.py", line 4, in <module>
+    print(math.sqrt(-1.0))
+ValueError: expected a nonnegative input, got -1.0

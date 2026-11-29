@@ -67,6 +67,14 @@ const maxLocals = 256
 // maxConst is the largest constant index a CONST_GET operand holds.
 const maxConst = math.MaxUint16
 
+// negatedCompare is the comparison that is true when the key is false, for
+// the integer comparisons; floats have none because of NaN.
+var negatedCompare = map[ssa.Op]ssa.Op{
+	ssa.OpEq: ssa.OpNe, ssa.OpNe: ssa.OpEq,
+	ssa.OpLt: ssa.OpGe, ssa.OpGe: ssa.OpLt,
+	ssa.OpLe: ssa.OpGt, ssa.OpGt: ssa.OpLe,
+}
+
 func newLowerer(u *unit, fn *function) *lowerer {
 	return &lowerer{u: u, fn: fn, f: fn.f, srcOf: map[*ssa.Instr]uint32{}, temps: map[string]*scratchPool{}}
 }
@@ -107,7 +115,13 @@ func (l *lowerer) lower() {
 		l.starts[bi] = len(l.srcs)
 		l.inSlow = l.slow[b]
 		for _, in := range b.Instrs {
-			if !l.p.elided(in) && !l.p.sunk[in] {
+			switch {
+			case l.p.elided(in) && in.Except != nil && len(in.Succs) > 0:
+				// An elided instruction that ended its block still falls to its successor.
+				l.begin(in)
+				l.edge(in.Succs[0])
+				l.jump(in.Succs[0], bi)
+			case !l.p.elided(in) && !l.p.sunk[in]:
 				l.stmt(in, bi)
 			}
 		}
@@ -280,8 +294,10 @@ func (l *lowerer) branch(in *ssa.Instr, bi int) {
 		l.push(in.Args[0])
 		l.brIf(l.labels[t.Block.Index])
 	case !copies && t.Block.Index == bi+1:
-		l.push(in.Args[0])
-		l.emit(instr.I32_EQZ)
+		if !l.pushNegated(in.Args[0]) {
+			l.push(in.Args[0])
+			l.emit(instr.I32_EQZ)
+		}
 		l.brIf(l.labels[f.Block.Index])
 	case !copies:
 		l.push(in.Args[0])
@@ -297,6 +313,31 @@ func (l *lowerer) branch(in *ssa.Instr, bi int) {
 		l.edge(t)
 		l.jump(t, bi)
 	}
+}
+
+// pushNegated leaves not v on the stack when v is a narrowed integer
+// comparison that is lowered in place: the opposite comparison is one
+// instruction where i32.eqz after it is two once minivm lifts it.
+func (l *lowerer) pushNegated(v ssa.Value) bool {
+	in, ok := resolve(v).(*ssa.Instr)
+	if !ok || !l.p.sunk[in] {
+		return false
+	}
+	neg, ok := negatedCompare[in.Op]
+	if !ok {
+		return false
+	}
+	m, ok := l.narrowed(in)
+	if !ok {
+		return false
+	}
+	saved := l.cur
+	l.cur = l.source(in)
+	l.push(in.Args[0])
+	l.push(in.Args[1])
+	l.emit(m.cmp[neg])
+	l.cur = saved
+	return true
 }
 
 func (l *lowerer) brIf(target instr.Label) {

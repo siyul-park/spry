@@ -52,6 +52,7 @@ b2:
   %4 = box %2 : any
   %5 = newtuple %3, %4 : tuple<any...>
   %6 = call @builtins:print(%5, ' ':str?, '\n':str?, None:any, False) : none
+  %7 = call @never() : none
   unreachable
 }
 

@@ -461,6 +461,7 @@ func (f *fbuild) conv(v Value, to Type) Value {
 		return v
 	case isConst && c.Undef:
 		return f.undef(to)
+	case isConst && f.keepInt && to.same(tyF64) && nonPositiveInt(c):
 	case isConst:
 		if r := constConv(c, to); r != nil {
 			return r
@@ -490,6 +491,12 @@ func (f *fbuild) conv(v Value, to Type) Value {
 func isNever(t types.Type) bool {
 	b, ok := t.(*types.Basic)
 	return ok && b.Kind() == types.Never
+}
+
+// nonPositiveInt reports whether c is an int constant of zero or less.
+func nonPositiveInt(c *Const) bool {
+	n, ok := c.Value.(ast.Int)
+	return ok && n.N.Sign() <= 0
 }
 
 func constConv(c *Const, to Type) Value {

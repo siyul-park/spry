@@ -31,4 +31,10 @@ module __main__
   var v: int
   var a: int
   var b: int
+prelude __max__
+  spec (iterable: list[int]) -> int
+prelude __sortedints__
+  spec (iterable: list[int], reverse: bool = ...) -> list[int]
+prelude __sum__
+  spec (iterable: list[int], start: int = ...) -> int
 fallbacks 0

@@ -51,6 +51,7 @@ type spec struct {
 	cellLocs map[Object]*cellLoc
 	escaped  bool
 	inline   map[*ast.GeneratorExp]bool
+	starred  map[*ast.Starred]Type
 	comps    []*Scope
 	dead     map[ast.Stmt]bool
 }

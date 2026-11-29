@@ -165,6 +165,7 @@ func (s *spec) stmt(st ast.Stmt, v *env) {
 
 func (s *spec) forStmt(st *ast.For, v *env) {
 	it := s.expr(st.Iter, v)
+	s.openEmpty(st.Iter, Typ[Any])
 	elem := s.iterate(st, Site{st, SiteNext, 0}, it)
 	s.record(st.Target, elem)
 	head := v.clone()

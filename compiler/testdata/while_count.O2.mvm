@@ -41,11 +41,11 @@ L0060:
 	position ip=72 source=11
 	position ip=83 source=13
 	position ip=88 source=12
-	position ip=92 source=15
-	position ip=104 source=14
-	position ip=109 source=17
-	position ip=113 source=18
-	position ip=116 source=10
+	position ip=91 source=15
+	position ip=103 source=14
+	position ip=108 source=17
+	position ip=112 source=18
+	position ip=115 source=10
 	i64
 	i64
 	any
@@ -54,7 +54,7 @@ L0060:
 	0000:	local.get 0x00
 	0002:	ref.test 0x0000
 	0005:	i32.eqz
-	0006:	br_if L0116
+	0006:	br_if L0115
 	0009:	local.get 0x00
 	0011:	ref.cast 0x0000
 	0014:	local.set 0x04
@@ -81,29 +81,28 @@ L0060:
 	L0083:
 	0083:	local.get 0x02
 	0085:	local.get 0x01
-	0087:	i64.lt_s
-	0088:	i32.eqz
-	0089:	br_if L0109
+	0087:	i64.ge_s
+	0088:	br_if L0108
 	; while_count.py:4
-	0092:	local.get 0x02
-	0094:	i64.const 0x0000000000000001
-	0103:	i64.add
-	0104:	local.set 0x02
-	0106:	br L0083
+	0091:	local.get 0x02
+	0093:	i64.const 0x0000000000000001
+	0102:	i64.add
+	0103:	local.set 0x02
+	0105:	br L0083
 	; while_count.py:0
-	L0109:
-	0109:	local.get 0x02
-	0111:	local.set 0x03
+	L0108:
+	0108:	local.get 0x02
+	0110:	local.set 0x03
 	; while_count.py:5
-	0113:	local.get 0x03
-	0115:	return
+	0112:	local.get 0x03
+	0114:	return
 	; while_count.py:0
-	L0116:
-	0116:	local.get 0x00
-	0118:	const.get 0x0006
-	0121:	call
-	0122:	ref.cast 0x0000
-	0125:	br L0070
+	L0115:
+	0115:	local.get 0x00
+	0117:	const.get 0x0006
+	0120:	call
+	0121:	ref.cast 0x0000
+	0124:	br L0070
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable

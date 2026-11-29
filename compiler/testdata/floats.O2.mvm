@@ -85,10 +85,10 @@ L0097:
 	position ip=0 source=16
 	position ip=11 source=18
 	position ip=19 source=17
-	position ip=26 source=20
-	position ip=34 source=21
-	position ip=46 source=19
-	position ip=53 source=23
+	position ip=22 source=20
+	position ip=30 source=21
+	position ip=42 source=19
+	position ip=49 source=23
 	i32
 	f64
 	; floats.py:7
@@ -99,26 +99,24 @@ L0097:
 	L0011:
 	0011:	local.get 0x01
 	0013:	i32.const 0x00000003
-	0018:	i32.lt_s
-	0019:	const.get 0x0009
-	0022:	i32.eq
-	0023:	br_if L0053
+	0018:	i32.ge_s
+	0019:	br_if L0049
 	; floats.py:9
-	0026:	local.get 0x01
-	0028:	i32.const 0x00000001
-	0033:	i32.add
+	0022:	local.get 0x01
+	0024:	i32.const 0x00000001
+	0029:	i32.add
 	; floats.py:8
-	0034:	local.get 0x02
-	0036:	f64.const 0x3FF8000000000000
-	0045:	f64.mul
+	0030:	local.get 0x02
+	0032:	f64.const 0x3FF8000000000000
+	0041:	f64.mul
 	; floats.py:9
-	0046:	local.set 0x02
-	0048:	local.set 0x01
-	0050:	br L0011
+	0042:	local.set 0x02
+	0044:	local.set 0x01
+	0046:	br L0011
 	; floats.py:10
-	L0053:
-	0053:	local.get 0x02
-	0055:	return
+	L0049:
+	0049:	local.get 0x02
+	0051:	return
 0004:	func(f64) string
 	name "spry.float.str"
 	0000:	unreachable

@@ -174,23 +174,37 @@ func (u *unit) link() (*interp.Program, error) {
 		}
 	}
 	var funcs []interp.Func
-	for _, fn := range u.funcs {
+	index := make([]int, len(u.funcs))
+	for i, fn := range u.funcs {
 		idx := -1
 		if fn != u.entry {
 			var ok bool
 			if idx, ok = consts[fn.shell.Name]; !ok {
-				return nil, fmt.Errorf("%w: function %s was removed by the optimizer", ErrGen, fn.shell.Name)
+				// Nothing calls the function (a prelude function that a call
+				// site folded into a loop): the optimizer removed it.
+				index[i] = -1
+				continue
 			}
 		}
 		f := fn.f
+		index[i] = len(funcs)
 		funcs = append(funcs, interp.Func{
 			Const: idx, Name: f.Source[strings.LastIndex(f.Source, ".")+1:], QualName: f.Source, Module: f.Module.Name,
 			File: f.Pos.Filename, Line: f.Pos.Line, Locals: fn.locals, Labels: fn.labels,
 		})
 	}
+	// Source IDs index u.sources, so the entries of a removed function stay:
+	// its code is gone and no position refers to them.
+	for i := range u.sources {
+		u.sources[i].Func = max(index[u.sources[i].Func], 0)
+	}
 	var imports []interp.Import
 	for _, d := range u.order {
-		imports = append(imports, interp.Import{Const: consts[d.shell.Name], Module: d.module, Name: d.name, Type: d.sig})
+		c, ok := consts[d.shell.Name]
+		if !ok {
+			continue // no code calls it any more: the optimizer removed it
+		}
+		imports = append(imports, interp.Import{Const: c, Module: d.module, Name: d.name, Type: d.sig})
 	}
 	return interp.NewProgram(u.prog, funcs, u.sources, u.classes.descriptors(u.modules), imports, nil)
 }
@@ -301,6 +315,9 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return vmtypes.TypeAny(), nil
 		}
 		return classStruct(t.Class)
+	}
+	if t.Nullable && t.Kind == ssa.KindStr {
+		return vmtypes.TypeAny(), nil // the optional text of print's sep and end
 	}
 	if !t.Nullable {
 		switch t.Kind {

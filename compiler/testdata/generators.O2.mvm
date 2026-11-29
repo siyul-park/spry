@@ -261,12 +261,12 @@ L0214:
 	position ip=75 source=24
 	position ip=86 source=26
 	position ip=91 source=25
-	position ip=95 source=27
-	position ip=99 source=28
-	position ip=103 source=30
-	position ip=115 source=29
-	position ip=120 source=32
-	position ip=123 source=23
+	position ip=94 source=27
+	position ip=98 source=28
+	position ip=102 source=30
+	position ip=114 source=29
+	position ip=119 source=32
+	position ip=122 source=23
 	i64
 	i64
 	any
@@ -278,7 +278,7 @@ L0214:
 	0003:	local.get 0x00
 	0005:	ref.test 0x0001
 	0008:	i32.eqz
-	0009:	br_if L0123
+	0009:	br_if L0122
 	0012:	local.get 0x00
 	0014:	ref.cast 0x0001
 	0017:	local.set 0x04
@@ -305,33 +305,32 @@ L0214:
 	L0086:
 	0086:	local.get 0x02
 	0088:	local.get 0x01
-	0090:	i64.lt_s
-	0091:	i32.eqz
-	0092:	br_if L0120
+	0090:	i64.ge_s
+	0091:	br_if L0119
 	; generators.py:0
-	0095:	local.get 0x02
-	0097:	local.set 0x03
+	0094:	local.get 0x02
+	0096:	local.set 0x03
 	; generators.py:7
-	0099:	local.get 0x03
-	0101:	yield
-	0102:	drop
+	0098:	local.get 0x03
+	0100:	yield
+	0101:	drop
 	; generators.py:8
-	0103:	local.get 0x02
-	0105:	i64.const 0x0000000000000001
-	0114:	i64.add
-	0115:	local.set 0x02
-	0117:	br L0086
+	0102:	local.get 0x02
+	0104:	i64.const 0x0000000000000001
+	0113:	i64.add
+	0114:	local.set 0x02
+	0116:	br L0086
 	; generators.py:9
-	L0120:
-	0120:	local.get 0x00
-	0122:	return
+	L0119:
+	0119:	local.get 0x00
+	0121:	return
 	; generators.py:0
-	L0123:
-	0123:	local.get 0x00
-	0125:	const.get 0x000B
-	0128:	call
-	0129:	ref.cast 0x0001
-	0132:	br L0073
+	L0122:
+	0122:	local.get 0x00
+	0124:	const.get 0x000B
+	0127:	call
+	0128:	ref.cast 0x0001
+	0131:	br L0073
 0013:	func(any, any) any
 	name "spry.int.add"
 	0000:	unreachable

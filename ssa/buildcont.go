@@ -318,6 +318,22 @@ func (f *fbuild) compLoop(gens []*ast.Comprehension, i int, emit func()) {
 			return
 		}
 	}
+	if it == nil {
+		if name, args, ok := f.fusedCall(g.Iter); ok {
+			done := f.fusedLoop(g.Iter, name, args, func(items []Value, pair Type, cont *Block) {
+				f.assignItems(g.Target, items, pair)
+				for _, c := range g.Ifs {
+					pass := f.newBlock()
+					f.cond(c, pass, cont)
+					f.seal(pass)
+					f.start(pass)
+				}
+				f.compLoop(gens, i+1, emit)
+			})
+			f.merge(done)
+			return
+		}
+	}
 	if i > 0 || it == nil {
 		it = f.iterValue(types.Site{Node: g.Iter, Kind: types.SiteIter}, f.expr(g.Iter), item)
 	}

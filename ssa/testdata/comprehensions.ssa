@@ -159,36 +159,33 @@ b8:
 
 func @total(%xs: list<int>) -> int source "total" {
 b0:
-  %0 = newlist : list<int>
-  %1 = iter %xs : iter<int>
-  jump b1
-b1:
-  %2 = next %1 : i1
-  br %2, b2, b3
+  %0 = iter %xs : iter<int>
+  jump b1(0)
+b1(%p0: int):
+  %1 = next %0 : i1
+  br %1, b2, b3
 b2:
-  %3 = current %1 : int
-  %4 = mul %3, 2 : int
-  append %0, %4
-  jump b1
+  %2 = current %0 : int
+  %3 = mul %2, 2 : int
+  %4 = add %p0, %3 : int
+  jump b1(%4)
 b3:
-  %5 = box %0 : any
-  %6 = call @builtins:sum#0(%5) : int
-  %7 = newlist : list<int>
-  %8 = iter %xs : iter<int>
+  %5 = newlist : list<int>
+  %6 = iter %xs : iter<int>
   jump b4
 b4:
-  %9 = next %8 : i1
-  br %9, b5, b6
+  %7 = next %6 : i1
+  br %7, b5, b6
 b5:
-  %10 = current %8 : int
-  %11 = gt %10, 1 : i1
-  br %11, b7, b4
+  %8 = current %6 : int
+  %9 = gt %8, 1 : i1
+  br %9, b7, b4
 b6:
-  %12 = len %7 : int
-  %13 = add %6, %12 : int
-  ret %13
+  %10 = len %5 : int
+  %11 = add %p0, %10 : int
+  ret %11
 b7:
-  append %7, %10
+  append %5, %8
   jump b4
 }
 
@@ -241,11 +238,26 @@ b0:
 
 module builtins
 
+func @__sum__(%iterable: list<int>, %start: int) -> int source "__sum__" {
+b0:
+  %0 = iter %iterable : iter<int>
+  jump b1(%start)
+b1(%p0: int):
+  %1 = next %0 : i1
+  br %1, b2, b3
+b2:
+  %2 = current %0 : int
+  %3 = add %p0, %2 : int
+  jump b1(%3)
+b3:
+  jump b4
+b4:
+  ret %p0
+}
+
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 
 extern func @set.add(%a: set<int>, %b: int) -> none source "set.add"
-
-extern func @sum#0(%iterable: any) -> int source "sum"
 
 extern func @str.join(%self: str, %iterable: any) -> str source "str.join"
 

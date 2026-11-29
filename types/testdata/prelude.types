@@ -26,15 +26,18 @@ module __main__
     def __add__
       spec (self: __main__.P, o: __main__.P) -> __main__.P
 prelude __max2__
-  spec (a: __main__.P, b: __main__.P, key: None = ...) -> __main__.P
-prelude __max__
-  spec (iterable: list[__main__.P], key: <function <lambda>> = ...) -> __main__.P
+  spec (a: __main__.P, b: __main__.P) -> __main__.P
+prelude __maxkey__
+  spec (iterable: list[__main__.P], key: <function <lambda>>) -> __main__.P
 prelude __min__
-  spec (iterable: list[__main__.P], key: None = ...) -> __main__.P
+  spec (iterable: list[__main__.P]) -> __main__.P
 prelude __sorted__
-  spec (iterable: list[__main__.P], key: None = ..., reverse: bool = ...) -> list[__main__.P]
-  spec (iterable: list[__main__.P], key: <function <lambda>> = ..., reverse: bool = ...) -> list[__main__.P]
-  spec (iterable: list[int], key: <function <lambda>> = ..., reverse: bool = ...) -> list[int]
+  spec (iterable: list[__main__.P], reverse: bool = ...) -> list[__main__.P]
+prelude __sortedints__
+  spec (iterable: list[int], reverse: bool = ...) -> list[int]
+prelude __sortedkey__
+  spec (iterable: list[__main__.P], key: <function <lambda>>, reverse: bool = ...) -> list[__main__.P]
+  spec (iterable: list[int], key: <function <lambda>>, reverse: bool = ...) -> list[int]
 prelude __sum__
   spec (iterable: list[__main__.P], start: __main__.P = ...) -> __main__.P
 fallbacks 0

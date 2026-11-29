@@ -38,6 +38,11 @@ type fbuild struct {
 	// consumes a whole iterable are built, so that a generator is run to its
 	// end first.
 	eager int
+
+	// keepInt is true while the arguments of math.log, log2 or log10 are
+	// built: their domain error depends on whether an operand was an int, so
+	// a non-positive int constant keeps its conversion.
+	keepInt bool
 	// known holds the values of expressions that are evaluated already.
 	known  map[ast.Expr]Value
 	vtypes map[types.Object]Type

@@ -66,7 +66,8 @@ b5:
   %12 = box %11 : any
   %13 = newtuple %12 : tuple<any...>
   %14 = call @builtins:print(%13, ' ':str?, '\n':str?, None:any, False) : none
-  unreachable
+  %15 = call @builtins:NameError("name 'missing' is not defined") : @NameError
+  raise %15
 }
 
 func @read() -> int source "read" {

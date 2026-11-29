@@ -855,27 +855,352 @@ def max(first, /, *rest, key=None, **kwargs):
     return best
 
 
-# Prelude: the builtins that call back into Python. A host function must not
-# re-enter the VM, so a call whose arguments hold instances of classes of the
-# program, or that passes key=, resolves to one of these functions, which are
-# compiled with the program.
-def __sorted__(iterable, key=None, reverse=False):
-    items = list(iterable)
-    n = len(items)
-    keys = []
-    for x in items:
-        if key is None:
-            keys.append(x)
+# Prelude: the builtins that loop over their operands or call back into
+# Python. A host function can neither resume a generator nor re-enter the VM,
+# so a call of one of these builtins resolves to the function below, compiled
+# with the program and specialized for the operand types of the call site
+# (types/prelude.go picks the variant). An iterable is walked once, so a
+# generator is consumed as CPython does.
+def __any__(iterable):
+    for element in iterable:
+        if element:
+            return True
+    return False
+
+
+def __all__(iterable):
+    for element in iterable:
+        if not element:
+            return False
+    return True
+
+
+def __sum__(iterable, start=0):
+    total = start
+    for element in iterable:
+        total = total + element
+    return total
+
+
+# CPython sums floats with Neumaier compensation (bltinmodule.c, 3.12).
+def __sumf__(iterable, start=0.0):
+    total = float(start)
+    c = 0.0
+    for element in iterable:
+        x = float(element)
+        t = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - t) + x)
         else:
-            keys.append(key(x))
-    order = list(range(n))
+            c = c + ((x - t) + total)
+        total = t
+    if c != 0.0 and c - c == 0.0:
+        total = total + c
+    return total
+
+
+def __min__(iterable):
+    first = True
+    for item in iterable:
+        if first:
+            best = item
+            first = False
+        elif item < best:
+            best = item
+    if first:
+        raise ValueError("min() iterable argument is empty")
+    return best
+
+
+def __mind__(iterable, default):
+    first = True
+    for item in iterable:
+        if first:
+            best = item
+            first = False
+        elif item < best:
+            best = item
+    if first:
+        return default
+    return best
+
+
+# The best item and its key are one-item lists, so that the loop has no name
+# that may be unbound while it calls key (minivm's optimizer fails on that), and
+# key runs once per item.
+def __minkey__(iterable, key):
+    best = []
+    kbest = []
+    for item in iterable:
+        k = key(item)
+        if not best:
+            best.append(item)
+            kbest.append(k)
+        elif k < kbest[0]:
+            best[0] = item
+            kbest[0] = k
+    if not best:
+        raise ValueError("min() iterable argument is empty")
+    return best[0]
+
+
+def __minkd__(iterable, key, default):
+    best = []
+    kbest = []
+    for item in iterable:
+        k = key(item)
+        if not best:
+            best.append(item)
+            kbest.append(k)
+        elif k < kbest[0]:
+            best[0] = item
+            kbest[0] = k
+    if not best:
+        return default
+    return best[0]
+
+
+def __min2__(a, b):
+    if b < a:
+        return b
+    return a
+
+
+def __min2key__(a, b, key):
+    ka = key(a)
+    kb = key(b)
+    if kb < ka:
+        return b
+    return a
+
+
+def __minn__(a, b, *rest):
+    best = a
+    if b < best:
+        best = b
+    for item in rest:
+        if item < best:
+            best = item
+    return best
+
+
+def __minnkey__(a, b, *rest, key):
+    best = a
+    kbest = key(a)
+    kb = key(b)
+    if kb < kbest:
+        best = b
+        kbest = kb
+    for item in rest:
+        k = key(item)
+        if k < kbest:
+            best = item
+            kbest = k
+    return best
+
+
+def __max__(iterable):
+    first = True
+    for item in iterable:
+        if first:
+            best = item
+            first = False
+        elif item > best:
+            best = item
+    if first:
+        raise ValueError("max() iterable argument is empty")
+    return best
+
+
+def __maxd__(iterable, default):
+    first = True
+    for item in iterable:
+        if first:
+            best = item
+            first = False
+        elif item > best:
+            best = item
+    if first:
+        return default
+    return best
+
+
+# The best item and its key are one-item lists, so that the loop has no name
+# that may be unbound while it calls key (minivm's optimizer fails on that), and
+# key runs once per item.
+def __maxkey__(iterable, key):
+    best = []
+    kbest = []
+    for item in iterable:
+        k = key(item)
+        if not best:
+            best.append(item)
+            kbest.append(k)
+        elif k > kbest[0]:
+            best[0] = item
+            kbest[0] = k
+    if not best:
+        raise ValueError("max() iterable argument is empty")
+    return best[0]
+
+
+def __maxkd__(iterable, key, default):
+    best = []
+    kbest = []
+    for item in iterable:
+        k = key(item)
+        if not best:
+            best.append(item)
+            kbest.append(k)
+        elif k > kbest[0]:
+            best[0] = item
+            kbest[0] = k
+    if not best:
+        return default
+    return best[0]
+
+
+def __max2__(a, b):
+    if b > a:
+        return b
+    return a
+
+
+def __max2key__(a, b, key):
+    ka = key(a)
+    kb = key(b)
+    if kb > ka:
+        return b
+    return a
+
+
+def __maxn__(a, b, *rest):
+    best = a
+    if b > best:
+        best = b
+    for item in rest:
+        if item > best:
+            best = item
+    return best
+
+
+def __maxnkey__(a, b, *rest, key):
+    best = a
+    kbest = key(a)
+    kb = key(b)
+    if kb > kbest:
+        best = b
+        kbest = kb
+    for item in rest:
+        k = key(item)
+        if k > kbest:
+            best = item
+            kbest = k
+    return best
+
+
+def __sumstr__(iterable, start):
+    raise TypeError("sum() can't sum strings [use ''.join(seq) instead]")
+
+
+def __sortfloats__(items: list[float], reverse: bool, /) -> list[float]: ...
+def __sortints__(items: list[int], reverse: bool, /) -> list[int]: ...
+def __sortstrs__(items: list[str], reverse: bool, /) -> list[str]: ...
+
+
+# A list of floats, ints or strs without key= is sorted by the host: the
+# comparison of these types is the host's, so no compiled code is needed.
+def __sortedfloats__(iterable, reverse=False):
+    items = []
+    for x in iterable:
+        items.append(x)
+    return __sortfloats__(items, reverse)
+
+
+def __sortedints__(iterable, reverse=False):
+    items = []
+    for x in iterable:
+        items.append(x)
+    return __sortints__(items, reverse)
+
+
+def __sortedstrs__(iterable, reverse=False):
+    items = []
+    for x in iterable:
+        items.append(x)
+    return __sortstrs__(items, reverse)
+
+
+def __sorted__(iterable, reverse=False):
+    src = []
+    for x in iterable:
+        src.append(x)
+    n = len(src)
+    dst = []
+    for x in src:
+        dst.append(x)
+    width = 1
+    while width < n:
+        start = 0
+        k = 0
+        while start < n:
+            mid = start + width
+            if mid > n:
+                mid = n
+            end = start + 2 * width
+            if end > n:
+                end = n
+            i = start
+            j = mid
+            while i < mid and j < end:
+                if reverse:
+                    right = src[i] < src[j]
+                else:
+                    right = src[j] < src[i]
+                if right:
+                    dst[k] = src[j]
+                    j += 1
+                else:
+                    dst[k] = src[i]
+                    i += 1
+                k += 1
+            while i < mid:
+                dst[k] = src[i]
+                i += 1
+                k += 1
+            while j < end:
+                dst[k] = src[j]
+                j += 1
+                k += 1
+            start += 2 * width
+        tmp = src
+        src = dst
+        dst = tmp
+        width *= 2
+    return src
+
+
+def __sortedkey__(iterable, key, reverse=False):
+    items = []
+    keys = []
+    for x in iterable:
+        items.append(x)
+        keys.append(key(x))
+    n = len(items)
+    order = []
+    for i in range(n):
+        order.append(i)
     width = 1
     while width < n:
         merged = []
         start = 0
         while start < n:
-            mid = min(start + width, n)
-            end = min(start + 2 * width, n)
+            mid = start + width
+            if mid > n:
+                mid = n
+            end = start + 2 * width
+            if end > n:
+                end = n
             i = start
             j = mid
             while i < mid and j < end:
@@ -902,59 +1227,3 @@ def __sorted__(iterable, key=None, reverse=False):
     for i in order:
         out.append(items[i])
     return out
-
-
-def __min__(iterable, key=None):
-    items = list(iterable)
-    if not items:
-        raise ValueError("min() iterable argument is empty")
-    best = items[0]
-    for item in items[1:]:
-        if key is None:
-            if item < best:
-                best = item
-        elif key(item) < key(best):
-            best = item
-    return best
-
-
-def __min2__(a, b, key=None):
-    if key is None:
-        if b < a:
-            return b
-    elif key(b) < key(a):
-        return b
-    return a
-
-
-def __max__(iterable, key=None):
-    items = list(iterable)
-    if not items:
-        raise ValueError("max() iterable argument is empty")
-    best = items[0]
-    for item in items[1:]:
-        if key is None:
-            if item > best:
-                best = item
-        elif key(item) > key(best):
-            best = item
-    return best
-
-
-def __max2__(a, b, key=None):
-    if key is None:
-        if b > a:
-            return b
-    elif key(b) > key(a):
-        return b
-    return a
-
-
-def __sum__(iterable, start=0):
-    items = list(iterable)
-    if not items:
-        return start
-    total = start + items[0]
-    for element in items[1:]:
-        total = total + element
-    return total

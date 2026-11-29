@@ -1,0 +1,39 @@
+module __main__
+  var __name__: str
+  var __file__: str
+  def totals
+    spec (xs: list[int], fs: list[float]) -> tuple[int, float, float, float]
+  def extremes
+    spec (xs: list[int]) -> tuple[int, int, int, int | list[int], int]
+  def extremes.<locals>.<lambda>
+    general (x: int) -> int
+  def predicates
+    spec (xs: list[int]) -> tuple[bool, bool, list[int], list[int]]
+  def predicates.<locals>.<lambda>
+    general (x: int) -> int
+prelude __all__
+  spec (iterable: list[int]) -> bool
+prelude __any__
+  spec (iterable: collections.abc.Generator[bool, None, None]) -> bool
+prelude __max2__
+  spec (a: list[int], b: int) -> int | list[int]
+prelude __maxd__
+  spec (iterable: list[int], default: int) -> int
+prelude __min__
+  spec (iterable: list[int]) -> int
+prelude __minkey__
+  spec (iterable: list[int], key: <function extremes.<locals>.<lambda>>) -> int
+prelude __minn__
+  spec (a: int, b: int, *rest: tuple[int]) -> int
+prelude __sortedints__
+  spec (iterable: list[int], reverse: bool = ...) -> list[int]
+prelude __sortedkey__
+  spec (iterable: list[int], key: <function predicates.<locals>.<lambda>>, reverse: bool = ...) -> list[int]
+prelude __sum__
+  spec (iterable: list[int], start: int = ...) -> int
+prelude __sumf__
+  spec (iterable: list[float], start: float = ...) -> float
+  spec (iterable: list[float], start: float = ...) -> float
+  spec (iterable: list[int], start: float = ...) -> float
+fallbacks 1
+  0:0 dynamic-call: no such operation

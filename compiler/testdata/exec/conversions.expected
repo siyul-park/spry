@@ -1,0 +1,13 @@
+255 255 255 -5 35 1000 3
+2 -2 1 42 1000000000000000000000000000000 -1000000000000000000000000000000
+1.5 2000.0 inf -inf nan 10.5 1.0 7.0 1e+30
+5 5 0 1000000000000000000000000000000 2.5 1 9223372036854775808 4611686018427387904
+nan inf 0.5 5.0
+invalid literal for int() with base 16: 'xyz'
+invalid literal for int() with base 16: ''
+int() base must be >= 2 and <= 36, or 0
+could not convert string to float: 'abc'
+could not convert string to float: '0x1p3'
+could not convert string to float: '1__0'
+invalid literal for int() with base 10: '1.5'
+exit: 0

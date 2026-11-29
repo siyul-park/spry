@@ -1,6 +1,8 @@
 package compiler
 
 import (
+	"math"
+
 	"github.com/siyul-park/minivm/instr"
 
 	"github.com/siyul-park/spry/ast"
@@ -159,9 +161,15 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.typeOf(in)
 	case ssa.OpDynGetAttr, ssa.OpDynSetAttr:
 		l.dynAttr(in)
-	case ssa.OpDynCall, ssa.OpDynBinOp:
-		l.unsupported(in, "dynamic dispatch: items or keys of a class that defines __eq__ or __hash__ need the hashed table, ADR 0013")
+	case ssa.OpDynCall:
+		l.unsupported(in, "dynamic call: the callee is a value of unknown type (a Callable, a builtin or method passed as a value), which needs a call through a function value of unknown signature (step 17b)")
+	case ssa.OpDynBinOp:
+		l.unsupported(in, "dynamic operator: the operands are any or a union, so the operation needs a dispatch on their run-time types (step 17b)")
 	case ssa.OpLoadGlobal:
+		if c, ok := mathConsts[in.Global.Name]; ok && in.Global.Module.Name == "math" {
+			l.emit(instr.F64_CONST, math.Float64bits(c))
+			return
+		}
 		l.emit(instr.GLOBAL_GET, uint64(l.u.globals[in.Global]))
 	case ssa.OpStoreGlobal:
 		l.push(in.Args[0])

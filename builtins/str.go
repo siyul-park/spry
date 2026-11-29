@@ -51,6 +51,8 @@ func (r *Runtime) registerStr() {
 	r.register(modStr, "print", Signature{[]string{"str"}, "none"}, r.print)
 	r.register(modStr, "write", Signature{[]string{"str"}, "none"}, r.write)
 	r.register(modStr, "repr", Signature{[]string{"str"}, "str"}, r.repr)
+	r.register(modStr, "writeall", Signature{[]string{"any", "any", "any"}, "none"}, r.writeAll)
+	r.register(modStr, "dflt", Signature{[]string{"any", "str"}, "str"}, r.orDefault)
 	r.register(modFloat, "str", Signature{[]string{"f64"}, "str"}, r.floatStr)
 	r.register(modBool, "str", Signature{[]string{"i1"}, "str"}, r.boolStr)
 	r.register(modNone, "str", Signature{nil, "str"}, r.noneStr)
@@ -82,6 +84,55 @@ func (r *Runtime) write(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed,
 	}
 	_, err = io.WriteString(r.stdout, s)
 	return nil, err
+}
+
+// writeAll is print of a tuple known at run time: the items converted with
+// str(), joined by sep and followed by end, where a None sep is a space and a
+// None end a newline.
+func (r *Runtime) writeAll(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	_, ws, err := seqOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	sep, end := " ", "\n"
+	if v, none, err := optStrOf(vm, p[1]); err != nil {
+		return nil, err
+	} else if !none {
+		sep = v
+	}
+	if v, none, err := optStrOf(vm, p[2]); err != nil {
+		return nil, err
+	} else if !none {
+		end = v
+	}
+	var sb strings.Builder
+	for i := 0; i < ws.n; i++ {
+		if i > 0 {
+			sb.WriteString(sep)
+		}
+		text, err := r.strDynamic(vm, ws.at(i))
+		if err != nil {
+			return nil, err
+		}
+		sb.WriteString(text)
+	}
+	sb.WriteString(end)
+	_, err = io.WriteString(r.stdout, sb.String())
+	return nil, err
+}
+
+// orDefault is a str that may be None, as the default when it is.
+func (r *Runtime) orDefault(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, none, err := optStrOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	if none {
+		if s, err = strOf(vm, p[1]); err != nil {
+			return nil, err
+		}
+	}
+	return strResult(vm, s)
 }
 
 func (r *Runtime) repr(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {

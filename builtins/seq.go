@@ -35,6 +35,7 @@ var (
 	insertSig  = Signature{[]string{"any", "int", "any"}, "none"}
 	extendSig  = Signature{[]string{"any", "any"}, "none"}
 	reverseSig = Signature{[]string{"any"}, "none"}
+	sortSig    = Signature{[]string{"any", "i1", "i32"}, "any"}
 )
 
 var errIndexSize = &Raise{"IndexError", "cannot fit 'int' into an index-sized integer"}
@@ -105,6 +106,7 @@ func (r *Runtime) registerSeq() {
 	r.register(modSeq, "insert", insertSig, r.seqInsert)
 	r.register(modSeq, "extend", extendSig, r.seqExtend)
 	r.register(modSeq, "reverse", reverseSig, r.seqReverse)
+	r.register(modSeq, "sort", sortSig, r.seqSort)
 	r.register(modSeq, "unpack", Signature{[]string{"any", "int"}, "none"}, r.seqUnpack)
 }
 

@@ -1,6 +1,7 @@
 package builtins
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -35,6 +36,8 @@ func (r *Runtime) registerStrMethods() {
 	r.register(modStr, "mul", Signature{[]string{"str", "int"}, "str"}, r.strMul)
 	r.register(modStr, "chars", Signature{[]string{"str"}, "any"}, r.chars)
 	r.register(modStr, "chr", Signature{[]string{"i32"}, "str"}, r.chr)
+	r.register(modStr, "ord", Signature{[]string{"str"}, "int"}, r.ord)
+	r.register(modStr, "chrint", Signature{[]string{"int"}, "str"}, r.chrInt)
 	r.register(modStr, "split", Signature{[]string{"str", "str", "int"}, "any"}, r.split)
 	r.register(modStr, "join", Signature{[]string{"str", "any"}, "str"}, r.join)
 	r.register(modStr, "replace", Signature{[]string{"str", "str", "str", "int"}, "str"}, r.replace)
@@ -204,6 +207,35 @@ func (r *Runtime) strMul(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed
 
 func (r *Runtime) chr(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
 	return strResult(vm, string(rune(p[0].I32())))
+}
+
+// ord is ord() of a str: the code point of a one-character text.
+func (r *Runtime) ord(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	s, err := strOf(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	if n := utf8.RuneCountInString(s); n != 1 {
+		return nil, &Raise{"TypeError", "ord() expected a character, but string of length " + strconv.Itoa(n) + " found"}
+	}
+	c, _ := utf8.DecodeRuneInString(s)
+	w, err := wordOf(vm, int64(c))
+	if err != nil {
+		return nil, err
+	}
+	return []types.Boxed{w}, nil
+}
+
+// chrInt is chr() of an int word.
+func (r *Runtime) chrInt(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	x, err := Int(vm, p[0])
+	if err != nil {
+		return nil, err
+	}
+	if !x.IsInt64() || x.Int64() < 0 || x.Int64() > unicode.MaxRune {
+		return nil, &Raise{"ValueError", "chr() arg not in range(0x110000)"}
+	}
+	return strResult(vm, string(rune(x.Int64())))
 }
 
 func (r *Runtime) split(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {

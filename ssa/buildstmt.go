@@ -39,7 +39,7 @@ func (f *fbuild) stmt(st ast.Stmt) {
 	case *ast.While:
 		f.whileStmt(st)
 	case *ast.For:
-		if !f.countedFor(st) {
+		if !f.countedFor(st) && !f.fusedFor(st) {
 			f.forStmt(st)
 		}
 	case *ast.Break:

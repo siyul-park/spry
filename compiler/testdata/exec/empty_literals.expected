@@ -1,0 +1,6 @@
+[1, 2] [0, 1, 2, 3] 5
+
+[] [] [] False True
+min min() iterable argument is empty
+max max() iterable argument is empty
+exit: 0

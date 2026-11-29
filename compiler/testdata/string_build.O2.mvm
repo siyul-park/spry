@@ -41,13 +41,13 @@ L0060:
 	position ip=72 source=11
 	position ip=88 source=13
 	position ip=93 source=12
-	position ip=97 source=14
-	position ip=105 source=17
-	position ip=117 source=16
-	position ip=126 source=19
-	position ip=138 source=20
-	position ip=143 source=21
-	position ip=146 source=10
+	position ip=96 source=14
+	position ip=104 source=17
+	position ip=116 source=16
+	position ip=125 source=19
+	position ip=137 source=20
+	position ip=142 source=21
+	position ip=145 source=10
 	i64
 	i64
 	string
@@ -59,7 +59,7 @@ L0060:
 	0000:	local.get 0x00
 	0002:	ref.test 0x0000
 	0005:	i32.eqz
-	0006:	br_if L0146
+	0006:	br_if L0145
 	0009:	local.get 0x00
 	0011:	ref.cast 0x0000
 	0014:	local.set 0x07
@@ -88,43 +88,42 @@ L0060:
 	L0088:
 	0088:	local.get 0x02
 	0090:	local.get 0x01
-	0092:	i64.lt_s
-	0093:	i32.eqz
-	0094:	br_if L0126
+	0092:	i64.ge_s
+	0093:	br_if L0125
 	; string_build.py:4
-	0097:	local.get 0x03
-	0099:	const.get 0x0007
-	0102:	string.concat
-	0103:	local.set 0x04
-	0105:	local.get 0x02
-	0107:	i64.const 0x0000000000000001
-	0116:	i64.add
-	0117:	local.get 0x04
-	0119:	local.set 0x03
-	0121:	local.set 0x02
-	0123:	br L0088
+	0096:	local.get 0x03
+	0098:	const.get 0x0007
+	0101:	string.concat
+	0102:	local.set 0x04
+	0104:	local.get 0x02
+	0106:	i64.const 0x0000000000000001
+	0115:	i64.add
+	0116:	local.get 0x04
+	0118:	local.set 0x03
+	0120:	local.set 0x02
+	0122:	br L0088
 	; string_build.py:5
-	L0126:
-	0126:	local.get 0x03
-	0128:	const.get 0x0008
-	0131:	call
-	0132:	ref.cast 0x0000
-	0135:	i64.to_i32
-	0136:	local.set 0x05
+	L0125:
+	0125:	local.get 0x03
+	0127:	const.get 0x0008
+	0130:	call
+	0131:	ref.cast 0x0000
+	0134:	i64.to_i32
+	0135:	local.set 0x05
 	; string_build.py:0
-	0138:	local.get 0x05
-	0140:	i32.to_i64_s
-	0141:	local.set 0x06
+	0137:	local.get 0x05
+	0139:	i32.to_i64_s
+	0140:	local.set 0x06
 	; string_build.py:5
-	0143:	local.get 0x06
-	0145:	return
+	0142:	local.get 0x06
+	0144:	return
 	; string_build.py:0
-	L0146:
-	0146:	local.get 0x00
-	0148:	const.get 0x0009
-	0151:	call
-	0152:	ref.cast 0x0000
-	0155:	br L0070
+	L0145:
+	0145:	local.get 0x00
+	0147:	const.get 0x0009
+	0150:	call
+	0151:	ref.cast 0x0000
+	0154:	br L0070
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable

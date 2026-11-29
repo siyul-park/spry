@@ -92,6 +92,14 @@ Exit criteria:
 - On the benchmark suite, spry at O3 is not slower than CPython on any fixture, and the report publishes the geometric mean against CPython, PyPy and gpython. (Targets are recorded in the results; regressions fail the benchmark check once a baseline is committed.)
 - Range analysis extends to container elements and across calls, eliding more int-word checks (asserted by SSA goldens).
 
+Performance backlog (not scheduled):
+
+- B1: the i64 to i32 index clamp costs 16 ops per array access.
+- B2: unannotated parameters are `any`; call-site specialization and leaf inlining.
+- B3: the spry JIT tier is slower than the threaded tier on small kernels.
+- B4: no CSE or hoisting of repeated loads, and no loop-invariant unboxing.
+- A3: int lists are `[]any`; typed int prelude variants depend on B2.
+
 ## P5 Compatibility Widening
 
 Scope: move constructs from Restricted/Rejected/Planned (docs/subset.md) into Supported, in order of corpus coverage: dynamic attribute access, `eval`/`exec` through an embedded interpreter tier, metaclasses, `__getattr__` hooks, C-extension-free stdlib, `-m` modules (`ast`, `tokenize`), asyncio.

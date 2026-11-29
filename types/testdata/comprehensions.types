@@ -19,4 +19,6 @@ module __main__
     spec (n: int) -> int
   def capture.<locals>.listcomp.<locals>.<lambda>
     general () -> int
+prelude __sum__
+  spec (iterable: list[int], start: int = ...) -> int
 fallbacks 0

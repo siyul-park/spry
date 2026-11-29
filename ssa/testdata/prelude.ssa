@@ -2,7 +2,15 @@ class @__main__.P {
   field n : int
 }
 
-extern class @ValueError : @Exception {
+extern class @UnboundLocalError : @NameError {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+}
+
+extern class @NameError : @Exception {
   field args : tuple<any...> from @BaseException
   field __cause__ : @BaseException? from @BaseException
   field __context__ : @BaseException? from @BaseException
@@ -24,6 +32,14 @@ extern class @BaseException {
   field __context__ : @BaseException?
   field __suppress_context__ : i1
   field __traceback__ : any
+}
+
+extern class @ValueError : @Exception {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
 }
 
 module __main__
@@ -60,28 +76,28 @@ b2:
   %7 = newlist %1, %3, %5 : list<@__main__.P>
   storeglobal @ps, %7
   %8 = loadglobal @ps : list<@__main__.P>
-  %9 = call @builtins:__sorted__#0(%8, None, False) : list<@__main__.P>
+  %9 = call @builtins:__sorted__(%8, False) : list<@__main__.P>
   storeglobal @a, %9
   %10 = loadglobal @ps : list<@__main__.P>
   %11 = makeclosure @<lambda> [] : func(@__main__.P) -> int
-  %12 = call @builtins:__sorted__#1(%10, %11, True) : list<@__main__.P>
+  %12 = call @builtins:__sortedkey__#0(%10, %11, True) : list<@__main__.P>
   storeglobal @b, %12
   %13 = newlist 3, 1, 2 : list<int>
   %14 = makeclosure @<lambda>$1 [] : func(int) -> int
-  %15 = call @builtins:__sorted__#2(%13, %14, False) : list<int>
+  %15 = call @builtins:__sortedkey__#1(%13, %14, False) : list<int>
   storeglobal @c, %15
   %16 = loadglobal @ps : list<@__main__.P>
-  %17 = call @builtins:__min__(%16, None) : @__main__.P
+  %17 = call @builtins:__min__(%16) : @__main__.P
   storeglobal @d, %17
   %18 = loadglobal @ps : list<@__main__.P>
   %19 = makeclosure @<lambda>$2 [] : func(@__main__.P) -> int
-  %20 = call @builtins:__max__(%18, %19) : @__main__.P
+  %20 = call @builtins:__maxkey__(%18, %19) : @__main__.P
   storeglobal @e, %20
   %21 = loadglobal @ps : list<@__main__.P>
   %22 = index %21, 0 : @__main__.P
   %23 = loadglobal @ps : list<@__main__.P>
   %24 = index %23, 1 : @__main__.P
-  %25 = call @builtins:__max2__(%22, %24, None) : @__main__.P
+  %25 = call @builtins:__max2__(%22, %24) : @__main__.P
   storeglobal @f, %25
   %26 = loadglobal @ps : list<@__main__.P>
   %27 = alloc @__main__.P : @__main__.P
@@ -89,36 +105,34 @@ b2:
   %29 = call @builtins:__sum__(%26, %27) : @__main__.P
   storeglobal @g, %29
   %30 = newlist 3, 1, 2 : list<int>
-  %31 = box %30 : any
-  %32 = call @builtins:sorted(%31, None:any, False) : list<any>
-  %33 = cast %32 : list<int>
-  storeglobal @h, %33
-  %34 = loadglobal @a : list<@__main__.P>
-  %35 = index %34, 0 : @__main__.P
-  %36 = loadfield %35.n : int
-  %37 = loadglobal @b : list<@__main__.P>
-  %38 = index %37, 0 : @__main__.P
-  %39 = loadfield %38.n : int
-  %40 = loadglobal @c : list<int>
-  %41 = loadglobal @d : @__main__.P
+  %31 = call @builtins:__sortedints__(%30, False) : list<int>
+  storeglobal @h, %31
+  %32 = loadglobal @a : list<@__main__.P>
+  %33 = index %32, 0 : @__main__.P
+  %34 = loadfield %33.n : int
+  %35 = loadglobal @b : list<@__main__.P>
+  %36 = index %35, 0 : @__main__.P
+  %37 = loadfield %36.n : int
+  %38 = loadglobal @c : list<int>
+  %39 = loadglobal @d : @__main__.P
+  %40 = loadfield %39.n : int
+  %41 = loadglobal @e : @__main__.P
   %42 = loadfield %41.n : int
-  %43 = loadglobal @e : @__main__.P
+  %43 = loadglobal @f : @__main__.P
   %44 = loadfield %43.n : int
-  %45 = loadglobal @f : @__main__.P
+  %45 = loadglobal @g : @__main__.P
   %46 = loadfield %45.n : int
-  %47 = loadglobal @g : @__main__.P
-  %48 = loadfield %47.n : int
-  %49 = loadglobal @h : list<int>
-  %50 = box %36 : any
-  %51 = box %39 : any
-  %52 = box %40 : any
-  %53 = box %42 : any
-  %54 = box %44 : any
-  %55 = box %46 : any
-  %56 = box %48 : any
-  %57 = box %49 : any
-  %58 = newtuple %50, %51, %52, %53, %54, %55, %56, %57 : tuple<any...>
-  %59 = call @builtins:print(%58, ' ':str?, '\n':str?, None:any, False) : none
+  %47 = loadglobal @h : list<int>
+  %48 = box %34 : any
+  %49 = box %37 : any
+  %50 = box %38 : any
+  %51 = box %40 : any
+  %52 = box %42 : any
+  %53 = box %44 : any
+  %54 = box %46 : any
+  %55 = box %47 : any
+  %56 = newtuple %48, %49, %50, %51, %52, %53, %54, %55 : tuple<any...>
+  %57 = call @builtins:print(%56, ' ':str?, '\n':str?, None:any, False) : none
   ret
 }
 
@@ -166,583 +180,596 @@ b0:
 
 module builtins
 
-func @__sorted__#0(%iterable: list<@__main__.P>, %key: none, %reverse: i1) -> list<@__main__.P> source "__sorted__" {
+func @__sum__(%iterable: list<@__main__.P>, %start: @__main__.P) -> @__main__.P source "__sum__" {
 b0:
-  %0 = slice %iterable, None, None, None : list<@__main__.P>
-  %1 = len %0 : int
-  %2 = newlist : list<@__main__.P>
-  %3 = iter %0 : iter<@__main__.P>
-  jump b1
-b1:
-  %4 = next %3 : i1
-  br %4, b2, b3
+  %0 = iter %iterable : iter<@__main__.P>
+  jump b1(%start)
+b1(%p0: @__main__.P):
+  %1 = next %0 : i1
+  br %1, b2, b3
 b2:
-  %5 = current %3 : @__main__.P
-  %6 = is %key, None : i1
-  br %6, b5, b6
+  %2 = current %0 : @__main__.P
+  %3 = call @__main__:P.__add__(%p0, %2) : @__main__.P
+  jump b1(%3)
 b3:
   jump b4
 b4:
-  %7 = call @range(0, %1, 1) : iter<int>
-  %8 = box %7 : any
-  %9 = call @list(%8) : list<int>
-  jump b8(1, %9)
-b5:
-  append %2, %5
-  jump b7
-b6:
-  jump b7
-b7:
-  jump b1
-b8(%p0: int, %p1: list<int>):
-  %10 = lt %p0, %1 : i1
-  br %10, b9, b10
-b9:
-  %11 = newlist : list<int>
-  jump b12(0)
-b10:
-  jump b11
-b11:
-  %12 = newlist : list<@__main__.P>
-  %13 = iter %p1 : iter<int>
-  jump b35
-b12(%p2: int):
-  %14 = lt %p2, %1 : i1
-  br %14, b13, b14
-b13:
-  %15 = add %p2, %p0 : int
-  %16 = box %15 : any
-  %17 = box %1 : any
-  %18 = newtuple : tuple<any...>
-  %19 = call @min#1(%16, %17, %18, None:any) : any
-  %20 = unbox %19 : int
-  %21 = mul 2, %p0 : int
-  %22 = add %p2, %21 : int
-  %23 = box %22 : any
-  %24 = box %1 : any
-  %25 = newtuple : tuple<any...>
-  %26 = call @min#1(%23, %24, %25, None:any) : any
-  %27 = unbox %26 : int
-  jump b16(%p2, %20)
-b14:
-  jump b15
-b15:
-  %28 = mul %p0, 2 : int
-  jump b8(%28, %11)
-b16(%p3: int, %p4: int):
-  %29 = lt %p3, %20 : i1
-  br %29, b20, b18
-b17:
-  br %reverse, b21, b22
-b18:
-  jump b19
-b19:
-  jump b27(%p3)
-b20:
-  %30 = lt %p4, %27 : i1
-  br %30, b17, b18
-b21:
-  %31 = index %p1, %p3 : int
-  %32 = index %2, %31 : @__main__.P
-  %33 = index %p1, %p4 : int
-  %34 = index %2, %33 : @__main__.P
-  %35 = call @__main__:P.__lt__(%32, %34) : i1
-  jump b23(%35)
-b22:
-  %36 = index %p1, %p4 : int
-  %37 = index %2, %36 : @__main__.P
-  %38 = index %p1, %p3 : int
-  %39 = index %2, %38 : @__main__.P
-  %40 = call @__main__:P.__lt__(%37, %39) : i1
-  jump b23(%40)
-b23(%p5: i1):
-  br %p5, b24, b25
-b24:
-  %41 = index %p1, %p4 : int
-  append %11, %41
-  %42 = add %p4, 1 : int
-  jump b26(%p3, %42)
-b25:
-  %43 = index %p1, %p3 : int
-  append %11, %43
-  %44 = add %p3, 1 : int
-  jump b26(%44, %p4)
-b26(%p6: int, %p7: int):
-  jump b16(%p6, %p7)
-b27(%p8: int):
-  %45 = lt %p8, %20 : i1
-  br %45, b28, b29
-b28:
-  %46 = index %p1, %p8 : int
-  append %11, %46
-  %47 = add %p8, 1 : int
-  jump b27(%47)
-b29:
-  jump b30
-b30:
-  jump b31(%p4)
-b31(%p9: int):
-  %48 = lt %p9, %27 : i1
-  br %48, b32, b33
-b32:
-  %49 = index %p1, %p9 : int
-  append %11, %49
-  %50 = add %p9, 1 : int
-  jump b31(%50)
-b33:
-  jump b34
-b34:
-  %51 = mul 2, %p0 : int
-  %52 = add %p2, %51 : int
-  jump b12(%52)
-b35:
-  %53 = next %13 : i1
-  br %53, b36, b37
-b36:
-  %54 = current %13 : int
-  %55 = index %0, %54 : @__main__.P
-  append %12, %55
-  jump b35
-b37:
-  jump b38
-b38:
-  ret %12
-}
-
-func @__sorted__#1(%iterable: list<@__main__.P>, %key: func(@__main__.P) -> int, %reverse: i1) -> list<@__main__.P> source "__sorted__" {
-b0:
-  %0 = slice %iterable, None, None, None : list<@__main__.P>
-  %1 = len %0 : int
-  %2 = newlist : list<int>
-  %3 = iter %0 : iter<@__main__.P>
-  jump b1
-b1:
-  %4 = next %3 : i1
-  br %4, b2, b3
-b2:
-  %5 = current %3 : @__main__.P
-  %6 = is %key, None : i1
-  br %6, b5, b6
-b3:
-  jump b4
-b4:
-  %7 = call @range(0, %1, 1) : iter<int>
-  %8 = box %7 : any
-  %9 = call @list(%8) : list<int>
-  jump b8(1, %9)
-b5:
-  jump b7
-b6:
-  %10 = callclosure %key(%5) : int
-  append %2, %10
-  jump b7
-b7:
-  jump b1
-b8(%p0: int, %p1: list<int>):
-  %11 = lt %p0, %1 : i1
-  br %11, b9, b10
-b9:
-  %12 = newlist : list<int>
-  jump b12(0)
-b10:
-  jump b11
-b11:
-  %13 = newlist : list<@__main__.P>
-  %14 = iter %p1 : iter<int>
-  jump b35
-b12(%p2: int):
-  %15 = lt %p2, %1 : i1
-  br %15, b13, b14
-b13:
-  %16 = add %p2, %p0 : int
-  %17 = box %16 : any
-  %18 = box %1 : any
-  %19 = newtuple : tuple<any...>
-  %20 = call @min#1(%17, %18, %19, None:any) : any
-  %21 = unbox %20 : int
-  %22 = mul 2, %p0 : int
-  %23 = add %p2, %22 : int
-  %24 = box %23 : any
-  %25 = box %1 : any
-  %26 = newtuple : tuple<any...>
-  %27 = call @min#1(%24, %25, %26, None:any) : any
-  %28 = unbox %27 : int
-  jump b16(%p2, %21)
-b14:
-  jump b15
-b15:
-  %29 = mul %p0, 2 : int
-  jump b8(%29, %12)
-b16(%p3: int, %p4: int):
-  %30 = lt %p3, %21 : i1
-  br %30, b20, b18
-b17:
-  br %reverse, b21, b22
-b18:
-  jump b19
-b19:
-  jump b27(%p3)
-b20:
-  %31 = lt %p4, %28 : i1
-  br %31, b17, b18
-b21:
-  %32 = index %p1, %p3 : int
-  %33 = index %2, %32 : int
-  %34 = index %p1, %p4 : int
-  %35 = index %2, %34 : int
-  %36 = lt %33, %35 : i1
-  jump b23(%36)
-b22:
-  %37 = index %p1, %p4 : int
-  %38 = index %2, %37 : int
-  %39 = index %p1, %p3 : int
-  %40 = index %2, %39 : int
-  %41 = lt %38, %40 : i1
-  jump b23(%41)
-b23(%p5: i1):
-  br %p5, b24, b25
-b24:
-  %42 = index %p1, %p4 : int
-  append %12, %42
-  %43 = add %p4, 1 : int
-  jump b26(%p3, %43)
-b25:
-  %44 = index %p1, %p3 : int
-  append %12, %44
-  %45 = add %p3, 1 : int
-  jump b26(%45, %p4)
-b26(%p6: int, %p7: int):
-  jump b16(%p6, %p7)
-b27(%p8: int):
-  %46 = lt %p8, %21 : i1
-  br %46, b28, b29
-b28:
-  %47 = index %p1, %p8 : int
-  append %12, %47
-  %48 = add %p8, 1 : int
-  jump b27(%48)
-b29:
-  jump b30
-b30:
-  jump b31(%p4)
-b31(%p9: int):
-  %49 = lt %p9, %28 : i1
-  br %49, b32, b33
-b32:
-  %50 = index %p1, %p9 : int
-  append %12, %50
-  %51 = add %p9, 1 : int
-  jump b31(%51)
-b33:
-  jump b34
-b34:
-  %52 = mul 2, %p0 : int
-  %53 = add %p2, %52 : int
-  jump b12(%53)
-b35:
-  %54 = next %14 : i1
-  br %54, b36, b37
-b36:
-  %55 = current %14 : int
-  %56 = index %0, %55 : @__main__.P
-  append %13, %56
-  jump b35
-b37:
-  jump b38
-b38:
-  ret %13
-}
-
-func @__sorted__#2(%iterable: list<int>, %key: func(int) -> int, %reverse: i1) -> list<int> source "__sorted__" {
-b0:
-  %0 = slice %iterable, None, None, None : list<int>
-  %1 = len %0 : int
-  %2 = newlist : list<int>
-  %3 = iter %0 : iter<int>
-  jump b1
-b1:
-  %4 = next %3 : i1
-  br %4, b2, b3
-b2:
-  %5 = current %3 : int
-  %6 = is %key, None : i1
-  br %6, b5, b6
-b3:
-  jump b4
-b4:
-  %7 = call @range(0, %1, 1) : iter<int>
-  %8 = box %7 : any
-  %9 = call @list(%8) : list<int>
-  jump b8(1, %9)
-b5:
-  jump b7
-b6:
-  %10 = callclosure %key(%5) : int
-  append %2, %10
-  jump b7
-b7:
-  jump b1
-b8(%p0: int, %p1: list<int>):
-  %11 = lt %p0, %1 : i1
-  br %11, b9, b10
-b9:
-  %12 = newlist : list<int>
-  jump b12(0)
-b10:
-  jump b11
-b11:
-  %13 = newlist : list<int>
-  %14 = iter %p1 : iter<int>
-  jump b35
-b12(%p2: int):
-  %15 = lt %p2, %1 : i1
-  br %15, b13, b14
-b13:
-  %16 = add %p2, %p0 : int
-  %17 = box %16 : any
-  %18 = box %1 : any
-  %19 = newtuple : tuple<any...>
-  %20 = call @min#1(%17, %18, %19, None:any) : any
-  %21 = unbox %20 : int
-  %22 = mul 2, %p0 : int
-  %23 = add %p2, %22 : int
-  %24 = box %23 : any
-  %25 = box %1 : any
-  %26 = newtuple : tuple<any...>
-  %27 = call @min#1(%24, %25, %26, None:any) : any
-  %28 = unbox %27 : int
-  jump b16(%p2, %21)
-b14:
-  jump b15
-b15:
-  %29 = mul %p0, 2 : int
-  jump b8(%29, %12)
-b16(%p3: int, %p4: int):
-  %30 = lt %p3, %21 : i1
-  br %30, b20, b18
-b17:
-  br %reverse, b21, b22
-b18:
-  jump b19
-b19:
-  jump b27(%p3)
-b20:
-  %31 = lt %p4, %28 : i1
-  br %31, b17, b18
-b21:
-  %32 = index %p1, %p3 : int
-  %33 = index %2, %32 : int
-  %34 = index %p1, %p4 : int
-  %35 = index %2, %34 : int
-  %36 = lt %33, %35 : i1
-  jump b23(%36)
-b22:
-  %37 = index %p1, %p4 : int
-  %38 = index %2, %37 : int
-  %39 = index %p1, %p3 : int
-  %40 = index %2, %39 : int
-  %41 = lt %38, %40 : i1
-  jump b23(%41)
-b23(%p5: i1):
-  br %p5, b24, b25
-b24:
-  %42 = index %p1, %p4 : int
-  append %12, %42
-  %43 = add %p4, 1 : int
-  jump b26(%p3, %43)
-b25:
-  %44 = index %p1, %p3 : int
-  append %12, %44
-  %45 = add %p3, 1 : int
-  jump b26(%45, %p4)
-b26(%p6: int, %p7: int):
-  jump b16(%p6, %p7)
-b27(%p8: int):
-  %46 = lt %p8, %21 : i1
-  br %46, b28, b29
-b28:
-  %47 = index %p1, %p8 : int
-  append %12, %47
-  %48 = add %p8, 1 : int
-  jump b27(%48)
-b29:
-  jump b30
-b30:
-  jump b31(%p4)
-b31(%p9: int):
-  %49 = lt %p9, %28 : i1
-  br %49, b32, b33
-b32:
-  %50 = index %p1, %p9 : int
-  append %12, %50
-  %51 = add %p9, 1 : int
-  jump b31(%51)
-b33:
-  jump b34
-b34:
-  %52 = mul 2, %p0 : int
-  %53 = add %p2, %52 : int
-  jump b12(%53)
-b35:
-  %54 = next %14 : i1
-  br %54, b36, b37
-b36:
-  %55 = current %14 : int
-  %56 = index %0, %55 : int
-  append %13, %56
-  jump b35
-b37:
-  jump b38
-b38:
-  ret %13
-}
-
-func @__min__(%iterable: list<@__main__.P>, %key: none) -> @__main__.P source "__min__" {
-b0:
-  %0 = slice %iterable, None, None, None : list<@__main__.P>
-  %1 = len %0 : int
-  %2 = ne %1, 0 : i1
-  br %2, b2, b1
-b1:
-  %3 = newtuple 'min() iterable argument is empty':any : tuple<any...>
-  %4 = call @BaseException.__init__(%3) : @ValueError
-  raise %4
-b2:
-  jump b3
-b3:
-  %5 = index %0, 0 : @__main__.P
-  %6 = slice %0, 1, None, None : list<@__main__.P>
-  %7 = iter %6 : iter<@__main__.P>
-  jump b4(%5)
-b4(%p0: @__main__.P):
-  %8 = next %7 : i1
-  br %8, b5, b6
-b5:
-  %9 = current %7 : @__main__.P
-  %10 = is %key, None : i1
-  br %10, b8, b9
-b6:
-  jump b7
-b7:
   ret %p0
-b8:
-  %11 = call @__main__:P.__lt__(%9, %p0) : i1
-  br %11, b11, b12
-b9:
-  jump b10(%p0)
-b10(%p1: @__main__.P):
-  jump b4(%p1)
-b11:
-  jump b13(%9)
-b12:
-  jump b13(%p0)
-b13(%p2: @__main__.P):
-  jump b10(%p2)
 }
 
-func @__max__(%iterable: list<@__main__.P>, %key: func(@__main__.P) -> int) -> @__main__.P source "__max__" {
+func @__min__(%iterable: list<@__main__.P>) -> @__main__.P source "__min__" {
 b0:
-  %0 = slice %iterable, None, None, None : list<@__main__.P>
-  %1 = len %0 : int
-  %2 = ne %1, 0 : i1
-  br %2, b2, b1
-b1:
-  %3 = newtuple 'max() iterable argument is empty':any : tuple<any...>
-  %4 = call @BaseException.__init__(%3) : @ValueError
-  raise %4
+  %0 = iter %iterable : iter<@__main__.P>
+  jump b1(True, False, undef:@__main__.P)
+b1(%p0: i1, %p1: i1, %p2: @__main__.P):
+  %1 = next %0 : i1
+  br %1, b2, b3
 b2:
-  jump b3
+  %2 = current %0 : @__main__.P
+  br %p0, b5, b6
 b3:
-  %5 = index %0, 0 : @__main__.P
-  %6 = slice %0, 1, None, None : list<@__main__.P>
-  %7 = iter %6 : iter<@__main__.P>
-  jump b4(%5)
-b4(%p0: @__main__.P):
-  %8 = next %7 : i1
-  br %8, b5, b6
+  jump b4
+b4:
+  br %p0, b13, b14
 b5:
-  %9 = current %7 : @__main__.P
-  %10 = is %key, None : i1
-  br %10, b8, b9
+  jump b7(False, True, %2)
 b6:
-  jump b7
-b7:
-  ret %p0
+  br %p1, b11, b12
+b7(%p3: i1, %p4: i1, %p5: @__main__.P):
+  jump b1(%p3, %p4, %p5)
 b8:
-  jump b10(%p0)
+  jump b10(True, %2)
 b9:
-  %11 = callclosure %key(%9) : int
-  %12 = callclosure %key(%p0) : int
-  %13 = gt %11, %12 : i1
-  br %13, b11, b12
-b10(%p1: @__main__.P):
-  jump b4(%p1)
+  jump b10(%p1, %p2)
+b10(%p6: i1, %p7: @__main__.P):
+  jump b7(%p0, %p6, %p7)
 b11:
-  jump b13(%9)
+  %3 = call @__main__:P.__lt__(%2, %p2) : i1
+  br %3, b8, b9
 b12:
-  jump b13(%p0)
-b13(%p2: @__main__.P):
-  jump b10(%p2)
+  %4 = call @UnboundLocalError("name 'best' is not bound") : @UnboundLocalError
+  raise %4
+b13:
+  %5 = newtuple 'min() iterable argument is empty':any : tuple<any...>
+  %6 = call @BaseException.__init__(%5) : @ValueError
+  raise %6
+b14:
+  jump b15
+b15:
+  br %p1, b16, b17
+b16:
+  ret %p2
+b17:
+  %7 = call @UnboundLocalError("name 'best' is not bound") : @UnboundLocalError
+  raise %7
 }
 
-func @__max2__(%a: @__main__.P, %b: @__main__.P, %key: none) -> @__main__.P source "__max2__" {
+func @__maxkey__(%iterable: list<@__main__.P>, %key: func(@__main__.P) -> int) -> @__main__.P source "__maxkey__" {
 b0:
-  %0 = is %key, None : i1
+  %0 = newlist : list<@__main__.P>
+  %1 = newlist : list<int>
+  %2 = iter %iterable : iter<@__main__.P>
+  jump b1
+b1:
+  %3 = next %2 : i1
+  br %3, b2, b3
+b2:
+  %4 = current %2 : @__main__.P
+  %5 = callclosure %key(%4) : int
+  %6 = len %0 : int
+  %7 = ne %6, 0 : i1
+  br %7, b6, b5
+b3:
+  jump b4
+b4:
+  %8 = len %0 : int
+  %9 = ne %8, 0 : i1
+  br %9, b12, b11
+b5:
+  append %0, %4
+  append %1, %5
+  jump b7
+b6:
+  %10 = index %1, 0 : int
+  %11 = gt %5, %10 : i1
+  br %11, b8, b9
+b7:
+  jump b1
+b8:
+  setindex %0, 0, %4
+  setindex %1, 0, %5
+  jump b10
+b9:
+  jump b10
+b10:
+  jump b7
+b11:
+  %12 = newtuple 'max() iterable argument is empty':any : tuple<any...>
+  %13 = call @BaseException.__init__(%12) : @ValueError
+  raise %13
+b12:
+  jump b13
+b13:
+  %14 = index %0, 0 : @__main__.P
+  ret %14
+}
+
+func @__max2__(%a: @__main__.P, %b: @__main__.P) -> @__main__.P source "__max2__" {
+b0:
+  %0 = call @__main__:P.__lt__(%a, %b) : i1
   br %0, b1, b2
 b1:
-  %1 = call @__main__:P.__lt__(%a, %b) : i1
-  br %1, b4, b5
+  ret %b
 b2:
   jump b3
 b3:
   ret %a
-b4:
-  ret %b
-b5:
-  jump b6
-b6:
-  jump b3
 }
 
-func @__sum__(%iterable: list<@__main__.P>, %start: @__main__.P) -> @__main__.P source "__sum__" {
+func @__sortedints__(%iterable: list<int>, %reverse: i1) -> list<int> source "__sortedints__" {
 b0:
-  %0 = slice %iterable, None, None, None : list<@__main__.P>
-  %1 = len %0 : int
-  %2 = ne %1, 0 : i1
-  br %2, b2, b1
+  %0 = newlist : list<int>
+  %1 = iter %iterable : iter<int>
+  jump b1
 b1:
-  ret %start
+  %2 = next %1 : i1
+  br %2, b2, b3
 b2:
-  jump b3
+  %3 = current %1 : int
+  append %0, %3
+  jump b1
 b3:
-  %3 = index %0, 0 : @__main__.P
-  %4 = call @__main__:P.__add__(%start, %3) : @__main__.P
-  %5 = slice %0, 1, None, None : list<@__main__.P>
-  %6 = iter %5 : iter<@__main__.P>
-  jump b4(%4)
-b4(%p0: @__main__.P):
-  %7 = next %6 : i1
-  br %7, b5, b6
+  jump b4
+b4:
+  %4 = call @__sortints__(%0, %reverse) : list<int>
+  ret %4
+}
+
+func @__sorted__(%iterable: list<@__main__.P>, %reverse: i1) -> list<@__main__.P> source "__sorted__" {
+b0:
+  %0 = newlist : list<@__main__.P>
+  %1 = iter %iterable : iter<@__main__.P>
+  jump b1
+b1:
+  %2 = next %1 : i1
+  br %2, b2, b3
+b2:
+  %3 = current %1 : @__main__.P
+  append %0, %3
+  jump b1
+b3:
+  jump b4
+b4:
+  %4 = len %0 : int
+  %5 = newlist : list<@__main__.P>
+  %6 = iter %0 : iter<@__main__.P>
+  jump b5
 b5:
-  %8 = current %6 : @__main__.P
-  %9 = call @__main__:P.__add__(%p0, %8) : @__main__.P
-  jump b4(%9)
+  %7 = next %6 : i1
+  br %7, b6, b7
 b6:
+  %8 = current %6 : @__main__.P
+  append %5, %8
+  jump b5
+b7:
+  jump b8
+b8:
+  jump b9(1, %0, %5)
+b9(%p0: int, %p1: list<@__main__.P>, %p2: list<@__main__.P>):
+  %9 = lt %p0, %4 : i1
+  br %9, b10, b11
+b10:
+  jump b13(0, 0)
+b11:
+  jump b12
+b12:
+  ret %p1
+b13(%p3: int, %p4: int):
+  %10 = lt %p3, %4 : i1
+  br %10, b14, b15
+b14:
+  %11 = add %p3, %p0 : int
+  %12 = gt %11, %4 : i1
+  br %12, b17, b18
+b15:
+  jump b16
+b16:
+  %13 = mul %p0, 2 : int
+  jump b9(%13, %p2, %p1)
+b17:
+  jump b19(%4)
+b18:
+  jump b19(%11)
+b19(%p5: int):
+  %14 = mul 2, %p0 : int
+  %15 = add %p3, %14 : int
+  %16 = gt %15, %4 : i1
+  br %16, b20, b21
+b20:
+  jump b22(%4)
+b21:
+  jump b22(%15)
+b22(%p6: int):
+  jump b23(%p3, %p5, %p4)
+b23(%p7: int, %p8: int, %p9: int):
+  %17 = lt %p7, %p5 : i1
+  br %17, b27, b25
+b24:
+  br %reverse, b28, b29
+b25:
+  jump b26
+b26:
+  jump b34(%p7, %p9)
+b27:
+  %18 = lt %p8, %p6 : i1
+  br %18, b24, b25
+b28:
+  %19 = index %p1, %p7 : @__main__.P
+  %20 = index %p1, %p8 : @__main__.P
+  %21 = call @__main__:P.__lt__(%19, %20) : i1
+  jump b30(%21)
+b29:
+  %22 = index %p1, %p8 : @__main__.P
+  %23 = index %p1, %p7 : @__main__.P
+  %24 = call @__main__:P.__lt__(%22, %23) : i1
+  jump b30(%24)
+b30(%p10: i1):
+  br %p10, b31, b32
+b31:
+  %25 = index %p1, %p8 : @__main__.P
+  setindex %p2, %p9, %25
+  %26 = add %p8, 1 : int
+  jump b33(%p7, %26)
+b32:
+  %27 = index %p1, %p7 : @__main__.P
+  setindex %p2, %p9, %27
+  %28 = add %p7, 1 : int
+  jump b33(%28, %p8)
+b33(%p11: int, %p12: int):
+  %29 = add %p9, 1 : int
+  jump b23(%p11, %p12, %29)
+b34(%p13: int, %p14: int):
+  %30 = lt %p13, %p5 : i1
+  br %30, b35, b36
+b35:
+  %31 = index %p1, %p13 : @__main__.P
+  setindex %p2, %p14, %31
+  %32 = add %p13, 1 : int
+  %33 = add %p14, 1 : int
+  jump b34(%32, %33)
+b36:
+  jump b37
+b37:
+  jump b38(%p8, %p14)
+b38(%p15: int, %p16: int):
+  %34 = lt %p15, %p6 : i1
+  br %34, b39, b40
+b39:
+  %35 = index %p1, %p15 : @__main__.P
+  setindex %p2, %p16, %35
+  %36 = add %p15, 1 : int
+  %37 = add %p16, 1 : int
+  jump b38(%36, %37)
+b40:
+  jump b41
+b41:
+  %38 = mul 2, %p0 : int
+  %39 = add %p3, %38 : int
+  jump b13(%39, %p16)
+}
+
+func @__sortedkey__#0(%iterable: list<@__main__.P>, %key: func(@__main__.P) -> int, %reverse: i1) -> list<@__main__.P> source "__sortedkey__" {
+b0:
+  %0 = newlist : list<@__main__.P>
+  %1 = newlist : list<int>
+  %2 = iter %iterable : iter<@__main__.P>
+  jump b1
+b1:
+  %3 = next %2 : i1
+  br %3, b2, b3
+b2:
+  %4 = current %2 : @__main__.P
+  append %0, %4
+  %5 = callclosure %key(%4) : int
+  append %1, %5
+  jump b1
+b3:
+  jump b4
+b4:
+  %6 = len %0 : int
+  %7 = newlist : list<int>
+  jump b5(0)
+b5(%p0: int):
+  %8 = lt %p0, %6 : i1
+  br %8, b6, b8
+b6:
+  append %7, %p0
   jump b7
 b7:
-  ret %p0
+  %9 = add %p0, 1 : int
+  jump b5(%9)
+b8:
+  jump b9
+b9:
+  jump b10(1, %7)
+b10(%p1: int, %p2: list<int>):
+  %10 = lt %p1, %6 : i1
+  br %10, b11, b12
+b11:
+  %11 = newlist : list<int>
+  jump b14(0)
+b12:
+  jump b13
+b13:
+  %12 = newlist : list<@__main__.P>
+  %13 = iter %p2 : iter<int>
+  jump b43
+b14(%p3: int):
+  %14 = lt %p3, %6 : i1
+  br %14, b15, b16
+b15:
+  %15 = add %p3, %p1 : int
+  %16 = gt %15, %6 : i1
+  br %16, b18, b19
+b16:
+  jump b17
+b17:
+  %17 = mul %p1, 2 : int
+  jump b10(%17, %11)
+b18:
+  jump b20(%6)
+b19:
+  jump b20(%15)
+b20(%p4: int):
+  %18 = mul 2, %p1 : int
+  %19 = add %p3, %18 : int
+  %20 = gt %19, %6 : i1
+  br %20, b21, b22
+b21:
+  jump b23(%6)
+b22:
+  jump b23(%19)
+b23(%p5: int):
+  jump b24(%p3, %p4)
+b24(%p6: int, %p7: int):
+  %21 = lt %p6, %p4 : i1
+  br %21, b28, b26
+b25:
+  br %reverse, b29, b30
+b26:
+  jump b27
+b27:
+  jump b35(%p6)
+b28:
+  %22 = lt %p7, %p5 : i1
+  br %22, b25, b26
+b29:
+  %23 = index %p2, %p6 : int
+  %24 = index %1, %23 : int
+  %25 = index %p2, %p7 : int
+  %26 = index %1, %25 : int
+  %27 = lt %24, %26 : i1
+  jump b31(%27)
+b30:
+  %28 = index %p2, %p7 : int
+  %29 = index %1, %28 : int
+  %30 = index %p2, %p6 : int
+  %31 = index %1, %30 : int
+  %32 = lt %29, %31 : i1
+  jump b31(%32)
+b31(%p8: i1):
+  br %p8, b32, b33
+b32:
+  %33 = index %p2, %p7 : int
+  append %11, %33
+  %34 = add %p7, 1 : int
+  jump b34(%p6, %34)
+b33:
+  %35 = index %p2, %p6 : int
+  append %11, %35
+  %36 = add %p6, 1 : int
+  jump b34(%36, %p7)
+b34(%p9: int, %p10: int):
+  jump b24(%p9, %p10)
+b35(%p11: int):
+  %37 = lt %p11, %p4 : i1
+  br %37, b36, b37
+b36:
+  %38 = index %p2, %p11 : int
+  append %11, %38
+  %39 = add %p11, 1 : int
+  jump b35(%39)
+b37:
+  jump b38
+b38:
+  jump b39(%p7)
+b39(%p12: int):
+  %40 = lt %p12, %p5 : i1
+  br %40, b40, b41
+b40:
+  %41 = index %p2, %p12 : int
+  append %11, %41
+  %42 = add %p12, 1 : int
+  jump b39(%42)
+b41:
+  jump b42
+b42:
+  %43 = mul 2, %p1 : int
+  %44 = add %p3, %43 : int
+  jump b14(%44)
+b43:
+  %45 = next %13 : i1
+  br %45, b44, b45
+b44:
+  %46 = current %13 : int
+  %47 = index %0, %46 : @__main__.P
+  append %12, %47
+  jump b43
+b45:
+  jump b46
+b46:
+  ret %12
 }
 
-extern func @sorted(%iterable: any, %key: any, %reverse: i1) -> list<any> source "sorted"
+func @__sortedkey__#1(%iterable: list<int>, %key: func(int) -> int, %reverse: i1) -> list<int> source "__sortedkey__" {
+b0:
+  %0 = newlist : list<int>
+  %1 = newlist : list<int>
+  %2 = iter %iterable : iter<int>
+  jump b1
+b1:
+  %3 = next %2 : i1
+  br %3, b2, b3
+b2:
+  %4 = current %2 : int
+  append %0, %4
+  %5 = callclosure %key(%4) : int
+  append %1, %5
+  jump b1
+b3:
+  jump b4
+b4:
+  %6 = len %0 : int
+  %7 = newlist : list<int>
+  jump b5(0)
+b5(%p0: int):
+  %8 = lt %p0, %6 : i1
+  br %8, b6, b8
+b6:
+  append %7, %p0
+  jump b7
+b7:
+  %9 = add %p0, 1 : int
+  jump b5(%9)
+b8:
+  jump b9
+b9:
+  jump b10(1, %7)
+b10(%p1: int, %p2: list<int>):
+  %10 = lt %p1, %6 : i1
+  br %10, b11, b12
+b11:
+  %11 = newlist : list<int>
+  jump b14(0)
+b12:
+  jump b13
+b13:
+  %12 = newlist : list<int>
+  %13 = iter %p2 : iter<int>
+  jump b43
+b14(%p3: int):
+  %14 = lt %p3, %6 : i1
+  br %14, b15, b16
+b15:
+  %15 = add %p3, %p1 : int
+  %16 = gt %15, %6 : i1
+  br %16, b18, b19
+b16:
+  jump b17
+b17:
+  %17 = mul %p1, 2 : int
+  jump b10(%17, %11)
+b18:
+  jump b20(%6)
+b19:
+  jump b20(%15)
+b20(%p4: int):
+  %18 = mul 2, %p1 : int
+  %19 = add %p3, %18 : int
+  %20 = gt %19, %6 : i1
+  br %20, b21, b22
+b21:
+  jump b23(%6)
+b22:
+  jump b23(%19)
+b23(%p5: int):
+  jump b24(%p3, %p4)
+b24(%p6: int, %p7: int):
+  %21 = lt %p6, %p4 : i1
+  br %21, b28, b26
+b25:
+  br %reverse, b29, b30
+b26:
+  jump b27
+b27:
+  jump b35(%p6)
+b28:
+  %22 = lt %p7, %p5 : i1
+  br %22, b25, b26
+b29:
+  %23 = index %p2, %p6 : int
+  %24 = index %1, %23 : int
+  %25 = index %p2, %p7 : int
+  %26 = index %1, %25 : int
+  %27 = lt %24, %26 : i1
+  jump b31(%27)
+b30:
+  %28 = index %p2, %p7 : int
+  %29 = index %1, %28 : int
+  %30 = index %p2, %p6 : int
+  %31 = index %1, %30 : int
+  %32 = lt %29, %31 : i1
+  jump b31(%32)
+b31(%p8: i1):
+  br %p8, b32, b33
+b32:
+  %33 = index %p2, %p7 : int
+  append %11, %33
+  %34 = add %p7, 1 : int
+  jump b34(%p6, %34)
+b33:
+  %35 = index %p2, %p6 : int
+  append %11, %35
+  %36 = add %p6, 1 : int
+  jump b34(%36, %p7)
+b34(%p9: int, %p10: int):
+  jump b24(%p9, %p10)
+b35(%p11: int):
+  %37 = lt %p11, %p4 : i1
+  br %37, b36, b37
+b36:
+  %38 = index %p2, %p11 : int
+  append %11, %38
+  %39 = add %p11, 1 : int
+  jump b35(%39)
+b37:
+  jump b38
+b38:
+  jump b39(%p7)
+b39(%p12: int):
+  %40 = lt %p12, %p5 : i1
+  br %40, b40, b41
+b40:
+  %41 = index %p2, %p12 : int
+  append %11, %41
+  %42 = add %p12, 1 : int
+  jump b39(%42)
+b41:
+  jump b42
+b42:
+  %43 = mul 2, %p1 : int
+  %44 = add %p3, %43 : int
+  jump b14(%44)
+b43:
+  %45 = next %13 : i1
+  br %45, b44, b45
+b44:
+  %46 = current %13 : int
+  %47 = index %0, %46 : int
+  append %12, %47
+  jump b43
+b45:
+  jump b46
+b46:
+  ret %12
+}
 
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 
-extern func @range(%start: int, %stop: int, %step: int) -> iter<int> source "range"
-
-extern func @list(%a: any) -> list<int> source "list"
-
-extern func @min#1(%a: any, %b: any, %rest: tuple<any...>, %key: any) -> any source "min"
+extern func @UnboundLocalError(%msg: str) -> @UnboundLocalError source "UnboundLocalError"
 
 extern func @BaseException.__init__(%args: tuple<any...>) -> @ValueError source "BaseException.__init__"
+
+extern func @__sortints__(%items: list<int>, %reverse: i1) -> list<int> source "__sortints__"
 
 entry @__main__:<module>

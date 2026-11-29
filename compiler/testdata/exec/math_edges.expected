@@ -1,0 +1,11 @@
+inf inf 0.0 0.0
+921.0340371976182 1328.771237954945 400.0 762.4618986159398 399.99999999999994 0.000752574989159953
+0.0 0.0 5.0 41.44653167389282 36.7368005696771
+sqrt int too large to convert to float
+log0 expected a positive input
+log2neg expected a positive input
+logf0 expected a positive input, got 0.0
+base0 expected a positive input
+base0f expected a positive input, got 0.0
+base1 division by zero
+exit: 0

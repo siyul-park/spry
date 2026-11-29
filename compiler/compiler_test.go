@@ -301,11 +301,11 @@ func TestCompile(t *testing.T) {
 	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
 			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
-			{"generator passed to a host function", "def g():\n    yield 1\n\nprint(any(x > 0 for x in g()))\n", "host function cannot resume"},
+			{"generator passed to a host function", "def g():\n    yield 1\n\nxs = [0]\nxs.extend(g())\nprint(xs)\n", "minivm#390"},
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
 			{"repr of a list of instances", "class C:\n    pass\n\nprint([C()])\n", "__repr__"},
-			{"instances with __eq__ as keys", "class V:\n    def __eq__(self, o: 'V') -> bool:\n        return True\n\nx = {V(): 1}\nprint(len(x))\n", "hashed table"},
+			{"instances with __eq__ as keys", "class V:\n    def __eq__(self, o: 'V') -> bool:\n        return True\n\nx = {V(): 1}\nprint(len(x))\n", "dynamic attribute __setitem__"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
 
@@ -363,6 +363,24 @@ func TestCompile(t *testing.T) {
 		}
 	})
 
+	t.Run("zero cost: math and the builtins that loop are instructions and compiled loops", func(t *testing.T) {
+		out := listing(t, "aggregates.py", readFile(t, "aggregates.py"), 2)
+
+		require.Contains(t, funcBody(out, "__main__.hypot"), "f64.sqrt")
+		require.NotContains(t, funcBody(out, "__main__.hypot"), "ref.test")
+		require.Contains(t, funcBody(out, "__main__.whole"), "f64.floor")
+		require.Contains(t, funcBody(out, "__main__.whole"), "f64.ceil")
+		for _, op := range []string{"array.new", "array.append", "call"} {
+			require.NotContains(t, funcBody(out, "__main__.energy"), op, "the sum of a generator expression is its loop: no list, no call")
+		}
+		require.Contains(t, funcBody(out, "__main__.energy"), "f64.mul")
+		require.Regexp(t, `array\.append\n\d+:\tdrop`, funcBody(out, "__main__.collect"), "array.append leaves the array on the stack (minivm#392)")
+		require.Contains(t, out, `name "builtins.__min__"`)
+		for _, op := range []string{"resume", "coro.value", "coro.done", "yield"} {
+			require.NotContains(t, out, op, "no coroutine is made for a sum or a min over a list")
+		}
+	})
+
 	t.Run("zero cost: a constant operand needs one type test", func(t *testing.T) {
 		out := asm0(t, "def f(a):\n    return a + 1\n\nprint(f(1))\n")
 
@@ -397,7 +415,7 @@ func TestCompile(t *testing.T) {
 		out := listing(t, "m.py", "def f():\n    x = 0\n    for i in range(10):\n        x = i * i + 3\n    return x\n\nprint(f())\n", 2)
 
 		body := funcBody(out, "__main__.f")
-		for _, op := range []string{"i32.mul", "i32.add", "i32.lt_s"} {
+		for _, op := range []string{"i32.mul", "i32.add", "i32.ge_s"} {
 			require.Contains(t, body, op)
 		}
 		require.NotContains(t, body, "ref.", "no kind test, cast or box inside the loop")
@@ -409,7 +427,7 @@ func TestCompile(t *testing.T) {
 		out := listing(t, "m.py", "def f():\n    s = 0\n    for i in range(10):\n        s += i\n    return s\n\nprint(f())\n", 2)
 
 		body := funcBody(out, "__main__.f")
-		require.Contains(t, body, "i32.lt_s", "the index compares as i32")
+		require.Contains(t, body, "i32.ge_s", "the index compares as i32, negated into the exit branch")
 		require.Contains(t, body, "i32.add", "the index steps as i32")
 		require.NotContains(t, body, "ref.", "no kind test and no cast, in the loop or after the overflow")
 		require.Equal(t, 1, strings.Count(body, "i64.add_ovf_s"))
@@ -432,7 +450,7 @@ func TestCompile(t *testing.T) {
 		body := funcBody(listing(t, "m.py", "def f(n):\n    k = 0\n    for i in range(n):\n        k = i + 1\n    return k\n\nprint(f(3))\n", 2), "__main__.f")
 
 		require.Equal(t, 2, strings.Count(body, "select"), "two saturating selects, in the preheader")
-		require.Contains(t, body, "i64.lt_s", "the index compares as i64")
+		require.Regexp(t, `i64\.(lt|ge)_s`, body, "the index compares as i64")
 		require.Equal(t, 1, strings.Count(body, "call"), "the bigint stop is clamped by the host")
 	})
 }

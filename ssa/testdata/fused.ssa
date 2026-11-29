@@ -1,0 +1,139 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'fused.py'
+  %1 = newlist 1, 2 : list<int>
+  %2 = call @indexed(%1) : int
+  %3 = newlist 1 : list<int>
+  %4 = newlist 2 : list<int>
+  %5 = call @pairs(%3, %4) : tuple<list<int>,dict<int,int>>
+  %6 = box %2 : any
+  %7 = box %5 : any
+  %8 = newtuple %6, %7 : tuple<any...>
+  %9 = call @builtins:print(%8, ' ':str?, '\n':str?, None:any, False) : none
+  %10 = newlist 1, 2 : list<int>
+  %11 = call @show(%10, '-') : none
+  ret
+}
+
+func @indexed(%xs: list<int>) -> int source "indexed" {
+b0:
+  %0 = iter %xs : iter<int>
+  jump b2(1, 0)
+b1:
+  ret %p1
+b2(%p0: int, %p1: int):
+  %1 = next %0 : i1
+  br %1, b4, b3
+b3:
+  jump b1
+b4:
+  %2 = current %0 : int
+  %3 = mul %p0, %2 : int
+  %4 = add %p1, %3 : int
+  jump b5
+b5:
+  %5 = add %p0, 1 : int
+  jump b2(%5, %4)
+}
+
+func @pairs(%xs: list<int>, %ys: list<int>) -> tuple<list<int>,dict<int,int>> source "pairs" {
+b0:
+  %0 = newlist : list<int>
+  %1 = iter %xs : iter<int>
+  %2 = iter %ys : iter<int>
+  jump b1
+b1:
+  %3 = next %1 : i1
+  br %3, b3, b2
+b2:
+  %4 = newlist : list<tuple<int,int>>
+  %5 = iter %xs : iter<int>
+  %6 = iter %ys : iter<int>
+  jump b7
+b3:
+  %7 = next %2 : i1
+  br %7, b4, b2
+b4:
+  %8 = current %1 : int
+  %9 = current %2 : int
+  %10 = gt %8, 0 : i1
+  br %10, b6, b5
+b5:
+  jump b1
+b6:
+  %11 = add %8, %9 : int
+  append %0, %11
+  jump b5
+b7:
+  %12 = next %5 : i1
+  br %12, b9, b8
+b8:
+  %13 = newdict : dict<int,int>
+  %14 = iter %4 : iter<tuple<int,int>>
+  jump b12
+b9:
+  %15 = next %6 : i1
+  br %15, b10, b8
+b10:
+  %16 = current %5 : int
+  %17 = current %6 : int
+  %18 = newtuple %16, %17 : tuple<int,int>
+  append %4, %18
+  jump b11
+b11:
+  jump b7
+b12:
+  %19 = next %14 : i1
+  br %19, b13, b14
+b13:
+  %20 = current %14 : tuple<int,int>
+  %21 = index %20, 0 : int
+  %22 = index %20, 1 : int
+  setindex %13, %21, %22
+  jump b12
+b14:
+  %23 = newtuple %0, %13 : tuple<list<int>,dict<int,int>>
+  ret %23
+}
+
+func @show(%xs: list<int>, %sep: str) -> none source "show" {
+b0:
+  %0 = newlist : list<any>
+  %1 = iter %xs : iter<int>
+  jump b1
+b1:
+  %2 = next %1 : i1
+  br %2, b2, b3
+b2:
+  %3 = current %1 : int
+  %4 = box %3 : any
+  append %0, %4
+  jump b1
+b3:
+  %5 = cast %sep : str?
+  %6 = box %0 : any
+  %7 = call @builtins:tuple(%6) : tuple<any...>
+  %8 = call @builtins:print(%7, %5, '\n':str?, None:any, False) : none
+  ret
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+extern func @tuple(%a: any) -> tuple<any...> source "tuple"
+
+entry @__main__:<module>

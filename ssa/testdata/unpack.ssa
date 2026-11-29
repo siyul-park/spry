@@ -143,47 +143,47 @@ b0:
 
 func @loops(%pairs: list<tuple<int,int>>) -> int source "loops" {
 b0:
-  %0 = box %pairs : any
-  %1 = call @builtins:enumerate.__init__(%0, 0) : iter<tuple<int,tuple<int,int>>>
-  jump b1(0)
-b1(%p0: int):
-  %2 = next %1 : i1
-  br %2, b2, b3
-b2:
-  %3 = current %1 : tuple<int,tuple<int,int>>
-  %4 = index %3, 0 : int
-  %5 = index %3, 1 : tuple<int,int>
-  %6 = index %5, 0 : int
-  %7 = index %5, 1 : int
-  %8 = mul %4, %6 : int
-  %9 = add %8, %7 : int
-  %10 = add %p0, %9 : int
-  jump b1(%10)
+  %0 = iter %pairs : iter<tuple<int,int>>
+  jump b2(0, 0)
+b1:
+  %1 = newtuple 1, 2, 3 : tuple<int,int,int>
+  %2 = newtuple 4, 5, 6 : tuple<int,int,int>
+  %3 = newlist %1, %2 : list<tuple<int,int,int>>
+  %4 = iter %3 : iter<tuple<int,int,int>>
+  jump b6(%p1)
+b2(%p0: int, %p1: int):
+  %5 = next %0 : i1
+  br %5, b4, b3
 b3:
-  jump b4
+  jump b1
 b4:
-  %11 = newtuple 1, 2, 3 : tuple<int,int,int>
-  %12 = newtuple 4, 5, 6 : tuple<int,int,int>
-  %13 = newlist %11, %12 : list<tuple<int,int,int>>
-  %14 = iter %13 : iter<tuple<int,int,int>>
-  jump b5(%p0)
-b5(%p1: int):
-  %15 = next %14 : i1
-  br %15, b6, b7
-b6:
-  %16 = current %14 : tuple<int,int,int>
-  %17 = index %16, 0 : int
-  %18 = index %16, 1 : int
-  %19 = index %16, 2 : int
-  %20 = newlist %18, %19 : list<int>
-  %21 = len %20 : int
-  %22 = add %17, %21 : int
-  %23 = add %p1, %22 : int
-  jump b5(%23)
+  %6 = current %0 : tuple<int,int>
+  %7 = index %6, 0 : int
+  %8 = index %6, 1 : int
+  %9 = mul %p0, %7 : int
+  %10 = add %9, %8 : int
+  %11 = add %p1, %10 : int
+  jump b5
+b5:
+  %12 = add %p0, 1 : int
+  jump b2(%12, %11)
+b6(%p2: int):
+  %13 = next %4 : i1
+  br %13, b7, b8
 b7:
-  jump b8
+  %14 = current %4 : tuple<int,int,int>
+  %15 = index %14, 0 : int
+  %16 = index %14, 1 : int
+  %17 = index %14, 2 : int
+  %18 = newlist %16, %17 : list<int>
+  %19 = len %18 : int
+  %20 = add %15, %19 : int
+  %21 = add %p2, %20 : int
+  jump b6(%21)
 b8:
-  ret %p1
+  jump b9
+b9:
+  ret %p2
 }
 
 module builtins
@@ -191,7 +191,5 @@ module builtins
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
 
 extern func @ValueError(%msg: str) -> @ValueError source "ValueError"
-
-extern func @enumerate.__init__(%iterable: any, %start: int) -> iter<tuple<int,tuple<int,int>>> source "enumerate.__init__"
 
 entry @__main__:<module>

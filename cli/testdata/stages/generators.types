@@ -3,4 +3,6 @@ module __main__
   var __file__: str
   def countdown
     spec (n: int) -> collections.abc.Generator[int, None, None]
+prelude __sum__
+  spec (iterable: collections.abc.Generator[int, None, None], start: int = ...) -> int
 fallbacks 0

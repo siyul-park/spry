@@ -379,7 +379,7 @@ func (l *lowerer) typeOf(in *ssa.Instr) {
 // exception they handle. Any other dynamic attribute needs the host.
 func (l *lowerer) dynAttr(in *ssa.Instr) {
 	if base := l.u.findBase(); base == nil || !hasField(base, in.Attr) {
-		l.unsupported(in, "dynamic dispatch: items or keys of a class that defines __eq__ or __hash__ need the hashed table, ADR 0013")
+		l.unsupported(in, "dynamic attribute "+in.Attr+": the receiver is any and the attribute is not a field of BaseException, which needs a lookup by name at run time (step 17b)")
 	}
 	l.pushBase(in.Args[0])
 	l.emit(instr.I32_CONST, uint64(l.baseIndex(in.Attr)))

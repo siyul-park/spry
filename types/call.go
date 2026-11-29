@@ -28,6 +28,9 @@ func (s *spec) call(e *ast.Call, v *env) Type {
 	case isNever(cal.typ) && cal.f == nil && cal.form == nil && cal.meta == nil:
 		return Typ[Never]
 	case !ok:
+		if t, done := s.starredPrint(e, cal); done {
+			return t
+		}
 		return s.opaque(e, reasonDynamicCall, "a starred argument")
 	}
 	for _, a := range args {
@@ -60,13 +63,41 @@ func (s *spec) dispatchCall(e *ast.Call, cal callee, args []argv, v *env) Type {
 	return s.dynamicReason(e, "__call__", reasonDynamicCall, "the callee is not a known function", Typ[Any])
 }
 
+// starredPrint infers print(*items, sep=..., end=...): the one call with a
+// starred argument that is inferred, since the items only have to be written.
+// Each starred operand is iterated; the keywords were evaluated with the
+// arguments.
+func (s *spec) starredPrint(e *ast.Call, cal callee) (Type, bool) {
+	f := cal.f
+	if f == nil || cal.sel != nil || f.module == nil || f.module.name != "builtins" || f.name != "print" {
+		return nil, false
+	}
+	for _, k := range e.Keywords {
+		if k.Arg == nil {
+			return nil, false
+		}
+	}
+	for _, a := range e.Args {
+		if st, ok := a.(*ast.Starred); ok {
+			s.openEmpty(st.Value, Typ[Any])
+			s.iterate(Site{st, SiteIter, 0}, Site{st, SiteNext, 0}, s.starred[st])
+		}
+	}
+	s.calls[e] = &Call{Kind: Static, Func: f, Overload: -1, Slot: f.name}
+	return builtin("NoneType"), true
+}
+
 // arguments evaluates the arguments of a call. It reports false for a
 // starred argument, which is not inferred yet.
 func (s *spec) arguments(e *ast.Call, v *env) ([]argv, bool) {
 	var out []argv
 	ok := true
 	for _, a := range e.Args {
-		if _, star := a.(*ast.Starred); star {
+		if st, star := a.(*ast.Starred); star {
+			if s.starred == nil {
+				s.starred = map[*ast.Starred]Type{}
+			}
+			s.starred[st] = s.expr(st.Value, v)
 			ok = false
 			continue
 		}
@@ -273,6 +304,11 @@ func (s *spec) construct(e *ast.Call, m *Meta, args []argv) Type {
 		return s.opaque(e, reasonDynamicCall, "a call of a class that has no static constructor")
 	}
 	elem = bareClass(elem)
+	if name := elem.Obj().Name(); name == "enumerate" || name == "zip" {
+		for _, a := range args {
+			s.openEmpty(a.e, Typ[Any])
+		}
+	}
 	if name := elem.Obj().Name(); name == "str" || name == "bool" {
 		s.userArgs(e, name, args)
 	}

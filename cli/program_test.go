@@ -156,8 +156,8 @@ func TestExecute(t *testing.T) {
 		_, _, o0 := exec(t, "", "-X", "spry.opt=0", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
 		_, _, o1 := exec(t, "", "-X", "spry.opt=1", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)
 
-		require.NotContains(t, o0, "i32.lt_s")
-		require.Contains(t, o1, "i32.lt_s")
+		require.NotContains(t, o0, "i32.ge_s")
+		require.Contains(t, o1, "i32.ge_s")
 		for _, level := range []string{"0", "1", "2", "3"} {
 			_, stdout, _ := exec(t, "", "-X", "spry.opt="+level, "-c", src)
 			require.Equal(t, "18\n", stdout, level)

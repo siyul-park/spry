@@ -201,7 +201,7 @@ conformance/testdata/<category>/<name>.py
 conformance/testdata/<category>/<name>.expected      # stdout of python3.14, then a final line "exit: <code>"
 ```
 
-Categories mirror the subset. Present now: `basics` (`arith`, `strings`), `control` (`loops`), `functions` (`closures`). Planned: `classes`, `exceptions`, `generators`, `containers`, `match`, `modules`; their `.expected` files need `python3.14` and arrive with P3.
+Categories mirror the subset. Present now: `basics` (`arith`, `strings`), `builtins` (`aggregates`, `generators`, `math_funcs`, `enumerate_zip`, `print`, `conversions`, `ord_chr`), `control` (`loops`), `functions` (`closures`). Planned: `classes`, `exceptions`, `generators`, `containers`, `match`, `modules`; their `.expected` files need `python3.14` and arrive with P3.
 
 The harness runs `spry <name>.py` and compares stdout and exit code with `.expected`. Directives in leading comments:
 

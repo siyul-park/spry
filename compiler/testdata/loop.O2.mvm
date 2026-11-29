@@ -42,25 +42,25 @@ L0060:
 	position ip=83 source=12
 	position ip=94 source=14
 	position ip=99 source=13
-	position ip=103 source=15
-	position ip=113 source=17
-	position ip=125 source=16
-	position ip=134 source=18
-	position ip=138 source=20
-	position ip=141 source=22
-	position ip=146 source=21
-	position ip=156 source=23
-	position ip=160 source=24
-	position ip=170 source=26
-	position ip=182 source=25
-	position ip=191 source=28
-	position ip=194 source=29
-	position ip=198 source=30
-	position ip=202 source=31
-	position ip=212 source=34
-	position ip=224 source=33
-	position ip=233 source=10
-	position ip=245 source=15
+	position ip=102 source=15
+	position ip=112 source=17
+	position ip=124 source=16
+	position ip=133 source=18
+	position ip=137 source=20
+	position ip=140 source=22
+	position ip=145 source=21
+	position ip=155 source=23
+	position ip=159 source=24
+	position ip=169 source=26
+	position ip=181 source=25
+	position ip=190 source=28
+	position ip=193 source=29
+	position ip=197 source=30
+	position ip=201 source=31
+	position ip=211 source=34
+	position ip=223 source=33
+	position ip=232 source=10
+	position ip=244 source=15
 	i64
 	i64
 	i64
@@ -73,7 +73,7 @@ L0060:
 	0000:	local.get 0x00
 	0002:	ref.test 0x0000
 	0005:	i32.eqz
-	0006:	br_if L0233
+	0006:	br_if L0232
 	0009:	local.get 0x00
 	0011:	ref.cast 0x0000
 	0014:	local.set 0x08
@@ -104,91 +104,90 @@ L0060:
 	L0094:
 	0094:	local.get 0x02
 	0096:	local.get 0x01
-	0098:	i64.lt_s
-	0099:	i32.eqz
-	0100:	br_if L0134
+	0098:	i64.ge_s
+	0099:	br_if L0133
 	; loop.py:5
-	0103:	local.get 0x03
-	0105:	local.get 0x02
-	0107:	i64.add_ovf_s
-	0108:	br_if L0245
-	0111:	local.set 0x04
+	0102:	local.get 0x03
+	0104:	local.get 0x02
+	0106:	i64.add_ovf_s
+	0107:	br_if L0244
+	0110:	local.set 0x04
 	; loop.py:6
-	0113:	local.get 0x02
-	0115:	i64.const 0x0000000000000001
-	0124:	i64.add
-	0125:	local.get 0x04
-	0127:	local.set 0x03
-	0129:	local.set 0x02
-	0131:	br L0094
+	0112:	local.get 0x02
+	0114:	i64.const 0x0000000000000001
+	0123:	i64.add
+	0124:	local.get 0x04
+	0126:	local.set 0x03
+	0128:	local.set 0x02
+	0130:	br L0094
 	; loop.py:0
-	L0134:
-	0134:	local.get 0x03
-	0136:	local.set 0x05
-	L0138:
-	0138:	br L0191
+	L0133:
+	0133:	local.get 0x03
+	0135:	local.set 0x05
+	L0137:
+	0137:	br L0190
 	; loop.py:4
-	L0141:
-	0141:	local.get 0x04
-	0143:	local.get 0x01
-	0145:	i64.lt_s
-	0146:	br_if L0156
-	0149:	local.get 0x06
-	0151:	local.set 0x05
-	0153:	br L0138
+	L0140:
+	0140:	local.get 0x04
+	0142:	local.get 0x01
+	0144:	i64.lt_s
+	0145:	br_if L0155
+	0148:	local.get 0x06
+	0150:	local.set 0x05
+	0152:	br L0137
 	; loop.py:0
-	L0156:
-	0156:	local.get 0x04
-	0158:	local.set 0x07
+	L0155:
+	0155:	local.get 0x04
+	0157:	local.set 0x07
 	; loop.py:5
-	0160:	local.get 0x06
-	0162:	local.get 0x07
-	0164:	const.get 0x0006
-	0167:	call
-	0168:	local.set 0x07
+	0159:	local.get 0x06
+	0161:	local.get 0x07
+	0163:	const.get 0x0006
+	0166:	call
+	0167:	local.set 0x07
 	; loop.py:6
-	0170:	local.get 0x04
-	0172:	i64.const 0x0000000000000001
-	0181:	i64.add
-	0182:	local.get 0x07
-	0184:	local.set 0x06
-	0186:	local.set 0x04
-	0188:	br L0141
+	0169:	local.get 0x04
+	0171:	i64.const 0x0000000000000001
+	0180:	i64.add
+	0181:	local.get 0x07
+	0183:	local.set 0x06
+	0185:	local.set 0x04
+	0187:	br L0140
 	; loop.py:7
-	L0191:
-	0191:	local.get 0x05
-	0193:	return
+	L0190:
+	0190:	local.get 0x05
+	0192:	return
 	; loop.py:0
-	L0194:
-	0194:	local.get 0x03
-	0196:	local.set 0x07
-	0198:	local.get 0x02
-	0200:	local.set 0x05
+	L0193:
+	0193:	local.get 0x03
+	0195:	local.set 0x07
+	0197:	local.get 0x02
+	0199:	local.set 0x05
 	; loop.py:5
-	0202:	local.get 0x07
-	0204:	local.get 0x05
-	0206:	const.get 0x0006
-	0209:	call
-	0210:	local.set 0x05
+	0201:	local.get 0x07
+	0203:	local.get 0x05
+	0205:	const.get 0x0006
+	0208:	call
+	0209:	local.set 0x05
 	; loop.py:6
-	0212:	local.get 0x02
-	0214:	i64.const 0x0000000000000001
-	0223:	i64.add
-	0224:	local.get 0x05
-	0226:	local.set 0x06
-	0228:	local.set 0x04
-	0230:	br L0141
+	0211:	local.get 0x02
+	0213:	i64.const 0x0000000000000001
+	0222:	i64.add
+	0223:	local.get 0x05
+	0225:	local.set 0x06
+	0227:	local.set 0x04
+	0229:	br L0140
 	; loop.py:0
-	L0233:
-	0233:	local.get 0x00
-	0235:	const.get 0x0007
-	0238:	call
-	0239:	ref.cast 0x0000
-	0242:	br L0070
+	L0232:
+	0232:	local.get 0x00
+	0234:	const.get 0x0007
+	0237:	call
+	0238:	ref.cast 0x0000
+	0241:	br L0070
 	; loop.py:5
-	L0245:
-	0245:	drop
-	0246:	br L0194
+	L0244:
+	0244:	drop
+	0245:	br L0193
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable

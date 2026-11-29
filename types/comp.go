@@ -53,6 +53,9 @@ func (s *spec) comprehension(e ast.Expr, v *env) Type {
 	case *ast.DictComp:
 		return s.newContainer(e, "dict", items...)
 	}
+	if g, ok := e.(*ast.GeneratorExp); ok && s.inline[g] {
+		return s.newContainer(e, "list", items...)
+	}
 	return abcInstance("Generator", items[0], builtin("NoneType"), builtin("NoneType"))
 }
 

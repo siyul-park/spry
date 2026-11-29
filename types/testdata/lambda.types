@@ -18,6 +18,6 @@ module __main__
     spec (fs: list[<function <lambda>> | <function <lambda>>], x: int) -> list[int]
   def <lambda>
     general (y: int) -> int
-prelude __sorted__
-  spec (iterable: list[int], key: <function <lambda>> = ..., reverse: bool = ...) -> list[int]
+prelude __sortedkey__
+  spec (iterable: list[int], key: <function <lambda>>, reverse: bool = ...) -> list[int]
 fallbacks 0

@@ -1,3 +1,43 @@
+extern class @UnboundLocalError : @NameError {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+}
+
+extern class @NameError : @Exception {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+}
+
+extern class @Exception : @BaseException {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+}
+
+extern class @BaseException {
+  field args : tuple<any...>
+  field __cause__ : @BaseException?
+  field __context__ : @BaseException?
+  field __suppress_context__ : i1
+  field __traceback__ : any
+}
+
+extern class @ValueError : @Exception {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+}
+
 module __main__
 global @$init : i1
 global @__name__ : str
@@ -111,177 +151,258 @@ b2:
   %51 = box %50 : any
   %52 = call @builtins:list.reverse(%51) : none
   %53 = loadglobal @xs : list<int>
-  %54 = box %53 : any
-  %55 = call @builtins:max#0(%54, None:any) : any
-  %56 = unbox %55 : int
-  storeglobal @best, %56
+  %54 = call @builtins:__max__(%53) : int
+  storeglobal @best, %54
+  %55 = loadglobal @xs : list<int>
+  %56 = call @builtins:__sum__(%55, 0) : int
+  storeglobal @total, %56
   %57 = loadglobal @xs : list<int>
-  %58 = box %57 : any
-  %59 = call @builtins:sum#0(%58) : int
-  storeglobal @total, %59
-  %60 = loadglobal @xs : list<int>
-  %61 = box %60 : any
-  %62 = call @builtins:sorted(%61, None:any, True) : list<any>
-  %63 = cast %62 : list<int>
-  storeglobal @ordered, %63
-  %64 = newdict 'a', 1, 'b', 2 : dict<str,int>
-  storeglobal @d, %64
-  %65 = loadglobal @d : dict<str,int>
-  setindex %65, 'c', 3
-  %66 = loadglobal @d : dict<str,int>
-  %67 = index %66, 'a' : int
+  %58 = call @builtins:__sortedints__(%57, True) : list<int>
+  storeglobal @ordered, %58
+  %59 = newdict 'a', 1, 'b', 2 : dict<str,int>
+  storeglobal @d, %59
+  %60 = loadglobal @d : dict<str,int>
+  setindex %60, 'c', 3
+  %61 = loadglobal @d : dict<str,int>
+  %62 = index %61, 'a' : int
+  %63 = loadglobal @d : dict<str,int>
+  %64 = box %63 : any
+  %65 = call @builtins:dict.get#1(%64, 'z':any, 0:any) : any
+  %66 = unbox %65 : int
+  %67 = add %62, %66 : int
+  storeglobal @n, %67
   %68 = loadglobal @d : dict<str,int>
-  %69 = box %68 : any
-  %70 = call @builtins:dict.get#1(%69, 'z':any, 0:any) : any
-  %71 = unbox %70 : int
-  %72 = add %67, %71 : int
-  storeglobal @n, %72
-  %73 = loadglobal @d : dict<str,int>
-  %74 = iter %73 : iter<str>
+  %69 = iter %68 : iter<str>
   jump b3
 b3:
-  %75 = next %74 : i1
-  br %75, b4, b5
+  %70 = next %69 : i1
+  br %70, b4, b5
 b4:
-  %76 = current %74 : str
-  storeglobal @key, %76
-  %77 = loadglobal @n : int
-  %78 = loadglobal @d : dict<str,int>
-  %79 = loadglobal @key : str
-  %80 = index %78, %79 : int
-  %81 = add %77, %80 : int
-  storeglobal @n, %81
+  %71 = current %69 : str
+  storeglobal @key, %71
+  %72 = loadglobal @n : int
+  %73 = loadglobal @d : dict<str,int>
+  %74 = loadglobal @key : str
+  %75 = index %73, %74 : int
+  %76 = add %72, %75 : int
+  storeglobal @n, %76
   jump b3
 b5:
   jump b6
 b6:
-  %82 = loadglobal @d : dict<str,int>
-  %83 = box %82 : any
-  %84 = call @builtins:dict.items(%83) : any
-  %85 = iter %84 : iter<tuple<str,int>>
+  %77 = loadglobal @d : dict<str,int>
+  %78 = box %77 : any
+  %79 = call @builtins:dict.items(%78) : any
+  %80 = iter %79 : iter<tuple<str,int>>
   jump b7
 b7:
-  %86 = next %85 : i1
-  br %86, b8, b9
+  %81 = next %80 : i1
+  br %81, b8, b9
 b8:
-  %87 = current %85 : tuple<str,int>
-  %88 = index %87, 0 : str
-  storeglobal @key, %88
-  %89 = index %87, 1 : int
-  storeglobal @value, %89
-  %90 = loadglobal @n : int
-  %91 = loadglobal @value : int
-  %92 = add %90, %91 : int
-  storeglobal @n, %92
+  %82 = current %80 : tuple<str,int>
+  %83 = index %82, 0 : str
+  storeglobal @key, %83
+  %84 = index %82, 1 : int
+  storeglobal @value, %84
+  %85 = loadglobal @n : int
+  %86 = loadglobal @value : int
+  %87 = add %85, %86 : int
+  storeglobal @n, %87
   jump b7
 b9:
   jump b10
 b10:
-  %93 = loadglobal @d : dict<str,int>
+  %88 = loadglobal @d : dict<str,int>
+  %89 = box %88 : any
+  %90 = call @builtins:dict.keys(%89) : any
+  %91 = call @builtins:list(%90) : list<str>
+  storeglobal @keys, %91
+  %92 = newset 1, 2 : set<int>
+  storeglobal @s, %92
+  %93 = loadglobal @s : set<int>
   %94 = box %93 : any
-  %95 = call @builtins:dict.keys(%94) : any
-  %96 = call @builtins:list(%95) : list<str>
-  storeglobal @keys, %96
-  %97 = newset 1, 2 : set<int>
-  storeglobal @s, %97
-  %98 = loadglobal @s : set<int>
-  %99 = box %98 : any
-  %100 = call @builtins:set.add(%99, 3:any) : none
-  %101 = loadglobal @s : set<int>
-  %102 = box %101 : any
-  %103 = call @builtins:set.discard(%102, 1:any) : none
-  %104 = newtuple 1, 'x' : tuple<int,str>
-  storeglobal @pair, %104
-  %105 = loadglobal @pair : tuple<int,str>
-  %106 = index %105, 0 : int
-  storeglobal @first, %106
-  %107 = loadglobal @pair : tuple<int,str>
-  %108 = neg 1 : int
-  %109 = index %107, -1 : str
-  storeglobal @last_item, %109
-  %110 = newlist : list<list<int>>
+  %95 = call @builtins:set.add(%94, 3:any) : none
+  %96 = loadglobal @s : set<int>
+  %97 = box %96 : any
+  %98 = call @builtins:set.discard(%97, 1:any) : none
+  %99 = newtuple 1, 'x' : tuple<int,str>
+  storeglobal @pair, %99
+  %100 = loadglobal @pair : tuple<int,str>
+  %101 = index %100, 0 : int
+  storeglobal @first, %101
+  %102 = loadglobal @pair : tuple<int,str>
+  %103 = neg 1 : int
+  %104 = index %102, -1 : str
+  storeglobal @last_item, %104
+  %105 = newlist : list<list<int>>
   jump b11(0)
 b11(%p0: int):
-  %111 = lt %p0, 3 : i1
-  br %111, b12, b14
+  %106 = lt %p0, 3 : i1
+  br %106, b12, b14
 b12:
-  %112 = newlist 0 : list<int>
-  %113 = box %112 : any
-  %114 = call @builtins:list.__mul__(%113, 3) : list<any>
-  %115 = cast %114 : list<int>
-  append %110, %115
+  %107 = newlist 0 : list<int>
+  %108 = box %107 : any
+  %109 = call @builtins:list.__mul__(%108, 3) : list<any>
+  %110 = cast %109 : list<int>
+  append %105, %110
   jump b13
 b13:
-  %116 = add %p0, 1 : int
-  jump b11(%116)
+  %111 = add %p0, 1 : int
+  jump b11(%111)
 b14:
-  storeglobal @grid, %110
-  %117 = loadglobal @grid : list<list<int>>
-  %118 = index %117, 1 : list<int>
-  setindex %118, 2, 5
-  %119 = newlist : list<str>
-  storeglobal @empty, %119
-  %120 = loadglobal @empty : list<str>
-  append %120, 'a'
+  storeglobal @grid, %105
+  %112 = loadglobal @grid : list<list<int>>
+  %113 = index %112, 1 : list<int>
+  setindex %113, 2, 5
+  %114 = newlist : list<str>
+  storeglobal @empty, %114
+  %115 = loadglobal @empty : list<str>
+  append %115, 'a'
+  %116 = loadglobal @xs : list<int>
+  %117 = box %116 : any
+  %118 = call @builtins:tuple(%117) : tuple<int...>
+  storeglobal @t, %118
+  %119 = loadglobal @xs : list<int>
+  %120 = slice %119, None, None, None : list<int>
+  storeglobal @copy, %120
   %121 = loadglobal @xs : list<int>
-  %122 = box %121 : any
-  %123 = call @builtins:tuple(%122) : tuple<int...>
-  storeglobal @t, %123
-  %124 = loadglobal @xs : list<int>
-  %125 = slice %124, None, None, None : list<int>
-  storeglobal @copy, %125
-  %126 = loadglobal @xs : list<int>
-  %127 = box %126 : any
-  %128 = call @builtins:enumerate.__init__(%127, 0) : iter<tuple<int,int>>
-  jump b15
+  %122 = iter %121 : iter<int>
+  jump b16(0)
 b15:
-  %129 = next %128 : i1
-  br %129, b16, b17
-b16:
-  %130 = current %128 : tuple<int,int>
-  %131 = index %130, 0 : int
-  storeglobal @i, %131
-  %132 = index %130, 1 : int
-  storeglobal @v, %132
-  %133 = loadglobal @n : int
-  %134 = loadglobal @i : int
-  %135 = loadglobal @v : int
-  %136 = mul %134, %135 : int
-  %137 = add %133, %136 : int
-  storeglobal @n, %137
-  jump b15
+  %123 = loadglobal @xs : list<int>
+  %124 = iter %123 : iter<int>
+  %125 = loadglobal @copy : list<int>
+  %126 = iter %125 : iter<int>
+  jump b21
+b16(%p1: int):
+  %127 = next %122 : i1
+  br %127, b18, b17
 b17:
-  jump b18
+  jump b15
 b18:
-  %138 = loadglobal @xs : list<int>
-  %139 = box %138 : any
-  %140 = loadglobal @copy : list<int>
-  %141 = box %140 : any
-  %142 = call @builtins:zip.__new__#1(%139, %141) : iter<tuple<int,int>>
+  %128 = current %122 : int
+  storeglobal @i, %p1
+  storeglobal @v, %128
+  %129 = loadglobal @n : int
+  %130 = loadglobal @i : int
+  %131 = loadglobal @v : int
+  %132 = mul %130, %131 : int
+  %133 = add %129, %132 : int
+  storeglobal @n, %133
   jump b19
 b19:
-  %143 = next %142 : i1
-  br %143, b20, b21
+  %134 = add %p1, 1 : int
+  jump b16(%134)
 b20:
-  %144 = current %142 : tuple<int,int>
-  %145 = index %144, 0 : int
-  storeglobal @a, %145
-  %146 = index %144, 1 : int
-  storeglobal @b, %146
-  %147 = loadglobal @n : int
-  %148 = loadglobal @a : int
-  %149 = loadglobal @b : int
-  %150 = sub %148, %149 : int
-  %151 = add %147, %150 : int
-  storeglobal @n, %151
-  jump b19
-b21:
-  jump b22
-b22:
   ret
+b21:
+  %135 = next %124 : i1
+  br %135, b23, b22
+b22:
+  jump b20
+b23:
+  %136 = next %126 : i1
+  br %136, b24, b22
+b24:
+  %137 = current %124 : int
+  %138 = current %126 : int
+  storeglobal @a, %137
+  storeglobal @b, %138
+  %139 = loadglobal @n : int
+  %140 = loadglobal @a : int
+  %141 = loadglobal @b : int
+  %142 = sub %140, %141 : int
+  %143 = add %139, %142 : int
+  storeglobal @n, %143
+  jump b25
+b25:
+  jump b21
 }
 
 module builtins
+
+func @__sum__(%iterable: list<int>, %start: int) -> int source "__sum__" {
+b0:
+  %0 = iter %iterable : iter<int>
+  jump b1(%start)
+b1(%p0: int):
+  %1 = next %0 : i1
+  br %1, b2, b3
+b2:
+  %2 = current %0 : int
+  %3 = add %p0, %2 : int
+  jump b1(%3)
+b3:
+  jump b4
+b4:
+  ret %p0
+}
+
+func @__max__(%iterable: list<int>) -> int source "__max__" {
+b0:
+  %0 = iter %iterable : iter<int>
+  jump b1(True, False, undef:int)
+b1(%p0: i1, %p1: i1, %p2: int):
+  %1 = next %0 : i1
+  br %1, b2, b3
+b2:
+  %2 = current %0 : int
+  br %p0, b5, b6
+b3:
+  jump b4
+b4:
+  br %p0, b13, b14
+b5:
+  jump b7(False, True, %2)
+b6:
+  br %p1, b11, b12
+b7(%p3: i1, %p4: i1, %p5: int):
+  jump b1(%p3, %p4, %p5)
+b8:
+  jump b10(True, %2)
+b9:
+  jump b10(%p1, %p2)
+b10(%p6: i1, %p7: int):
+  jump b7(%p0, %p6, %p7)
+b11:
+  %3 = gt %2, %p2 : i1
+  br %3, b8, b9
+b12:
+  %4 = call @UnboundLocalError("name 'best' is not bound") : @UnboundLocalError
+  raise %4
+b13:
+  %5 = newtuple 'max() iterable argument is empty':any : tuple<any...>
+  %6 = call @BaseException.__init__(%5) : @ValueError
+  raise %6
+b14:
+  jump b15
+b15:
+  br %p1, b16, b17
+b16:
+  ret %p2
+b17:
+  %7 = call @UnboundLocalError("name 'best' is not bound") : @UnboundLocalError
+  raise %7
+}
+
+func @__sortedints__(%iterable: list<int>, %reverse: i1) -> list<int> source "__sortedints__" {
+b0:
+  %0 = newlist : list<int>
+  %1 = iter %iterable : iter<int>
+  jump b1
+b1:
+  %2 = next %1 : i1
+  br %2, b2, b3
+b2:
+  %3 = current %1 : int
+  append %0, %3
+  jump b1
+b3:
+  jump b4
+b4:
+  %4 = call @__sortints__(%0, %reverse) : list<int>
+  ret %4
+}
 
 extern func @list.extend(%self: any, %iterable: any) -> none source "list.extend"
 
@@ -297,12 +418,6 @@ extern func @list.sort(%self: any, %key: any, %reverse: i1) -> none source "list
 
 extern func @list.reverse(%self: any) -> none source "list.reverse"
 
-extern func @max#0(%iterable: any, %key: any) -> any source "max"
-
-extern func @sum#0(%iterable: any) -> int source "sum"
-
-extern func @sorted(%iterable: any, %key: any, %reverse: i1) -> list<any> source "sorted"
-
 extern func @dict.get#1(%self: any, %key: any, %default: any) -> any source "dict.get"
 
 extern func @dict.items(%self: any) -> any source "dict.items"
@@ -317,8 +432,10 @@ extern func @set.discard(%self: any, %element: any) -> none source "set.discard"
 
 extern func @tuple(%a: any) -> tuple<int...> source "tuple"
 
-extern func @enumerate.__init__(%iterable: any, %start: int) -> iter<tuple<int,int>> source "enumerate.__init__"
+extern func @UnboundLocalError(%msg: str) -> @UnboundLocalError source "UnboundLocalError"
 
-extern func @zip.__new__#1(%a: any, %b: any) -> iter<tuple<int,int>> source "zip.__new__"
+extern func @BaseException.__init__(%args: tuple<any...>) -> @ValueError source "BaseException.__init__"
+
+extern func @__sortints__(%items: list<int>, %reverse: i1) -> list<int> source "__sortints__"
 
 entry @__main__:<module>

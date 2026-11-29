@@ -46,7 +46,7 @@ echo "$$sha  $$work/archive.tar.gz" | shasum -a 256 -c - && \
 mkdir -p "$$work/out"
 endef
 
-.PHONY: all init install-hooks install-lighthouse install-lint-tools fmt vet lighthouse lint test cover fuzz conformance bench check tidy build corpus corpus-extract
+.PHONY: all init install-hooks install-lighthouse install-lint-tools fmt vet lighthouse lint test cover fuzz conformance bench fixtures status generate check tidy build corpus corpus-extract
 
 all: check
 
@@ -116,8 +116,29 @@ fuzz:
 conformance:
 	@go test -count=1 ./conformance/...
 
+# Prints the benchmark table; docs/benchmarks.md is rewritten by generate.
 bench:
-	@(cd benchmarks && go run ./cmd/bench -o ../docs/benchmarks.md)
+	@(cd benchmarks && go run ./cmd/bench)
+
+# Re-vendors benchmarks/fixtures from the minivm commit pinned in go.mod and
+# regenerates the .expected files (needs network and python3.14).
+fixtures:
+	@(cd benchmarks && go run ./cmd/fixtures && go run ./cmd/genexpected)
+
+# Prints the compatibility table of the conformance corpus.
+status:
+	@go run ./conformance/cmd/status
+
+# Rewrites the generated sections of docs/benchmarks.md and docs/status.md
+# from the commands above, through .cache/ so a failed command leaves the docs
+# alone. Not part of check: it takes a minute and the numbers depend on the
+# machine.
+generate:
+	@mkdir -p .cache
+	@(cd benchmarks && go run ./cmd/bench -format markdown) > .cache/bench.md
+	@go run ./internal/cmd/splice -file docs/benchmarks.md -name results < .cache/bench.md
+	@go run ./conformance/cmd/status -format markdown > .cache/status.md
+	@go run ./internal/cmd/splice -file docs/status.md -name status < .cache/status.md
 
 build:
 	@mkdir -p bin

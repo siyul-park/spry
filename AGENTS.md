@@ -53,7 +53,10 @@ Delegation: agents SHOULD delegate broad investigation and multi-file or large c
 | Python object model, builtins | docs/compiler.md, docs/interp.md, docs/subset.md | `builtins` | `go test ./builtins/...` |
 | Command line | docs/cli.md | `cli`, `cmd/spry` | `go test ./cli/... ./cmd/...` |
 | Conformance corpus | docs/testing.md | `conformance` | `make conformance` |
+| Compatibility status | docs/status.md | `conformance` | `make status` |
 | Benchmarks | docs/benchmarks.md | `benchmarks` | `make bench` |
+| Re-vendor benchmark fixtures | docs/benchmarks.md | `benchmarks` | `make fixtures` (needs network and python3.14) |
+| Regenerate benchmark and status docs | docs/benchmarks.md, docs/status.md | `benchmarks`, `conformance`, `internal/cmd/splice` | `make generate` |
 | New or changed decision | docs/adr/README.md | n/a | `lighthouse decision test` |
 
 ## Dependency Rules
@@ -66,7 +69,7 @@ Enforced by lighthouse decisions; see docs/architecture.md.
 - `optimize` imports `ssa` only.
 - `compiler` imports `ssa`, `interp` and `builtins`.
 - `interp` imports `builtins` and `token`; `builtins` imports no spry package.
-- Only `compiler`, `interp`, `builtins`, `cli` and `cmd/spry` import minivm.
+- Only `compiler`, `interp`, `builtins`, `cli`, `cmd/spry` and the `benchmarks` module (its minivm runner) import minivm.
 - Code importing both spry `types` and minivm `types` aliases minivm as `vmtypes`; both spry `interp` and minivm `interp`, as `vminterp`.
 - `internal/cpython` is a test/tooling helper and imports nothing from spry.
 - These rules cover non-test imports: tests of `types` and `ssa` import `parser` (and `ssa` tests import `types`) to build inputs.

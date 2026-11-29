@@ -16,7 +16,7 @@ Tests are the executable specification of a feature: they should show what the p
 - A case MUST represent behavior, not a branch or implementation path.
 - Tests use `github.com/stretchr/testify/require`.
 - CPython 3.14 is the oracle. A divergence is a bug unless tagged.
-- Normal `go test` needs no Python and no network. Only generation (`-update`, `cmd/genexpected`, `make corpus-extract`) and the conformance/benchmark baselines need `python3.14` (or `SPRY_PYTHON`).
+- Normal `go test` needs no Python and no network. Only generation (`-update`, `cmd/genexpected`, `make corpus-extract`, `make fixtures`) and the conformance/benchmark baselines need `python3.14` (or `SPRY_PYTHON`).
 
 ### Public Boundary
 
@@ -93,6 +93,7 @@ Different test layers prove different facts; evidence is complete only when each
 | Oracle | CPython 3.14 differential behavior | `*/testdata/cpython/` | `python3.14` on extracted inputs | only to regenerate |
 | Golden | exact output for a specified input shape | see Golden Layers | see Golden Layers | see Golden Layers |
 | Conformance | program stdout and exit code | `conformance/testdata/<category>/` | CPython stdout/exit code | only to regenerate |
+| Benchmark fixtures | `print(run())` of each kernel | `benchmarks/fixtures/<kernel>.expected` | CPython stdout; `.py` and `.mvm` are vendored from minivm (`make fixtures`) | only to regenerate |
 | Fuzz | bounded trust-boundary or differential properties | `scanner`, `parser`, `ssa` | invariants | no |
 | Integration | public end-to-end behavior | `cli`, `cmd/spry` | assertions | no |
 

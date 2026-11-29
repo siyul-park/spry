@@ -73,6 +73,7 @@ Development: `make check` runs formatting, vet, lighthouse, tests, conformance a
 | [docs/cli.md](docs/cli.md) | CPython-compatible command line |
 | [docs/testing.md](docs/testing.md) | Test strategy and goldens |
 | [docs/benchmarks.md](docs/benchmarks.md) | Benchmark methodology and results |
+| [docs/status.md](docs/status.md) | Compatibility status per conformance category |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |
 
 ## Baselines

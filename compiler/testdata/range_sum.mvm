@@ -1,0 +1,79 @@
+; Reference program for range_sum.py: hand-written, never generated. It is the
+; best correct program for the kernel, what a perfect compiler could emit.
+;
+; i is the i32 index of range(2000000), so it is bare i32 arithmetic. The
+; accumulator is not provably small, so s is an i64 local whose add is checked.
+; An overflow leaves the loop for a generic one (spill, wide) that runs the
+; rest of the iterations on an int word through the host's bigint add; the hot
+; loop holds no ref.* and no call.
+.code
+    const.get 0
+    call
+    const.get 1
+    call
+    const.get 2
+    string.concat
+    const.get 3
+    call
+.constants
+0000:   func() any
+    name "__main__.total"
+    i32                         ; i
+    i64                         ; s
+    any                         ; w, the accumulator of the generic loop
+    i32.const 0
+    local.set 0
+    i64.const 0
+    local.set 1
+    loop:
+    local.get 1
+    local.get 0
+    i32.to_i64_s
+    i64.add_ovf_s
+    br_if spill
+    local.set 1
+    local.get 0
+    i32.const 1
+    i32.add
+    local.tee 0
+    i32.const 2000000
+    i32.lt_s
+    br_if loop
+    local.get 1
+    local.set 2
+    local.get 2
+    return
+    spill:
+    drop
+    local.get 1
+    local.set 2
+    wide:
+    local.get 0
+    i32.const 2000000
+    i32.lt_s
+    i32.eqz
+    br_if out
+    local.get 2
+    local.get 0
+    i32.to_i64_s
+    const.get 4
+    call
+    local.set 2
+    local.get 0
+    i32.const 1
+    i32.add
+    local.set 0
+    br wide
+    out:
+    local.get 2
+    return
+0001:   func(any) string
+    name "spry.int.str"
+    unreachable
+0002:   string "\n"
+0003:   func(string)
+    name "spry.str.write"
+    unreachable
+0004:   func(any, any) any
+    name "spry.int.add"
+    unreachable

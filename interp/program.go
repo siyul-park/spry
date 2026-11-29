@@ -123,6 +123,15 @@ func (p *Program) Position(fn, ip int) (Func, Source, bool) {
 	return f, p.Sources[id-1], true
 }
 
+// qualified is the module-qualified name of f.
+func (f Func) qualified() string {
+	name := f.QualName
+	if f.Module != "" {
+		name = f.Module + "." + name
+	}
+	return name
+}
+
 func (p *Program) validate() error {
 	seen := map[int]bool{}
 	for i, f := range p.Funcs {

@@ -1,0 +1,191 @@
+; Reference program for word_count.py: hand-written, never generated.
+;
+; One hash lookup per word: map.lookup returns the value and the presence flag,
+; and the hit path adds one to the value and stores it. A map[string]int holds
+; int words, so the value is tested for the i64 kind and the add is checked;
+; a value that is not an i64 or an overflow takes the host's bigint add (wide).
+.code
+    const.get 2
+    const.get 3
+    const.get 4
+    const.get 2
+    const.get 3
+    const.get 2
+    i32.const 6
+    array.new 2
+    i64.const 200000
+    const.get 1
+    call
+    ref.cast 2
+    const.get 0
+    call
+    local.set 0
+    local.get 0
+    const.get 2
+    map.lookup
+    i32.eqz
+    br_if missing_a
+    local.set 1
+    local.get 0
+    const.get 3
+    map.lookup
+    i32.eqz
+    br_if missing_b
+    local.set 2
+    local.get 0
+    const.get 4
+    map.lookup
+    i32.eqz
+    br_if missing_c
+    local.set 3
+    local.get 0
+    map.len
+    i32.to_i64_s
+    local.set 4
+    local.get 1
+    const.get 5
+    call
+    const.get 6
+    string.concat
+    local.get 2
+    const.get 5
+    call
+    string.concat
+    const.get 6
+    string.concat
+    local.get 3
+    const.get 5
+    call
+    string.concat
+    const.get 6
+    string.concat
+    local.get 4
+    const.get 5
+    call
+    string.concat
+    const.get 7
+    string.concat
+    const.get 8
+    call
+    br done
+    missing_a:
+    const.get 2
+    const.get 9
+    call
+    unreachable
+    missing_b:
+    const.get 3
+    const.get 9
+    call
+    unreachable
+    missing_c:
+    const.get 4
+    const.get 9
+    call
+    unreachable
+    done:
+    nop
+.locals
+0000:   map[string]any
+0001:   any
+0002:   any
+0003:   any
+0004:   any
+.constants
+0000:   func([]string) map[string]any
+    name "__main__.count"
+    i32                         ; i
+    i32                         ; n
+    string                      ; w
+    any                         ; v
+    map[string]any              ; d
+    i64                         ; c
+    i32.const 0
+    map.new 0
+    local.set 5
+    local.get 0
+    array.len
+    local.set 2
+    i32.const 0
+    local.set 1
+    br test
+    loop:
+    local.get 0
+    local.get 1
+    array.get
+    local.set 3
+    local.get 5
+    local.get 3
+    map.lookup
+    br_if hit
+    drop
+    local.get 5
+    local.get 3
+    i64.const 1
+    map.set
+    br next
+    hit:
+    local.set 4
+    local.get 4
+    ref.test 1
+    i32.eqz
+    br_if wide
+    local.get 4
+    ref.cast 1
+    i64.const 1
+    i64.add_ovf_s
+    br_if widedrop
+    local.set 6
+    local.get 5
+    local.get 3
+    local.get 6
+    map.set
+    next:
+    local.get 1
+    i32.const 1
+    i32.add
+    local.set 1
+    test:
+    local.get 1
+    local.get 2
+    i32.lt_s
+    br_if loop
+    local.get 5
+    return
+    widedrop:
+    drop
+    wide:
+    local.get 4
+    i64.const 1
+    const.get 10
+    call
+    local.set 4
+    local.get 5
+    local.get 3
+    local.get 4
+    map.set
+    br next
+0001:   func(any, any) any
+    name "spry.seq.mul"
+    unreachable
+0002:   string "a"
+0003:   string "b"
+0004:   string "c"
+0005:   func(any) string
+    name "spry.int.str"
+    unreachable
+0006:   string " "
+0007:   string "\n"
+0008:   func(string)
+    name "spry.str.write"
+    unreachable
+0009:   func(any)
+    name "spry.dict.missing"
+    unreachable
+0010:   func(any, any) any
+    name "spry.int.add"
+    unreachable
+.types
+0000:   map[string]any
+0001:   i64
+0002:   []string

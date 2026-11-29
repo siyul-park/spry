@@ -1,0 +1,144 @@
+; func __main__.<module>
+.code
+; floats.py:0
+0000:	global.get 0x0000
+0003:	local.tee 0x00
+0005:	const.get 0x0009
+0008:	i32.ne
+0009:	br_if L0097
+0012:	const.get 0x000A
+0015:	global.set 0x0000
+0018:	const.get 0x0000
+0021:	global.set 0x0001
+0024:	const.get 0x0001
+0027:	global.set 0x0002
+; floats.py:13
+0030:	f64.const 0x4000000000000000
+0039:	f64.const 0x4010000000000000
+0048:	const.get 0x0002
+0051:	call
+0052:	local.set 0x01
+0054:	f64.const 0x3FF0000000000000
+0063:	const.get 0x0003
+0066:	call
+0067:	local.set 0x02
+0069:	local.get 0x01
+0071:	const.get 0x0004
+0074:	call
+0075:	const.get 0x0005
+0078:	string.concat
+0079:	local.get 0x02
+0081:	const.get 0x0004
+0084:	call
+0085:	string.concat
+0086:	const.get 0x0006
+0089:	string.concat
+0090:	const.get 0x0007
+0093:	call
+0094:	br L0097
+L0097:
+.locals
+0000:	i1
+0001:	f64
+0002:	f64
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "floats.py"
+0002:	func(f64, f64) f64
+	name "__main__.poly"
+	position ip=0 source=11
+	position ip=33 source=15
+	position ip=38 source=14
+	position ip=41 source=13
+	position ip=51 source=12
+	f64
+	; floats.py:2
+	0000:	local.get 0x01
+	0002:	f64.const 0x0000000000000000
+	0011:	f64.ne
+	0012:	br_if L0026
+	0015:	local.get 0x00
+	0017:	local.get 0x01
+	0019:	const.get 0x0008
+	0022:	call
+	0023:	br L0031
+	L0026:
+	0026:	local.get 0x00
+	0028:	local.get 0x01
+	0030:	f64.div
+	L0031:
+	0031:	local.set 0x02
+	0033:	local.get 0x00
+	0035:	local.get 0x01
+	0037:	f64.mul
+	0038:	local.get 0x02
+	0040:	f64.sub
+	0041:	f64.const 0x3FF8000000000000
+	0050:	f64.add
+	0051:	return
+0003:	func(f64) f64
+	name "__main__.spin"
+	position ip=0 source=16
+	position ip=11 source=18
+	position ip=19 source=17
+	position ip=26 source=20
+	position ip=34 source=21
+	position ip=46 source=19
+	position ip=53 source=23
+	i32
+	f64
+	; floats.py:7
+	0000:	i32.const 0x00000000
+	0005:	local.get 0x00
+	0007:	local.set 0x02
+	0009:	local.set 0x01
+	L0011:
+	0011:	local.get 0x01
+	0013:	i32.const 0x00000003
+	0018:	i32.lt_s
+	0019:	const.get 0x0009
+	0022:	i32.eq
+	0023:	br_if L0053
+	; floats.py:9
+	0026:	local.get 0x01
+	0028:	i32.const 0x00000001
+	0033:	i32.add
+	; floats.py:8
+	0034:	local.get 0x02
+	0036:	f64.const 0x3FF8000000000000
+	0045:	f64.mul
+	; floats.py:9
+	0046:	local.set 0x02
+	0048:	local.set 0x01
+	0050:	br L0011
+	; floats.py:10
+	L0053:
+	0053:	local.get 0x02
+	0055:	return
+0004:	func(f64) string
+	name "spry.float.str"
+	0000:	unreachable
+0005:	string " "
+0006:	string "\n"
+0007:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0008:	func(f64, f64) f64
+	name "spry.float.truediv"
+	0000:	unreachable
+0009:	i1 false
+0010:	i1 true
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=12 source=4
+0003:	ip=18 source=5
+0004:	ip=24 source=6
+0005:	ip=30 source=7
+0006:	ip=54 source=8
+0007:	ip=69 source=9
+0008:	ip=94 source=10

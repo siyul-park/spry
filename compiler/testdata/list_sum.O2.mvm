@@ -1,0 +1,159 @@
+; func __main__.<module>
+.code
+; list_sum.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0110
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; list_sum.py:8
+0035:	i64.const 0x0000000000000007
+0044:	i32.const 0x00000001
+0049:	array.new 0x0000
+0052:	local.set 0x01
+0054:	local.get 0x01
+0056:	i64.const 0x00000000000F4240
+0065:	const.get 0x0002
+0068:	call
+0069:	local.set 0x01
+0071:	local.get 0x01
+0073:	local.set 0x01
+0075:	local.get 0x01
+0077:	global.set 0x0003
+; list_sum.py:9
+0080:	global.get 0x0003
+0083:	local.set 0x01
+0085:	local.get 0x01
+0087:	const.get 0x0003
+0090:	call
+0091:	local.set 0x02
+0093:	local.get 0x02
+0095:	const.get 0x0004
+0098:	call
+0099:	const.get 0x0005
+0102:	string.concat
+0103:	const.get 0x0006
+0106:	call
+0107:	br L0110
+L0110:
+0110:	nop
+.locals
+0000:	i1
+0001:	[]any
+0002:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	[]any
+.constants
+0000:	string "__main__"
+0001:	string "list_sum.py"
+0002:	func(any, any) any
+	name "spry.seq.mul"
+	0000:	unreachable
+0003:	func([]any) any
+	name "__main__.total"
+	position ip=0 source=15
+	position ip=11 source=16
+	position ip=22 source=18
+	position ip=36 source=17
+	position ip=40 source=19
+	position ip=47 source=20
+	position ip=78 source=21
+	position ip=85 source=23
+	position ip=88 source=20
+	[]any
+	i32
+	any
+	any
+	; list_sum.py:3
+	0000:	i32.const 0xFFFFFFFF
+	0005:	local.set 0x02
+	0007:	local.get 0x00
+	0009:	local.set 0x01
+	0011:	i64.const 0x0000000000000000
+	0020:	local.set 0x03
+	L0022:
+	0022:	local.get 0x02
+	0024:	i32.const 0x00000001
+	0029:	i32.add
+	0030:	local.tee 0x02
+	0032:	local.get 0x01
+	0034:	array.len
+	0035:	i32.lt_s
+	0036:	i32.eqz
+	0037:	br_if L0085
+	0040:	local.get 0x01
+	0042:	local.get 0x02
+	0044:	array.get
+	0045:	local.set 0x04
+	; list_sum.py:4
+	0047:	local.get 0x03
+	0049:	ref.test 0x0001
+	0052:	local.get 0x04
+	0054:	ref.test 0x0001
+	0057:	i32.and
+	0058:	i32.eqz
+	0059:	br_if L0089
+	0062:	local.get 0x03
+	0064:	ref.cast 0x0001
+	0067:	local.get 0x04
+	0069:	ref.cast 0x0001
+	0072:	i64.add_ovf_s
+	0073:	br_if L0088
+	L0076:
+	0076:	local.set 0x04
+	0078:	local.get 0x04
+	0080:	local.set 0x03
+	0082:	br L0022
+	; list_sum.py:5
+	L0085:
+	0085:	local.get 0x03
+	0087:	return
+	; list_sum.py:4
+	L0088:
+	0088:	drop
+	L0089:
+	0089:	local.get 0x03
+	0091:	local.get 0x04
+	0093:	const.get 0x0007
+	0096:	call
+	0097:	br L0076
+0004:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0005:	string "\n"
+0006:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0007:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+.types
+0000:	[]any
+0001:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=54 source=8
+0008:	ip=71 source=9
+0009:	ip=75 source=10
+0010:	ip=80 source=11
+0011:	ip=85 source=12
+0012:	ip=93 source=13
+0013:	ip=107 source=14

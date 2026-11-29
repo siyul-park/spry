@@ -1,0 +1,121 @@
+; func __main__.<module>
+.code
+; @b0
+; globals.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0083
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; globals.py:1
+0035:	i64.const 0x0000000000000000
+0044:	global.set 0x0003
+; globals.py:10
+0047:	i64.const 0x0000000000000002
+0056:	const.get 0x0002
+0059:	call
+0060:	drop
+; globals.py:11
+0061:	global.get 0x0003
+0064:	local.set 0x01
+0066:	local.get 0x01
+0068:	const.get 0x0003
+0071:	call
+0072:	const.get 0x0004
+0075:	string.concat
+0076:	const.get 0x0005
+0079:	call
+0080:	br L0083
+L0083:
+0083:	nop
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	any
+.constants
+0000:	string "__main__"
+0001:	string "globals.py"
+0002:	func(any) any
+	name "__main__.bump"
+	position ip=0 source=12
+	position ip=5 source=13
+	position ip=36 source=14
+	position ip=41 source=15
+	position ip=46 source=16
+	position ip=49 source=13
+	any
+	; local 0 by
+	; @b0
+	; globals.py:6
+	0000:	global.get 0x0003
+	0003:	local.set 0x01
+	0005:	local.get 0x01
+	0007:	ref.test 0x0000
+	0010:	local.get 0x00
+	0012:	ref.test 0x0000
+	0015:	i32.and
+	0016:	i32.eqz
+	0017:	br_if L0050
+	0020:	local.get 0x01
+	0022:	ref.cast 0x0000
+	0025:	local.get 0x00
+	0027:	ref.cast 0x0000
+	0030:	i64.add_ovf_s
+	0031:	br_if L0049
+	L0034:
+	0034:	local.set 0x01
+	0036:	local.get 0x01
+	0038:	global.set 0x0003
+	; globals.py:7
+	0041:	global.get 0x0003
+	0044:	local.set 0x01
+	0046:	local.get 0x01
+	0048:	return
+	; globals.py:6
+	L0049:
+	0049:	drop
+	L0050:
+	0050:	local.get 0x01
+	0052:	local.get 0x00
+	0054:	const.get 0x0006
+	0057:	call
+	0058:	br L0034
+0003:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0004:	string "\n"
+0005:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0006:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=47 source=8
+0008:	ip=61 source=9
+0009:	ip=66 source=10
+0010:	ip=80 source=11

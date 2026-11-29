@@ -1,0 +1,121 @@
+; func __main__.<module>
+.code
+; range_sum.py:0
+0000:	global.get 0x0000
+0003:	local.tee 0x00
+0005:	const.get 0x0007
+0008:	i32.ne
+0009:	br_if L0051
+0012:	const.get 0x0008
+0015:	global.set 0x0000
+0018:	const.get 0x0000
+0021:	global.set 0x0001
+0024:	const.get 0x0001
+0027:	global.set 0x0002
+; range_sum.py:8
+0030:	const.get 0x0002
+0033:	call
+0034:	local.tee 0x01
+0036:	const.get 0x0003
+0039:	call
+0040:	const.get 0x0004
+0043:	string.concat
+0044:	const.get 0x0005
+0047:	call
+0048:	br L0051
+L0051:
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "range_sum.py"
+0002:	func() any
+	name "__main__.total"
+	position ip=0 source=10
+	position ip=18 source=12
+	position ip=26 source=11
+	position ip=30 source=13
+	position ip=35 source=14
+	position ip=60 source=17
+	position ip=68 source=16
+	position ip=77 source=19
+	position ip=80 source=14
+	i32
+	any
+	any
+	; range_sum.py:3
+	0000:	i32.const 0x00000000
+	0005:	i64.const 0x0000000000000000
+	0014:	local.set 0x01
+	0016:	local.set 0x00
+	L0018:
+	0018:	local.get 0x00
+	0020:	i32.const 0x001E8480
+	0025:	i32.lt_s
+	0026:	i32.eqz
+	0027:	br_if L0077
+	; range_sum.py:0
+	0030:	local.get 0x00
+	0032:	i32.to_i64_s
+	0033:	local.set 0x02
+	; range_sum.py:4
+	0035:	local.get 0x01
+	0037:	ref.test 0x0000
+	0040:	i32.eqz
+	0041:	br_if L0081
+	0044:	local.get 0x01
+	0046:	ref.cast 0x0000
+	0049:	local.get 0x02
+	0051:	ref.cast 0x0000
+	0054:	i64.add_ovf_s
+	0055:	br_if L0080
+	L0058:
+	0058:	local.set 0x02
+	0060:	local.get 0x00
+	0062:	i32.const 0x00000001
+	0067:	i32.add
+	0068:	local.get 0x02
+	0070:	local.set 0x01
+	0072:	local.set 0x00
+	0074:	br L0018
+	; range_sum.py:5
+	L0077:
+	0077:	local.get 0x01
+	0079:	return
+	; range_sum.py:4
+	L0080:
+	0080:	drop
+	L0081:
+	0081:	local.get 0x01
+	0083:	local.get 0x02
+	0085:	const.get 0x0006
+	0088:	call
+	0089:	br L0058
+0003:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0004:	string "\n"
+0005:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0006:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0007:	i1 false
+0008:	i1 true
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=12 source=4
+0003:	ip=18 source=5
+0004:	ip=24 source=6
+0005:	ip=30 source=7
+0006:	ip=36 source=8
+0007:	ip=48 source=9

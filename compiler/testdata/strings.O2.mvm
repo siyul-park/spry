@@ -1,0 +1,116 @@
+; func __main__.<module>
+.code
+; strings.py:0
+0000:	global.get 0x0000
+0003:	local.tee 0x00
+0005:	const.get 0x000F
+0008:	i32.ne
+0009:	br_if L0104
+0012:	const.get 0x0010
+0015:	global.set 0x0000
+0018:	const.get 0x0000
+0021:	global.set 0x0001
+0024:	const.get 0x0001
+0027:	global.set 0x0002
+; strings.py:5
+0030:	const.get 0x0002
+0033:	i64.const 0x0000000000000003
+0042:	const.get 0x0003
+0045:	call
+0046:	local.set 0x01
+0048:	const.get 0x0004
+0051:	const.get 0x0005
+0054:	call
+0055:	local.set 0x02
+0057:	local.get 0x01
+0059:	const.get 0x0006
+0062:	string.concat
+0063:	local.get 0x02
+0065:	const.get 0x0007
+0068:	call
+0069:	string.concat
+0070:	const.get 0x0006
+0073:	string.concat
+0074:	const.get 0x0008
+0077:	const.get 0x0009
+0080:	string.lt
+0081:	const.get 0x000A
+0084:	call
+0085:	string.concat
+0086:	const.get 0x000B
+0089:	string.concat
+0090:	const.get 0x000C
+0093:	call
+; strings.py:6
+0094:	const.get 0x000D
+0097:	const.get 0x000C
+0100:	call
+0101:	br L0104
+L0104:
+.locals
+0000:	i1
+0001:	string
+0002:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "strings.py"
+0002:	string "x"
+0003:	func(string, any) string
+	name "__main__.greet"
+	position ip=0 source=13
+	position ip=8 source=17
+	position ip=14 source=16
+	position ip=18 source=15
+	position ip=21 source=14
+	string
+	; strings.py:2
+	0000:	local.get 0x01
+	0002:	const.get 0x0007
+	0005:	call
+	0006:	local.set 0x02
+	0008:	const.get 0x000E
+	0011:	local.get 0x00
+	0013:	string.concat
+	0014:	const.get 0x0006
+	0017:	string.concat
+	0018:	local.get 0x02
+	0020:	string.concat
+	0021:	return
+0004:	string "abc"
+0005:	func(string) any
+	name "spry.str.len"
+	0000:	unreachable
+0006:	string " "
+0007:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0008:	string "a"
+0009:	string "b"
+0010:	func(i1) string
+	name "spry.bool.str"
+	0000:	unreachable
+0011:	string "\n"
+0012:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0013:	string "a-1!\n"
+0014:	string "hi "
+0015:	i1 false
+0016:	i1 true
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=12 source=4
+0003:	ip=18 source=5
+0004:	ip=24 source=6
+0005:	ip=30 source=7
+0006:	ip=48 source=8
+0007:	ip=57 source=9
+0008:	ip=74 source=10
+0009:	ip=81 source=9
+0010:	ip=94 source=11
+0011:	ip=101 source=12

@@ -1,0 +1,43 @@
+; Reference program for fib.py: hand-written, never generated.
+;
+; fib is called with 27 only, and its recursive calls pass n - 1 and n - 2 for
+; n >= 2, so n is in [0, 27] and fib(n) < 2^n: the whole program is bare i64.
+.code
+    i64.const 27
+    const.get 0
+    call
+    const.get 1
+    call
+    const.get 2
+    string.concat
+    const.get 3
+    call
+.constants
+0000:   func(i64) i64
+    name "__main__.fib"
+    local.get 0
+    i64.const 2
+    i64.lt_s
+    br_if base
+    local.get 0
+    i64.const 1
+    i64.sub
+    const.get 0
+    call
+    local.get 0
+    i64.const 2
+    i64.sub
+    const.get 0
+    call
+    i64.add
+    return
+    base:
+    local.get 0
+    return
+0001:   func(any) string
+    name "spry.int.str"
+    unreachable
+0002:   string "\n"
+0003:   func(string)
+    name "spry.str.write"
+    unreachable

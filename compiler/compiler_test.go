@@ -8,12 +8,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/siyul-park/minivm/instr"
+	"github.com/siyul-park/minivm/program"
+	vmtypes "github.com/siyul-park/minivm/types"
 	"github.com/stretchr/testify/require"
 
+	"github.com/siyul-park/spry/builtins"
 	"github.com/siyul-park/spry/compiler"
 	"github.com/siyul-park/spry/internal/cpython"
 	"github.com/siyul-park/spry/interp"
@@ -24,26 +29,68 @@ import (
 	"github.com/siyul-park/spry/types"
 )
 
+// kernel is one program of compiler/testdata that has a reference program
+// (docs/testing.md, Compiler goldens): <name>.py is the Python source,
+// <name>.mvm the hand-written reference, <name>.expected what CPython prints.
+// loop names the function whose hot loop (the whole body when whole is set)
+// the structural comparison reads, and forbid the opcode prefixes that no
+// instruction of that loop may have, in spry's O2 output and in the reference
+// alike. A prefix is listed only when spry meets it today, so the table
+// guards regressions; the gaps are in the log of TestReferenceStructure.
+type kernel struct {
+	name   string
+	fn     string
+	whole  bool
+	forbid []string
+}
+
+// opcodes are the mnemonics of the instructions of one function.
+type opcodes []string
+
 var update = flag.Bool("update", false, "rewrite the testdata goldens; the .expected files need python3.14")
 
 var levels = []int{0, 2}
 
 var (
-	ipLine = regexp.MustCompile(`^(\d+):\t`)
-	carets = regexp.MustCompile(`(?m)^[ ~^]+\n`)
+	ipLine    = regexp.MustCompile(`^(\d+):\t`)
+	carets    = regexp.MustCompile(`(?m)^[ ~^]+\n`)
+	labelLine = regexp.MustCompile(`^L\d+:$`)
 )
 
-// funcBody is the part of listing that belongs to the function named name.
+var kernels = []kernel{
+	{"range_sum", "__main__.total", false, []string{"call"}},
+	{"range_mix", "__main__.total", false, []string{"call"}},
+	{"while_count", "__main__.count", false, []string{"ref.", "call"}},
+	{"dot_float", "__main__.dot", false, []string{"call"}},
+	{"list_sum", "__main__.total", false, []string{"call"}},
+	{"word_count", "__main__.count", false, []string{"call"}},
+	{"string_build", "__main__.build", false, []string{"ref.", "call"}},
+	{"fib", "__main__.fib", true, nil},
+}
+
+var branchLine = regexp.MustCompile(`^(\d+):\t(br|br_if) L(\d+)$`)
+
+// funcBody is the instructions and labels of the function named name in a
+// Program.Print text, one per line, without their indentation, comments and
+// header lines.
 func funcBody(listing, name string) string {
-	start := strings.Index(listing, "func "+name+"\n")
-	if start < 0 {
-		return ""
+	lines := strings.Split(listing, "\n")
+	var out strings.Builder
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "name "+strconv.Quote(name) {
+			continue
+		}
+		for _, l := range lines[i+1:] {
+			if !strings.HasPrefix(l, "\t") {
+				break
+			}
+			if l = strings.TrimPrefix(l, "\t"); ipLine.MatchString(l) || labelLine.MatchString(l) {
+				out.WriteString(l + "\n")
+			}
+		}
+		return out.String()
 	}
-	rest := listing[start+1:]
-	if end := strings.Index(rest, "\nfunc "); end >= 0 {
-		return rest[:end]
-	}
-	return rest
+	return ""
 }
 
 func localNames(f interp.Func) []string {
@@ -60,26 +107,100 @@ func render(stdout, stderr string, code int) string {
 	return stdout + "exit: " + strconv.Itoa(code) + "\n" + carets.ReplaceAllString(stderr, "")
 }
 
+// stripComments removes the `;` comments from minivm text. A comment starts at
+// a `;` that begins the line or follows white space, outside a quoted string;
+// the `;` that separates the fields of a struct type follows a type and stays.
+//
+// minivm's text format has no comments yet (minivm#379), so a reader of spry's
+// .mvm files strips them before program.Parse. Delete this function when that
+// lands.
+func stripComments(text string) string {
+	var out strings.Builder
+	for _, line := range strings.Split(text, "\n") {
+		quoted, escaped := false, false
+		cut := len(line)
+		for i := 0; i < len(line); i++ {
+			c := line[i]
+			switch {
+			case escaped:
+				escaped = false
+			case quoted && c == '\\':
+				escaped = true
+			case c == '"':
+				quoted = !quoted
+			case c == ';' && !quoted && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t'):
+				cut = i
+			}
+			if cut != len(line) {
+				break
+			}
+		}
+		if rest := strings.TrimRight(line[:cut], " \t"); rest != "" {
+			out.WriteString(rest + "\n")
+		}
+	}
+	return out.String()
+}
+
+// diff lists the mnemonics whose count differs, as `op got/want`.
+func (o opcodes) diff(want opcodes) string {
+	a, b := o.count(), want.count()
+	var keys []string
+	for op := range a {
+		keys = append(keys, op)
+	}
+	for op := range b {
+		if _, ok := a[op]; !ok {
+			keys = append(keys, op)
+		}
+	}
+	sort.Strings(keys)
+	var out []string
+	for _, op := range keys {
+		if a[op] != b[op] {
+			out = append(out, op+" "+strconv.Itoa(a[op])+"/"+strconv.Itoa(b[op]))
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+func (o opcodes) count() map[string]int {
+	m := map[string]int{}
+	for _, op := range o {
+		m[op]++
+	}
+	return m
+}
+
 func TestCompile(t *testing.T) {
-	t.Run("golden listings at O0 and O2", func(t *testing.T) {
+	t.Run("golden programs at O0 and O2", func(t *testing.T) {
 		files, err := filepath.Glob("testdata/*.py")
 		require.NoError(t, err)
 		require.NotEmpty(t, files)
 		for _, file := range files {
 			src, err := os.ReadFile(file)
 			require.NoError(t, err)
-			var got strings.Builder
 			for _, level := range levels {
-				got.WriteString("; O" + strconv.Itoa(level) + "\n")
-				got.WriteString(listing(t, filepath.Base(file), string(src), level))
+				got := listing(t, filepath.Base(file), string(src), level)
+				golden := strings.TrimSuffix(file, ".py") + ".O" + strconv.Itoa(level) + ".mvm"
+				if *update {
+					require.NoError(t, os.WriteFile(golden, []byte(got), 0o644))
+				}
+				want, err := os.ReadFile(golden)
+				require.NoError(t, err)
+				require.Equal(t, string(want), got, golden)
+				parseMVM(t, golden, got)
 			}
-			golden := strings.TrimSuffix(file, ".py") + ".asm"
-			if *update {
-				require.NoError(t, os.WriteFile(golden, []byte(got.String()), 0o644))
-			}
-			want, err := os.ReadFile(golden)
-			require.NoError(t, err)
-			require.Equal(t, string(want), got.String(), file)
+		}
+	})
+
+	t.Run("records what CPython 3.14 prints for the kernels with a reference", func(t *testing.T) {
+		if !*update {
+			t.Skip("only with -update")
+		}
+		for _, k := range kernels {
+			golden := filepath.Join("testdata", k.name+".expected")
+			require.NoError(t, os.WriteFile(golden, []byte(recorded(t, filepath.Join("testdata", k.name+".py"))), 0o644))
 		}
 	})
 
@@ -112,21 +233,21 @@ func TestCompile(t *testing.T) {
 			for _, level := range []int{0, 1, 2, 3} {
 				p, err := compiler.Compile(optimized(t, filepath.Base(file), string(src), level), compiler.WithLevel(level))
 				require.NoError(t, err, "%s at O%d", file, level)
-				var text bytes.Buffer
-				require.NoError(t, p.Print(&text))
-				fn := -1
-				for _, line := range strings.Split(text.String(), "\n") {
-					if strings.HasPrefix(line, "func ") {
-						fn++
-						continue
+				code := parseMVM(t, file, printed(t, p))
+				for fn, f := range p.Funcs {
+					body := code.Code
+					if f.Const >= 0 {
+						body = code.Constants[f.Const].(*vmtypes.Function).Code
 					}
-					m := ipLine.FindStringSubmatch(line)
-					if m == nil {
-						continue
+					for _, line := range strings.Split(instr.Format(body), "\n") {
+						m := ipLine.FindStringSubmatch(line)
+						if m == nil {
+							continue
+						}
+						ip, _ := strconv.Atoi(m[1])
+						_, _, ok := p.Position(fn, ip)
+						require.True(t, ok, "%s at O%d: func %d ip %d has no source", file, level, fn, ip)
 					}
-					ip, _ := strconv.Atoi(m[1])
-					_, _, ok := p.Position(fn, ip)
-					require.True(t, ok, "%s at O%d: func %d ip %d has no source", file, level, fn, ip)
 				}
 			}
 		}
@@ -388,6 +509,65 @@ func TestWithLevel(t *testing.T) {
 	}
 }
 
+func TestReferences(t *testing.T) {
+	t.Run("every golden and reference parses and verifies", func(t *testing.T) {
+		files, err := filepath.Glob("testdata/*.mvm")
+		require.NoError(t, err)
+		require.NotEmpty(t, files)
+		for _, file := range files {
+			parseMVM(t, file, readFile(t, filepath.Base(file)))
+		}
+	})
+
+	t.Run("a reference prints what CPython 3.14 prints", func(t *testing.T) {
+		for _, k := range kernels {
+			p := referenceKernel(t, k.name)
+
+			got := output(t, p)
+
+			require.Equal(t, recordedKernel(t, k.name), got+"exit: 0\n", k.name)
+		}
+	})
+
+	t.Run("spry's O0 and O2 programs print what CPython 3.14 prints", func(t *testing.T) {
+		for _, k := range kernels {
+			for _, level := range levels {
+				got := output(t, compileKernel(t, k.name, level))
+
+				require.Equal(t, recordedKernel(t, k.name), got+"exit: 0\n", "%s at O%d", k.name, level)
+			}
+		}
+	})
+}
+
+func TestReferenceStructure(t *testing.T) {
+	for _, k := range kernels {
+		t.Run(k.name, func(t *testing.T) {
+			o2 := hotLoop(t, parseMVM(t, k.name+".O2.mvm", readFile(t, k.name+".O2.mvm")), k.fn, k.whole)
+			ref := hotLoop(t, parseMVM(t, k.name+".mvm", readFile(t, k.name+".mvm")), k.fn, k.whole)
+
+			t.Logf("%s: loop of %d instructions in spry O2, %d in the reference; spry/reference by opcode: %s",
+				k.name, len(o2), len(ref), o2.diff(ref))
+			for _, prefix := range k.forbid {
+				for _, op := range o2 {
+					require.NotContains(t, op, prefix, "spry O2 loop of %s: %s", k.name, op)
+				}
+				for _, op := range ref {
+					require.NotContains(t, op, prefix, "reference loop of %s: %s", k.name, op)
+				}
+			}
+		})
+	}
+}
+
+func TestStripComments(t *testing.T) {
+	text := "; head\n.code\n    nop  ; trailing\n0000:\tstring \"a ; b\\\" ; c\" ; tail\nstruct {a: i32; b: i32}\n"
+
+	got := stripComments(text)
+
+	require.Equal(t, ".code\n    nop\n0000:\tstring \"a ; b\\\" ; c\"\nstruct {a: i32; b: i32}\n", got)
+}
+
 // asm0 is the O0 listing of src.
 func asm0(t *testing.T, src string) string {
 	t.Helper()
@@ -452,6 +632,14 @@ func funcNamed(t *testing.T, p *interp.Program, name string) interp.Func {
 	return interp.Func{}
 }
 
+// compileKernel is the O-level program of testdata/<name>.py.
+func compileKernel(tb testing.TB, name string, level int) *interp.Program {
+	tb.Helper()
+	p, err := compiler.Compile(optimized(tb, name+".py", readFile(tb, name+".py"), level), compiler.WithLevel(level))
+	require.NoError(tb, err)
+	return p
+}
+
 // optimized is build followed by the SSA optimizer at level, verified after
 // every pass, as the command line runs them.
 func optimized(t testing.TB, name, src string, level int) *ssa.Program {
@@ -472,4 +660,131 @@ func build(t testing.TB, name, src string) *ssa.Program {
 	prog, err := ssa.Build(fset, mod, info)
 	require.NoError(t, err)
 	return prog
+}
+
+// referenceKernel is the linked reference program of testdata/<name>.mvm.
+func referenceKernel(tb testing.TB, name string) *interp.Program {
+	tb.Helper()
+	return referenceProgram(tb, parseMVM(tb, name+".mvm", readFile(tb, name+".mvm")), name+".py")
+}
+
+// parseMVM parses and verifies minivm text after stripping its comments.
+func parseMVM(tb testing.TB, name, text string) *program.Program {
+	tb.Helper()
+	p, err := program.Parse(strings.NewReader(stripComments(text)))
+	require.NoError(tb, err, name)
+	require.NoError(tb, program.Verify(p), name)
+	return p
+}
+
+// referenceProgram links a parsed reference program as spry's output is
+// linked: a function constant named like a host function of builtins, whose
+// body is the placeholder, is an import; every other function constant is a
+// function of module __main__.
+func referenceProgram(tb testing.TB, code *program.Program, file string) *interp.Program {
+	tb.Helper()
+	rt := builtins.NewRuntime(nil)
+	funcs := []interp.Func{{Const: -1, Name: "<module>", QualName: "<module>", Module: "__main__", File: file}}
+	var imports []interp.Import
+	for i, c := range code.Constants {
+		fn, ok := c.(*vmtypes.Function)
+		if !ok {
+			continue
+		}
+		dot := strings.LastIndexByte(fn.Name, '.')
+		if dot < 0 {
+			continue
+		}
+		module, name := fn.Name[:dot], fn.Name[dot+1:]
+		if ext, ok := rt.Lookup(module, name); ok {
+			imports = append(imports, interp.Import{Const: i, Module: module, Name: name, Type: ext.Signature})
+			continue
+		}
+		funcs = append(funcs, interp.Func{Const: i, Name: name, QualName: name, Module: module, File: file})
+	}
+	p, err := interp.NewProgram(code, funcs, nil, nil, imports, nil)
+	require.NoError(tb, err)
+	return p
+}
+
+// printed is the Program.Print text of p.
+func printed(tb testing.TB, p *interp.Program) string {
+	tb.Helper()
+	var out bytes.Buffer
+	require.NoError(tb, p.Print(&out))
+	return out.String()
+}
+
+// output runs p once and returns what it printed.
+func output(tb testing.TB, p *interp.Program, opts ...interp.Option) string {
+	tb.Helper()
+	var out bytes.Buffer
+	vm, err := interp.New(p, append(opts, interp.WithStdout(&out))...)
+	require.NoError(tb, err)
+	defer vm.Close()
+	require.NoError(tb, vm.Run(context.Background()))
+	return out.String()
+}
+
+// recordedKernel is the CPython-recorded output of testdata/<name>.py in the
+// .expected form.
+func recordedKernel(tb testing.TB, name string) string {
+	tb.Helper()
+	return readFile(tb, name+".expected")
+}
+
+// readFile is the text of a testdata file.
+func readFile(tb testing.TB, name string) string {
+	tb.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	require.NoError(tb, err)
+	return string(b)
+}
+
+// hotLoop is the opcodes of the loop of the function named name in code: the
+// instructions from the target of its first back edge to the last back edge to
+// that target, or the whole function when whole is set. The slow paths that
+// spry and a reference place after the loop are outside it.
+func hotLoop(tb testing.TB, code *program.Program, name string, whole bool) opcodes {
+	tb.Helper()
+	var fn *vmtypes.Function
+	for _, c := range code.Constants {
+		if f, ok := c.(*vmtypes.Function); ok && f.Name == name {
+			fn = f
+		}
+	}
+	require.NotNil(tb, fn, name)
+	type line struct {
+		ip int
+		op string
+	}
+	var lines []line
+	start, end := -1, -1
+	for _, text := range strings.Split(instr.Format(fn.Code), "\n") {
+		if m := branchLine.FindStringSubmatch(text); m != nil {
+			ip, _ := strconv.Atoi(m[1])
+			target, _ := strconv.Atoi(m[3])
+			if target <= ip && start < 0 {
+				start, end = target, ip
+			} else if target == start && ip > end {
+				end = ip
+			}
+		}
+		if m := ipLine.FindStringSubmatch(text); m != nil {
+			ip, _ := strconv.Atoi(m[1])
+			fields := strings.Fields(text[len(m[0]):])
+			lines = append(lines, line{ip, fields[0]})
+		}
+	}
+	if whole {
+		start, end = 0, 1<<30
+	}
+	require.GreaterOrEqual(tb, start, 0, "%s has no loop", name)
+	var out opcodes
+	for _, l := range lines {
+		if l.ip >= start && l.ip <= end {
+			out = append(out, l.op)
+		}
+	}
+	return out
 }

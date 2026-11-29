@@ -1,0 +1,43 @@
+; Reference program for while_count.py: hand-written, never generated.
+;
+; The program calls count once, with 2000000, so n is an i64 and the counter,
+; which stays at most n, is a bare i64: no test, no cast, no overflow check.
+; The loop is rotated: the test is at the bottom after a guard for n <= 0.
+.code
+    i64.const 2000000
+    const.get 0
+    call
+    const.get 1
+    call
+    const.get 2
+    string.concat
+    const.get 3
+    call
+.constants
+0000:   func(i64) i64
+    name "__main__.count"
+    i64                         ; i
+    i64.const 0
+    local.set 1
+    local.get 0
+    i64.const 1
+    i64.lt_s
+    br_if out
+    loop:
+    local.get 1
+    i64.const 1
+    i64.add
+    local.tee 1
+    local.get 0
+    i64.lt_s
+    br_if loop
+    out:
+    local.get 1
+    return
+0001:   func(any) string
+    name "spry.int.str"
+    unreachable
+0002:   string "\n"
+0003:   func(string)
+    name "spry.str.write"
+    unreachable

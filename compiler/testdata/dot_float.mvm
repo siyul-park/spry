@@ -1,0 +1,85 @@
+; Reference program for dot_float.py: hand-written, never generated.
+;
+; i runs over [0, len(xs)), so it is a non-negative i32 and array.get needs no
+; negative-index normalization; an index past the end of ys traps in array.get.
+; Nothing in the loop but f64 operations and array reads.
+.code
+    f64.const 0.5
+    i32.const 1
+    array.new 0
+    i64.const 1000000
+    const.get 1
+    call
+    ref.cast 0
+    local.set 0
+    f64.const 2.0
+    i32.const 1
+    array.new 0
+    i64.const 1000000
+    const.get 1
+    call
+    ref.cast 0
+    local.set 1
+    local.get 0
+    local.get 1
+    const.get 0
+    call
+    const.get 2
+    call
+    const.get 3
+    string.concat
+    const.get 4
+    call
+.locals
+0000:   []f64
+0001:   []f64
+.constants
+0000:   func([]f64, []f64) f64
+    name "__main__.dot"
+    i32                         ; i
+    i32                         ; n
+    f64                         ; s
+    local.get 0
+    array.len
+    local.set 3
+    i32.const 0
+    local.set 2
+    f64.const 0.0
+    local.set 4
+    local.get 3
+    i32.const 1
+    i32.lt_s
+    br_if out
+    loop:
+    local.get 4
+    local.get 0
+    local.get 2
+    array.get
+    local.get 1
+    local.get 2
+    array.get
+    f64.mul
+    f64.add
+    local.set 4
+    local.get 2
+    i32.const 1
+    i32.add
+    local.tee 2
+    local.get 3
+    i32.lt_s
+    br_if loop
+    out:
+    local.get 4
+    return
+0001:   func(any, any) any
+    name "spry.seq.mul"
+    unreachable
+0002:   func(f64) string
+    name "spry.float.str"
+    unreachable
+0003:   string "\n"
+0004:   func(string)
+    name "spry.str.write"
+    unreachable
+.types
+0000:   []f64

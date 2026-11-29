@@ -18,7 +18,7 @@ type Program struct {
 
 func NewProgram(code *program.Program, funcs []Func, sources []Source, classes []builtins.Class, imports []Import, exports []Export) (*Program, error)
 func (p *Program) Position(fn, ip int) (Func, Source, bool)
-func (p *Program) Print(w io.Writer) error // -X spry.dump=asm
+func (p *Program) Print(w io.Writer) error // minivm text; -X spry.dump=asm
 
 var ErrProgram error
 ```
@@ -33,14 +33,17 @@ var ErrProgram error
 
 `Position(fn, ip)` takes `fn`, an index into `Funcs` (not a heap address; `interp` maps heap addresses to indexes itself), and returns that `Func` whenever `fn` is valid, with the `Source` covering `ip` and whether there is one. A function whose positions do not cover `ip` gives `ok == false`.
 
-`Print` writes one block per entry of `Funcs`: `func module.qualname` (`func#N` when unnamed), `.local slot name` lines, then minivm's disassembly (`instr.Format`). Before an instruction come, in this order, an `@name:` line per SSA block that starts there (`Func.Labels`), minivm's own branch labels, and `; file:line` when the instruction begins a different source line from the previous one:
+`Print` writes the program as minivm text, the format `program.Parse` reads (the sections of `program.Program.String`): `.code` for the top-level code, `.constants` with each function's `name "module.qualname"` and `position ip=N source=M` lines (minivm docs/debugging.md, Source Positions), `.positions`, and the other sections. Spry's own annotations are `;` line comments: `; func module.qualname` before `.code`, and before an instruction, in this order, `; local slot name` lines (first instruction of a function, O0 only), `; @name` per SSA block that starts there (`Func.Labels`), minivm's own branch labels, and `; file:line` when the instruction begins a different source line from the previous one. minivm's text has no comments yet (minivm#379), so a reader strips them (outside quoted strings) before `program.Parse`; `compiler`'s tests do (`stripComments`).
 
 ```text
-func m.f
-.local 0 x
-@entry:
-; m.py:2
-0000:	i32.const 0x00000001
+.constants
+0000:	func() i32
+	name "m.f"
+	position ip=0 source=1
+	; local 0 x
+	; @entry
+	; m.py:2
+	0000:	i32.const 0x00000001
 ```
 
 `Trap` values name the exception a VM trap at a source stands for, with CPython 3.14's text: `TrapZeroDivision` (`ZeroDivisionError: division by zero`), `TrapZeroPower` (`zero to a negative power`), `TrapListIndex`, `TrapListAssign`, `TrapTupleIndex`, `TrapStrIndex`, `TrapBytesIndex` (`IndexError` with `list index out of range`, `list assignment index out of range`, `tuple index out of range`, `string index out of range`, `index out of range`), `TrapPopEmpty` (`IndexError: pop from empty list`) and `TrapKey` (`KeyError`, no message). `TrapNone` is the zero value.

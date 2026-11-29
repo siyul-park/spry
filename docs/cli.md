@@ -137,7 +137,7 @@ Dump formats follow the CPython command line tools so that the oracle is `python
 - `ast` is the output of `python3.14 -m ast file`: `ast.Dump` with a 3-space indent and no attributes, plus a newline. It is printed only when the parse succeeds.
 - `types` is `types.Dump` (docs/typing.md): modules in import order with globals, classes and the specializations of each function, then `fallbacks N`. It is printed even when the check found errors.
 - `ssa` is `ssa.Print` without positions (docs/ssa.md). CPython has no such stages, so there is no oracle; the format is stable and covered by goldens.
-- `asm` is `interp.Program.Print` (docs/interp.md): the minivm text of every function with its source map markers. It is printed after the program compiles, so a `GEN` failure prints no dump.
+- `asm` is `interp.Program.Print` (docs/interp.md): the program as minivm text (`.mvm`, readable by `program.Parse` once its `;` comments are stripped), with source lines and SSA block labels as comments. The name stays `asm` for compatibility. It is printed after the program compiles, so a `GEN` failure prints no dump.
 
 Goldens for `tokens` and `ast` are in `cli/testdata/dump` (`*.tokens`, `*.ast`), recorded from those commands (`go test ./cli -run TestXOptions -update`) and compared live when `python3.14` is installed.
 

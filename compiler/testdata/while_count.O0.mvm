@@ -1,0 +1,144 @@
+; func __main__.<module>
+.code
+; @b0
+; while_count.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0067
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; while_count.py:8
+0035:	i64.const 0x00000000001E8480
+0044:	const.get 0x0002
+0047:	call
+0048:	local.set 0x01
+0050:	local.get 0x01
+0052:	const.get 0x0003
+0055:	call
+0056:	const.get 0x0004
+0059:	string.concat
+0060:	const.get 0x0005
+0063:	call
+0064:	br L0067
+L0067:
+0067:	nop
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "while_count.py"
+0002:	func(any) any
+	name "__main__.count"
+	position ip=0 source=10
+	position ip=11 source=12
+	position ip=37 source=11
+	position ip=41 source=13
+	position ip=70 source=14
+	position ip=77 source=16
+	position ip=80 source=12
+	position ip=91 source=13
+	any
+	any
+	; local 0 n
+	; local 1 i
+	; local 2 i
+	; @b0
+	; while_count.py:3
+	0000:	i64.const 0x0000000000000000
+	0009:	local.set 0x01
+	; @b1
+	L0011:
+	0011:	local.get 0x01
+	0013:	ref.test 0x0000
+	0016:	local.get 0x00
+	0018:	ref.test 0x0000
+	0021:	i32.and
+	0022:	i32.eqz
+	0023:	br_if L0080
+	0026:	local.get 0x01
+	0028:	ref.cast 0x0000
+	0031:	local.get 0x00
+	0033:	ref.cast 0x0000
+	0036:	i64.lt_s
+	L0037:
+	0037:	i32.eqz
+	0038:	br_if L0077
+	; @b2
+	; while_count.py:4
+	0041:	local.get 0x01
+	0043:	ref.test 0x0000
+	0046:	i32.eqz
+	0047:	br_if L0092
+	0050:	local.get 0x01
+	0052:	ref.cast 0x0000
+	0055:	i64.const 0x0000000000000001
+	0064:	i64.add_ovf_s
+	0065:	br_if L0091
+	L0068:
+	0068:	local.set 0x02
+	0070:	local.get 0x02
+	0072:	local.set 0x01
+	0074:	br L0011
+	; @b3
+	; @b4
+	; while_count.py:5
+	L0077:
+	0077:	local.get 0x01
+	0079:	return
+	; while_count.py:3
+	L0080:
+	0080:	local.get 0x01
+	0082:	local.get 0x00
+	0084:	const.get 0x0006
+	0087:	call
+	0088:	br L0037
+	; while_count.py:4
+	L0091:
+	0091:	drop
+	L0092:
+	0092:	local.get 0x01
+	0094:	i64.const 0x0000000000000001
+	0103:	const.get 0x0007
+	0106:	call
+	0107:	br L0068
+0003:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0004:	string "\n"
+0005:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0006:	func(any, any) i1
+	name "spry.int.lt"
+	0000:	unreachable
+0007:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=50 source=8
+0008:	ip=64 source=9

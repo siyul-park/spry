@@ -1,0 +1,295 @@
+; func __main__.<module>
+.code
+; word_count.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0243
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; word_count.py:11
+0035:	const.get 0x0002
+0038:	const.get 0x0003
+0041:	const.get 0x0004
+0044:	const.get 0x0002
+0047:	const.get 0x0003
+0050:	const.get 0x0002
+0053:	i32.const 0x00000006
+0058:	array.new 0x0000
+0061:	local.set 0x01
+0063:	local.get 0x01
+0065:	i64.const 0x0000000000030D40
+0074:	const.get 0x0005
+0077:	call
+0078:	local.set 0x02
+0080:	local.get 0x02
+0082:	local.set 0x01
+0084:	local.get 0x01
+0086:	global.set 0x0003
+; word_count.py:12
+0089:	global.get 0x0003
+0092:	local.set 0x01
+0094:	local.get 0x01
+0096:	const.get 0x0006
+0099:	call
+0100:	local.set 0x03
+0102:	local.get 0x03
+0104:	global.set 0x0004
+; word_count.py:13
+0107:	global.get 0x0004
+0110:	local.set 0x03
+0112:	local.get 0x03
+0114:	const.get 0x0002
+0117:	map.lookup
+0118:	i32.eqz
+0119:	br_if L0219
+0122:	local.set 0x04
+0124:	global.get 0x0004
+0127:	local.set 0x03
+0129:	local.get 0x03
+0131:	const.get 0x0003
+0134:	map.lookup
+0135:	i32.eqz
+0136:	br_if L0227
+0139:	local.set 0x05
+0141:	global.get 0x0004
+0144:	local.set 0x03
+0146:	local.get 0x03
+0148:	const.get 0x0004
+0151:	map.lookup
+0152:	i32.eqz
+0153:	br_if L0235
+0156:	local.set 0x06
+0158:	global.get 0x0004
+0161:	local.set 0x03
+0163:	local.get 0x03
+0165:	map.len
+0166:	i32.to_i64_s
+0167:	local.set 0x07
+0169:	local.get 0x04
+0171:	const.get 0x0007
+0174:	call
+0175:	const.get 0x0008
+0178:	string.concat
+0179:	local.get 0x05
+0181:	const.get 0x0007
+0184:	call
+0185:	string.concat
+0186:	const.get 0x0008
+0189:	string.concat
+0190:	local.get 0x06
+0192:	const.get 0x0007
+0195:	call
+0196:	string.concat
+0197:	const.get 0x0008
+0200:	string.concat
+0201:	local.get 0x07
+0203:	const.get 0x0007
+0206:	call
+0207:	string.concat
+0208:	const.get 0x0009
+0211:	string.concat
+0212:	const.get 0x000A
+0215:	call
+0216:	br L0243
+L0219:
+0219:	const.get 0x0002
+0222:	const.get 0x000B
+0225:	call
+0226:	unreachable
+L0227:
+0227:	const.get 0x0003
+0230:	const.get 0x000B
+0233:	call
+0234:	unreachable
+L0235:
+0235:	const.get 0x0004
+0238:	const.get 0x000B
+0241:	call
+0242:	unreachable
+L0243:
+0243:	nop
+.locals
+0000:	i1
+0001:	[]string
+0002:	[]any
+0003:	map[string]any
+0004:	any
+0005:	any
+0006:	any
+0007:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	[]string
+0004:	map[string]any
+.constants
+0000:	string "__main__"
+0001:	string "word_count.py"
+0002:	string "a"
+0003:	string "b"
+0004:	string "c"
+0005:	func(any, any) any
+	name "spry.seq.mul"
+	0000:	unreachable
+0006:	func([]string) map[string]any
+	name "__main__.count"
+	position ip=0 source=24
+	position ip=10 source=25
+	position ip=21 source=28
+	position ip=35 source=27
+	position ip=39 source=29
+	position ip=46 source=30
+	position ip=55 source=31
+	position ip=63 source=33
+	position ip=66 source=34
+	position ip=77 source=35
+	position ip=106 source=36
+	position ip=113 source=37
+	position ip=116 source=38
+	position ip=130 source=40
+	position ip=133 source=34
+	position ip=140 source=35
+	map[string]any
+	[]string
+	i32
+	string
+	i1
+	any
+	; word_count.py:2
+	0000:	i32.const 0x00000000
+	0005:	map.new 0x0001
+	0008:	local.set 0x01
+	; word_count.py:3
+	0010:	i32.const 0xFFFFFFFF
+	0015:	local.set 0x03
+	0017:	local.get 0x00
+	0019:	local.set 0x02
+	L0021:
+	0021:	local.get 0x03
+	0023:	i32.const 0x00000001
+	0028:	i32.add
+	0029:	local.tee 0x03
+	0031:	local.get 0x02
+	0033:	array.len
+	0034:	i32.lt_s
+	0035:	i32.eqz
+	0036:	br_if L0063
+	0039:	local.get 0x02
+	0041:	local.get 0x03
+	0043:	array.get
+	0044:	local.set 0x04
+	; word_count.py:4
+	0046:	local.get 0x01
+	0048:	local.get 0x04
+	0050:	map.lookup
+	0051:	swap
+	0052:	drop
+	0053:	local.set 0x05
+	0055:	local.get 0x05
+	0057:	br_if L0066
+	0060:	br L0116
+	; word_count.py:8
+	L0063:
+	0063:	local.get 0x01
+	0065:	return
+	; word_count.py:5
+	L0066:
+	0066:	local.get 0x01
+	0068:	local.get 0x04
+	0070:	map.lookup
+	0071:	i32.eqz
+	0072:	br_if L0133
+	0075:	local.set 0x06
+	0077:	local.get 0x06
+	0079:	ref.test 0x0002
+	0082:	i32.eqz
+	0083:	br_if L0141
+	0086:	local.get 0x06
+	0088:	ref.cast 0x0002
+	0091:	i64.const 0x0000000000000001
+	0100:	i64.add_ovf_s
+	0101:	br_if L0140
+	L0104:
+	0104:	local.set 0x06
+	0106:	local.get 0x01
+	0108:	local.get 0x04
+	0110:	local.get 0x06
+	0112:	map.set
+	0113:	br L0130
+	; word_count.py:7
+	L0116:
+	0116:	local.get 0x01
+	0118:	local.get 0x04
+	0120:	i64.const 0x0000000000000001
+	0129:	map.set
+	L0130:
+	0130:	br L0021
+	; word_count.py:5
+	L0133:
+	0133:	local.get 0x04
+	0135:	const.get 0x000B
+	0138:	call
+	0139:	unreachable
+	L0140:
+	0140:	drop
+	L0141:
+	0141:	local.get 0x06
+	0143:	i64.const 0x0000000000000001
+	0152:	const.get 0x000C
+	0155:	call
+	0156:	br L0104
+0007:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0008:	string " "
+0009:	string "\n"
+0010:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0011:	func(any)
+	name "spry.dict.missing"
+	0000:	unreachable
+0012:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+.types
+0000:	[]string
+0001:	map[string]any
+0002:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=63 source=8
+0008:	ip=80 source=9
+0009:	ip=84 source=10
+0010:	ip=89 source=11
+0011:	ip=94 source=12
+0012:	ip=102 source=13
+0013:	ip=107 source=14
+0014:	ip=112 source=15
+0015:	ip=124 source=16
+0016:	ip=129 source=17
+0017:	ip=141 source=18
+0018:	ip=146 source=19
+0019:	ip=158 source=20
+0020:	ip=163 source=21
+0021:	ip=169 source=22
+0022:	ip=216 source=23
+0023:	ip=219 source=15
+0024:	ip=227 source=17
+0025:	ip=235 source=19

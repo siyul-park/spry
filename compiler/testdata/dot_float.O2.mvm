@@ -1,0 +1,202 @@
+; func __main__.<module>
+.code
+; dot_float.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0162
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; dot_float.py:8
+0035:	f64.const 0x3FE0000000000000
+0044:	i32.const 0x00000001
+0049:	array.new 0x0000
+0052:	local.set 0x01
+0054:	local.get 0x01
+0056:	i64.const 0x00000000000F4240
+0065:	const.get 0x0002
+0068:	call
+0069:	local.set 0x02
+0071:	local.get 0x02
+0073:	local.set 0x01
+0075:	local.get 0x01
+0077:	global.set 0x0003
+; dot_float.py:9
+0080:	f64.const 0x4000000000000000
+0089:	i32.const 0x00000001
+0094:	array.new 0x0000
+0097:	local.set 0x01
+0099:	local.get 0x01
+0101:	i64.const 0x00000000000F4240
+0110:	const.get 0x0002
+0113:	call
+0114:	local.set 0x02
+0116:	local.get 0x02
+0118:	local.set 0x01
+0120:	local.get 0x01
+0122:	global.set 0x0004
+; dot_float.py:10
+0125:	global.get 0x0003
+0128:	local.set 0x01
+0130:	global.get 0x0004
+0133:	local.set 0x03
+0135:	local.get 0x01
+0137:	local.get 0x03
+0139:	const.get 0x0003
+0142:	call
+0143:	local.set 0x04
+0145:	local.get 0x04
+0147:	const.get 0x0004
+0150:	call
+0151:	const.get 0x0005
+0154:	string.concat
+0155:	const.get 0x0006
+0158:	call
+0159:	br L0162
+L0162:
+0162:	nop
+.locals
+0000:	i1
+0001:	[]f64
+0002:	[]any
+0003:	[]f64
+0004:	f64
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	[]f64
+0004:	[]f64
+.constants
+0000:	string "__main__"
+0001:	string "dot_float.py"
+0002:	func(any, any) any
+	name "spry.seq.mul"
+	0000:	unreachable
+0003:	func([]f64, []f64) f64
+	name "__main__.dot"
+	position ip=0 source=20
+	position ip=6 source=21
+	position ip=24 source=22
+	position ip=32 source=24
+	position ip=37 source=23
+	position ip=41 source=25
+	position ip=67 source=26
+	position ip=93 source=27
+	position ip=95 source=28
+	position ip=100 source=27
+	position ip=103 source=31
+	position ip=111 source=30
+	position ip=120 source=33
+	any
+	i32
+	f64
+	i32
+	f64
+	f64
+	i32
+	; dot_float.py:3
+	0000:	local.get 0x00
+	0002:	array.len
+	0003:	i32.to_i64_s
+	0004:	local.set 0x02
+	0006:	i32.const 0x00000000
+	0011:	f64.const 0x0000000000000000
+	0020:	local.set 0x04
+	0022:	local.set 0x03
+	; dot_float.py:0
+	L0024:
+	0024:	local.get 0x02
+	0026:	ref.cast 0x0001
+	0029:	i64.to_i32
+	0030:	local.set 0x05
+	; dot_float.py:3
+	0032:	local.get 0x03
+	0034:	local.get 0x05
+	0036:	i32.lt_s
+	0037:	i32.eqz
+	0038:	br_if L0120
+	; dot_float.py:4
+	0041:	local.get 0x00
+	0043:	local.get 0x03
+	0045:	local.set 0x08
+	0047:	local.get 0x08
+	0049:	local.get 0x00
+	0051:	array.len
+	0052:	i32.add
+	0053:	local.get 0x08
+	0055:	local.get 0x08
+	0057:	i32.const 0x00000000
+	0062:	i32.lt_s
+	0063:	select
+	0064:	array.get
+	0065:	local.set 0x06
+	0067:	local.get 0x01
+	0069:	local.get 0x03
+	0071:	local.set 0x08
+	0073:	local.get 0x08
+	0075:	local.get 0x01
+	0077:	array.len
+	0078:	i32.add
+	0079:	local.get 0x08
+	0081:	local.get 0x08
+	0083:	i32.const 0x00000000
+	0088:	i32.lt_s
+	0089:	select
+	0090:	array.get
+	0091:	local.set 0x07
+	0093:	local.get 0x04
+	0095:	local.get 0x06
+	0097:	local.get 0x07
+	0099:	f64.mul
+	0100:	f64.add
+	0101:	local.set 0x07
+	0103:	local.get 0x03
+	0105:	i32.const 0x00000001
+	0110:	i32.add
+	0111:	local.get 0x07
+	0113:	local.set 0x04
+	0115:	local.set 0x03
+	0117:	br L0024
+	; dot_float.py:5
+	L0120:
+	0120:	local.get 0x04
+	0122:	return
+0004:	func(f64) string
+	name "spry.float.str"
+	0000:	unreachable
+0005:	string "\n"
+0006:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+.types
+0000:	[]f64
+0001:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=54 source=8
+0008:	ip=71 source=9
+0009:	ip=75 source=10
+0010:	ip=80 source=11
+0011:	ip=99 source=12
+0012:	ip=116 source=13
+0013:	ip=120 source=14
+0014:	ip=125 source=15
+0015:	ip=130 source=16
+0016:	ip=135 source=17
+0017:	ip=145 source=18
+0018:	ip=159 source=19

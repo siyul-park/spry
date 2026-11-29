@@ -1,0 +1,125 @@
+; func __main__.<module>
+.code
+; @b0
+; strings.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0109
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; strings.py:5
+0035:	const.get 0x0002
+0038:	i64.const 0x0000000000000003
+0047:	const.get 0x0003
+0050:	call
+0051:	local.set 0x01
+0053:	const.get 0x0004
+0056:	const.get 0x0005
+0059:	call
+0060:	local.set 0x02
+0062:	local.get 0x01
+0064:	const.get 0x0006
+0067:	string.concat
+0068:	local.get 0x02
+0070:	const.get 0x0007
+0073:	call
+0074:	string.concat
+0075:	const.get 0x0006
+0078:	string.concat
+0079:	const.get 0x0008
+0082:	const.get 0x0009
+0085:	string.lt
+0086:	const.get 0x000A
+0089:	call
+0090:	string.concat
+0091:	const.get 0x000B
+0094:	string.concat
+0095:	const.get 0x000C
+0098:	call
+; strings.py:6
+0099:	const.get 0x000D
+0102:	const.get 0x000C
+0105:	call
+0106:	br L0109
+L0109:
+0109:	nop
+.locals
+0000:	i1
+0001:	string
+0002:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "strings.py"
+0002:	string "x"
+0003:	func(string, any) string
+	name "__main__.greet"
+	position ip=0 source=13
+	position ip=8 source=17
+	position ip=14 source=16
+	position ip=18 source=15
+	position ip=21 source=14
+	string
+	; local 0 name
+	; local 1 n
+	; @b0
+	; strings.py:2
+	0000:	local.get 0x01
+	0002:	const.get 0x0007
+	0005:	call
+	0006:	local.set 0x02
+	0008:	const.get 0x000E
+	0011:	local.get 0x00
+	0013:	string.concat
+	0014:	const.get 0x0006
+	0017:	string.concat
+	0018:	local.get 0x02
+	0020:	string.concat
+	0021:	return
+0004:	string "abc"
+0005:	func(string) any
+	name "spry.str.len"
+	0000:	unreachable
+0006:	string " "
+0007:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0008:	string "a"
+0009:	string "b"
+0010:	func(i1) string
+	name "spry.bool.str"
+	0000:	unreachable
+0011:	string "\n"
+0012:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0013:	string "a-1!\n"
+0014:	string "hi "
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=53 source=8
+0008:	ip=62 source=9
+0009:	ip=79 source=10
+0010:	ip=86 source=9
+0011:	ip=99 source=11
+0012:	ip=106 source=12

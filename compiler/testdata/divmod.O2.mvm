@@ -1,0 +1,261 @@
+; func __main__.<module>
+.code
+; divmod.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0299
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; divmod.py:9
+0035:	i64.const 0x0000000000000007
+0044:	i64.const 0x0000000000000002
+0053:	const.get 0x0002
+0056:	call
+0057:	local.set 0x01
+0059:	i64.const 0x0000000000000007
+0068:	i64.const 0x0000000000000002
+0077:	const.get 0x0003
+0080:	call
+0081:	local.set 0x02
+0083:	i32.const 0x00000007
+0088:	i32.const 0x00000002
+0093:	i32.rem_s
+0094:	local.set 0x06
+0096:	i32.const 0x00000007
+0101:	i32.const 0x00000002
+0106:	i32.div_s
+0107:	local.set 0x07
+0109:	local.get 0x07
+0111:	i32.const 0x00000001
+0116:	i32.sub
+0117:	local.get 0x07
+0119:	local.get 0x06
+0121:	i32.const 0x00000000
+0126:	i32.lt_s
+0127:	select
+0128:	local.set 0x03
+0130:	i64.const 0x0000000000000002
+0139:	i64.const 0x0000000000000040
+0148:	const.get 0x0004
+0151:	call
+0152:	local.set 0x04
+0154:	local.get 0x04
+0156:	ref.test 0x0000
+0159:	i32.eqz
+0160:	br_if L0281
+0163:	local.get 0x04
+0165:	ref.cast 0x0000
+0168:	i64.const 0x0000000000000003
+0177:	i64.div_s
+0178:	local.set 0x09
+0180:	local.get 0x04
+0182:	ref.cast 0x0000
+0185:	i64.const 0x0000000000000003
+0194:	i64.rem_s
+0195:	local.set 0x08
+0197:	local.get 0x09
+0199:	i64.const 0x0000000000000001
+0208:	i64.sub
+0209:	local.get 0x09
+0211:	local.get 0x08
+0213:	i64.const 0x0000000000000000
+0222:	i64.lt_s
+0223:	select
+L0224:
+0224:	local.set 0x04
+; divmod.py:0
+0226:	local.get 0x03
+0228:	i32.to_i64_s
+0229:	local.set 0x05
+; divmod.py:9
+0231:	local.get 0x01
+0233:	const.get 0x0005
+0236:	call
+0237:	const.get 0x0006
+0240:	string.concat
+0241:	local.get 0x02
+0243:	const.get 0x0005
+0246:	call
+0247:	string.concat
+0248:	const.get 0x0006
+0251:	string.concat
+0252:	local.get 0x05
+0254:	const.get 0x0005
+0257:	call
+0258:	string.concat
+0259:	const.get 0x0006
+0262:	string.concat
+0263:	local.get 0x04
+0265:	const.get 0x0005
+0268:	call
+0269:	string.concat
+0270:	const.get 0x0007
+0273:	string.concat
+0274:	const.get 0x0008
+0277:	call
+0278:	br L0299
+L0281:
+0281:	local.get 0x04
+0283:	i64.const 0x0000000000000003
+0292:	const.get 0x0009
+0295:	call
+0296:	br L0224
+L0299:
+0299:	nop
+.locals
+0000:	i1
+0001:	any
+0002:	any
+0003:	i32
+0004:	any
+0005:	any
+0006:	i32
+0007:	i32
+0008:	i64
+0009:	i64
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "divmod.py"
+0002:	func(any, any) any
+	name "__main__.fd"
+	position ip=0 source=15
+	position ip=117 source=16
+	position ip=120 source=15
+	any
+	i64
+	i64
+	; divmod.py:2
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	local.get 0x01
+	0007:	ref.test 0x0000
+	0010:	i32.and
+	0011:	i32.eqz
+	0012:	br_if L0120
+	0015:	local.get 0x01
+	0017:	ref.cast 0x0000
+	0020:	i64.const 0x0000000000000001
+	0029:	i64.add
+	0030:	i64.const 0x0000000000000001
+	0039:	i64.le_u
+	0040:	br_if L0120
+	0043:	local.get 0x00
+	0045:	ref.cast 0x0000
+	0048:	local.get 0x01
+	0050:	ref.cast 0x0000
+	0053:	i64.div_s
+	0054:	local.set 0x04
+	0056:	local.get 0x00
+	0058:	ref.cast 0x0000
+	0061:	local.get 0x01
+	0063:	ref.cast 0x0000
+	0066:	i64.rem_s
+	0067:	local.set 0x03
+	0069:	local.get 0x04
+	0071:	i64.const 0x0000000000000001
+	0080:	i64.sub
+	0081:	local.get 0x04
+	0083:	local.get 0x03
+	0085:	i64.const 0x0000000000000000
+	0094:	i64.ne
+	0095:	local.get 0x03
+	0097:	local.get 0x01
+	0099:	ref.cast 0x0000
+	0102:	i64.xor
+	0103:	i64.const 0x0000000000000000
+	0112:	i64.lt_s
+	0113:	i32.and
+	0114:	select
+	L0115:
+	0115:	local.set 0x02
+	0117:	local.get 0x02
+	0119:	return
+	L0120:
+	0120:	local.get 0x00
+	0122:	local.get 0x01
+	0124:	const.get 0x0009
+	0127:	call
+	0128:	br L0115
+0003:	func(any, any) any
+	name "__main__.md"
+	position ip=0 source=17
+	position ip=55 source=18
+	position ip=58 source=17
+	any
+	i64
+	; divmod.py:6
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0058
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	i64.const 0x0000000000000007
+	0023:	i64.rem_s
+	0024:	local.set 0x03
+	0026:	local.get 0x03
+	0028:	i64.const 0x0000000000000007
+	0037:	i64.add
+	0038:	local.get 0x03
+	0040:	local.get 0x03
+	0042:	i64.const 0x0000000000000000
+	0051:	i64.lt_s
+	0052:	select
+	L0053:
+	0053:	local.set 0x02
+	0055:	local.get 0x02
+	0057:	return
+	L0058:
+	0058:	local.get 0x00
+	0060:	i64.const 0x0000000000000007
+	0069:	const.get 0x000A
+	0072:	call
+	0073:	br L0053
+0004:	func(any, any) any
+	name "spry.int.pow"
+	0000:	unreachable
+0005:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0006:	string " "
+0007:	string "\n"
+0008:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0009:	func(any, any) any
+	name "spry.int.floordiv"
+	0000:	unreachable
+0010:	func(any, any) any
+	name "spry.int.mod"
+	0000:	unreachable
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=59 source=8
+0008:	ip=83 source=9
+0009:	ip=130 source=10
+0010:	ip=154 source=11
+0011:	ip=226 source=12
+0012:	ip=231 source=13
+0013:	ip=278 source=14
+0014:	ip=281 source=11

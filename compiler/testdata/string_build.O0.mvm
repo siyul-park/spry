@@ -1,0 +1,164 @@
+; func __main__.<module>
+.code
+; @b0
+; string_build.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0067
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; string_build.py:8
+0035:	i64.const 0x0000000000004E20
+0044:	const.get 0x0002
+0047:	call
+0048:	local.set 0x01
+0050:	local.get 0x01
+0052:	const.get 0x0003
+0055:	call
+0056:	const.get 0x0004
+0059:	string.concat
+0060:	const.get 0x0005
+0063:	call
+0064:	br L0067
+L0067:
+0067:	nop
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "string_build.py"
+0002:	func(any) any
+	name "__main__.build"
+	position ip=0 source=10
+	position ip=16 source=12
+	position ip=42 source=11
+	position ip=46 source=13
+	position ip=54 source=15
+	position ip=83 source=16
+	position ip=90 source=18
+	position ip=98 source=19
+	position ip=101 source=12
+	position ip=112 source=15
+	any
+	string
+	string
+	; local 0 n
+	; local 1 i
+	; local 2 s
+	; local 3 s
+	; @b0
+	; string_build.py:3
+	0000:	i64.const 0x0000000000000000
+	0009:	const.get 0x0006
+	0012:	local.set 0x02
+	0014:	local.set 0x01
+	; @b1
+	L0016:
+	0016:	local.get 0x01
+	0018:	ref.test 0x0000
+	0021:	local.get 0x00
+	0023:	ref.test 0x0000
+	0026:	i32.and
+	0027:	i32.eqz
+	0028:	br_if L0101
+	0031:	local.get 0x01
+	0033:	ref.cast 0x0000
+	0036:	local.get 0x00
+	0038:	ref.cast 0x0000
+	0041:	i64.lt_s
+	L0042:
+	0042:	i32.eqz
+	0043:	br_if L0090
+	; @b2
+	; string_build.py:4
+	0046:	local.get 0x02
+	0048:	const.get 0x0007
+	0051:	string.concat
+	0052:	local.set 0x03
+	; @b3
+	0054:	local.get 0x01
+	0056:	ref.test 0x0000
+	0059:	i32.eqz
+	0060:	br_if L0113
+	0063:	local.get 0x01
+	0065:	ref.cast 0x0000
+	0068:	i64.const 0x0000000000000001
+	0077:	i64.add_ovf_s
+	0078:	br_if L0112
+	L0081:
+	0081:	local.set 0x01
+	0083:	local.get 0x03
+	0085:	local.set 0x02
+	0087:	br L0016
+	; @b4
+	; @b5
+	; string_build.py:5
+	L0090:
+	0090:	local.get 0x02
+	0092:	const.get 0x0008
+	0095:	call
+	0096:	local.set 0x01
+	0098:	local.get 0x01
+	0100:	return
+	; string_build.py:3
+	L0101:
+	0101:	local.get 0x01
+	0103:	local.get 0x00
+	0105:	const.get 0x0009
+	0108:	call
+	0109:	br L0042
+	; string_build.py:4
+	L0112:
+	0112:	drop
+	L0113:
+	0113:	local.get 0x01
+	0115:	i64.const 0x0000000000000001
+	0124:	const.get 0x000A
+	0127:	call
+	0128:	br L0081
+0003:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0004:	string "\n"
+0005:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0006:	string ""
+0007:	string "ab"
+0008:	func(string) any
+	name "spry.str.len"
+	0000:	unreachable
+0009:	func(any, any) i1
+	name "spry.int.lt"
+	0000:	unreachable
+0010:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=50 source=8
+0008:	ip=64 source=9

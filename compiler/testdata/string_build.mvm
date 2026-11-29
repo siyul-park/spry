@@ -1,0 +1,52 @@
+; Reference program for string_build.py: hand-written, never generated.
+;
+; build is called with 20000 only, so n is an i64 and the counter a bare i64.
+; s holds only the ASCII constant "ab", so its length is the UTF-8 byte length
+; that string.len returns, and it needs no host call.
+.code
+    i64.const 20000
+    const.get 0
+    call
+    const.get 1
+    call
+    const.get 2
+    string.concat
+    const.get 3
+    call
+.constants
+0000:   func(i64) i64
+    name "__main__.build"
+    i64                         ; i
+    string                      ; s
+    const.get 4
+    local.set 2
+    i64.const 0
+    local.set 1
+    br test
+    loop:
+    local.get 2
+    const.get 5
+    string.concat
+    local.set 2
+    local.get 1
+    i64.const 1
+    i64.add
+    local.set 1
+    test:
+    local.get 1
+    local.get 0
+    i64.lt_s
+    br_if loop
+    local.get 2
+    string.len
+    i32.to_i64_s
+    return
+0001:   func(any) string
+    name "spry.int.str"
+    unreachable
+0002:   string "\n"
+0003:   func(string)
+    name "spry.str.write"
+    unreachable
+0004:   string ""
+0005:   string "ab"

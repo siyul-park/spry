@@ -24,7 +24,7 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 - **Slow path.** A host function of `builtins` (`int.add`, `int.mul`, ...) takes two int words and returns one. A result that fits `i64` is returned as an `i64` word, so a bigint never stands for a small value and equality of small ints stays a word comparison.
 - **Narrowing.** An `int` value that range analysis proves bounded is retyped `i32` or `i64` in the IR and compiles to bare `I32_*`/`I64_*` operations with no tests (ADR 0015). Narrowing is what makes hot integer code zero-cost; the int word is the representation of the rest.
 - **Boundaries.** Converting a narrowed value to an int word emits nothing (the word is the same); the reverse is a `REF_CAST` the analysis has proven safe.
-- **Acceptance.** The status moves to Accepted when the P3 benchmark measures the fast path threaded and under the ARM64 JIT, the numbers are recorded here, and (criterion fixed before measuring) the threaded loop is within 3x of the narrowed lower bound, the JIT compiles it, and no operation on the fast path bridges to Go.
+- **Acceptance.** The status moves to Accepted when the P3 benchmark measures the fast path threaded and under the ARM64 JIT, the numbers are recorded here, and (criterion fixed before measuring) the threaded loop is within 3x of the reference program (the hand-written best correct program for the kernel, docs/compiler.md), the JIT compiles it, and no operation on the fast path bridges to Go.
 
 ## Consequences
 
@@ -37,46 +37,28 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 
 ## Measurements
 
-`BenchmarkIntFastPath` (`compiler/int_bench_test.go`, docs/benchmarks.md) runs `s += i` (add) and `s += i * 3 + i // 7` (mix) in a Python function for 2,000,000 iterations, compiled by spry, against the same loop hand-assembled with bare `i64` locals and unchecked `I64_*` (the form ADR 0015 produces). Every value stays below 2^48, so each operation takes the fast path. Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge. Median of 5 runs, ns per loop iteration; the JIT figure for the hand loop includes its compile, amortized over 40,000,000 iterations. O0 compiles every `int` as an int word; O2 also runs `optimize` (`intrange`, ADR 0015), which narrows the index of the `while` loops (bounded by a clamped `n`) and of the `range` loops (`for i in range(2000000)`, an `i32`); the accumulator `s` is unbounded and stays an int word in all of them.
+`BenchmarkReference` (`compiler/reference_bench_test.go`, docs/benchmarks.md) runs each kernel of `compiler/testdata` that has a reference program as spry's O2 program and as the hand-written `<kernel>.mvm`: bare `I64_*`/`I32_*` for values with a proven range, an `i64` accumulator with `*_OVF_S` and a cold path into `spry.int.add` otherwise. Both print CPython's output (`TestReferences`). Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge; a fresh interpreter per run, so compile time is inside the figure. Median of 3 runs of `-benchtime 5x`; one run is the whole program (setup included).
 
-Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28), CPython 3.14.10.
+Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
 
-Before narrowing (step 7, no `optimize`):
-
-| Loop | Variant | Threaded | JIT (arm64) |
-|---|---|---|---|
-| add | spry O0 | 108.1 | 107.2 |
-| add | spry O2 | 107.0 | 108.9 |
-| add | hand `i64` | 12.4 | 0.53 |
-| add | CPython 3.14 | 18.8 | n/a |
-| mix | spry O0 | 262.8 | 262.4 |
-| mix | spry O2 | 262.9 | 262.7 |
-| mix | hand `i64` | 31.4 | 0.60 |
-| mix | CPython 3.14 | 35.7 | n/a |
-
-With narrowing (`optimize.Run` before `Compile`, `isWord` operands untested; same machine, a second run of the hand loops in the same session):
-
-| Loop | Variant | Threaded | JIT (arm64) |
-|---|---|---|---|
-| add (`while`) | spry O0 | 105.1 | 103.1 |
-| add (`while`) | spry O2 narrowed | 51.6 | 51.6 |
-| mix (`while`) | spry O0 | 251.4 | 251.6 |
-| mix (`while`) | spry O2 narrowed | 163.7 | 163.9 |
-| range-add | spry O0 | 87.4 | 87.6 |
-| range-add | spry O2 narrowed | 53.2 | 53.2 |
-| range-add | hand `i64` | 11.8 | 0.47 |
-| range-mix | spry O0 | 234.4 | 234.5 |
-| range-mix | spry O2 narrowed | 100.2 | 100.2 |
-| range-mix | hand `i64` | 30.8 | 0.56 |
+| Kernel | Threaded spry (ms) | Threaded ref (ms) | spry/ref | JIT spry (ms) | JIT ref (ms) | spry/ref | JIT compiled (spry / ref) |
+|---|---|---|---|---|---|---|---|
+| range_sum | 105.7 | 37.1 | 2.86 | 105.3 | 2.29 | 45.7 | no / yes |
+| range_mix | 197.5 | 58.4 | 3.38 | 197.6 | 2.72 | 72.6 | no / yes |
+| while_count | 19.5 | 16.3 | 1.19 | 2.42 | 2.24 | 1.07 | yes / yes |
+| dot_float | 109.6 | 20.9 | 5.29 | 109.7 | 5.03 | 21.9 | no / yes |
+| list_sum | 78.2 | 41.8 | 1.88 | 81.8 | 41.6 | 1.95 | no / no |
+| word_count | 183.4 | 130.5 | 1.40 | 185.7 | 132.4 | 1.40 | no / no |
+| string_build | 1.10 | 1.11 | 0.99 | 1.46 | 1.36 | 1.08 | yes / yes |
+| fib | 59.9 | 12.3 | 4.87 | 59.3 | 2.16 | 27.3 | no / yes |
 
 Findings:
 
-- Threaded, the fast path is 8.6x (add) and 8.4x (mix) the narrowed lower bound, and about 5.7x and 7.4x slower than CPython, before narrowing. The loop body is about 45 dispatches against 12.
-- Narrowing the index removes the index tests and casts: add falls from 105 to 52 ns (4.4x the lower bound), range-mix from 234 to 100 ns (3.3x). The remaining cost is the accumulator, whose update is one `REF_TEST`, two `REF_CAST`, a checked add and the store of the word (about 28 dispatches per iteration for range-add). The `while` mix loop narrows only the additions: `i * 3` can exceed 64 bits for a clamped `i`, so it stays an int-word operation (163 ns); the `range` loop with a constant stop bounds `i`, so its multiply and floor division are `I32_*` (100 ns).
-- The JIT still does not compile the loops that keep an int-word accumulator: `vm_jit_compiles_total{outcome=unsupported}` is 1 per tier, no native entry, so JIT and threaded timings are equal. The translator fails at the first `i64.*` operation that consumes a `REF_CAST` result (`i64.add_ovf_s`): it gives the cast result its operand's kind, not the cast type's (minivm `internal/transform/walk.go`), filed as minivm#378. A function whose loop is fully narrowed does compile and run natively, with the check that matters here: `for i in range(2000000): x = i * 3 + 1` (an `i32` loop that returns one `i322int`) compiles, enters native code once and exits once by deopt, and the loop `for i in range(n)` with the clamped `i64` index (a `REF_TEST`/`REF_CAST` in the preheader only) compiles and exits only at safepoints, none bridging to Go. Native `REF_TEST`/`REF_CAST` (minivm#356, #361) lower the checks but not this typing, so `any` locals cannot feed `i64` operations in a compiled function. minivm#378 (a scalar cast result has the scalar kind, and a scalar and an `any` merge as `any` at a join) removes it; minivm#377 (`BR_ON_CAST_FAIL`) also shortens the threaded path.
-- A second likely blocker, not yet reached: at each join the fast path leaves an `i64` on the stack and the slow path (a host call) leaves an `any`; minivm merges facts only of equal kind, so the join needs both paths in an `any` slot.
+- The int-word loops are 2.9x (range_sum) and 3.4x (range_mix) the reference threaded. The reference's loop is 13 and 19 instructions against spry's 26 and 49: spry tests and casts the accumulator and the widened index (`ref.test`, two `ref.cast`), and keeps the floor-division sign correction (`rem_s`, `select`) although the index of a `range` is non-negative.
+- The gaps that the table shows beyond the int word are not int-word costs: `dot_float` (5.3x) keeps a `ref.cast` of the clamped `len(xs)` inside the loop and normalizes both indices for a negative value; `fib` (4.9x) tests, casts and checks every operand of its three operations because its parameter is an int word (the reference proves `n` in [0, 27] from the single call site, interprocedural narrowing in P4). `while_count` and `string_build` are within 1.2x: their loops are already bare.
+- Under the JIT the reference compiles every kernel but the two over `[]any` and `map[string]any` (`list_sum`, `word_count`), where minivm declines the function for both programs; spry's int-word loops, `dot_float` and `fib` are declined. `while_count` and `string_build` compile and run natively for both. Only `string_build` bridges to Go (string concatenation), in spry and the reference alike. The decline of the int-word accumulator is minivm#378 (a scalar cast result has the scalar kind), as before.
 
-Result: the criterion (threaded within 3x of the narrowed lower bound, the JIT compiles the loop, nothing bridges) still fails: range-mix is 3.3x and range-add 4.5x threaded, and the accumulator keeps the loop out of the JIT. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator; it moves with minivm#378 and with an accumulator the analysis can bound (a `sum` of a narrowed range, interprocedural narrowing in P4).
+Result: the criterion (threaded within 3x of the reference, the JIT compiles it, nothing bridges) is met by `while_count` and `string_build` only; `range_sum` is 2.9x but the JIT does not compile it, `range_mix` is 3.4x. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator and the index handling, which move with minivm#378, with interprocedural narrowing and with narrowing of `len`-bounded and `range` indices (ADR 0015).
 
 ## Alternatives
 

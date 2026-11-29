@@ -1,0 +1,88 @@
+; Reference program for range_mix.py: hand-written, never generated.
+;
+; i is in [0, 2000000), so i * 3 + i // 7 is below 2^31 and the floor division
+; of a non-negative i32 by 7 is the bare i32.div_s: no sign correction. Only the
+; accumulator needs the checked i64 add; see range_sum.mvm for the spill.
+.code
+    const.get 0
+    call
+    const.get 1
+    call
+    const.get 2
+    string.concat
+    const.get 3
+    call
+.constants
+0000:   func() any
+    name "__main__.total"
+    i32                         ; i
+    i64                         ; s
+    any                         ; w, the accumulator of the generic loop
+    i32.const 0
+    local.set 0
+    i64.const 0
+    local.set 1
+    loop:
+    local.get 1
+    local.get 0
+    i32.const 3
+    i32.mul
+    local.get 0
+    i32.const 7
+    i32.div_s
+    i32.add
+    i32.to_i64_s
+    i64.add_ovf_s
+    br_if spill
+    local.set 1
+    local.get 0
+    i32.const 1
+    i32.add
+    local.tee 0
+    i32.const 2000000
+    i32.lt_s
+    br_if loop
+    local.get 1
+    local.set 2
+    local.get 2
+    return
+    spill:
+    drop
+    local.get 1
+    local.set 2
+    wide:
+    local.get 0
+    i32.const 2000000
+    i32.lt_s
+    i32.eqz
+    br_if out
+    local.get 2
+    local.get 0
+    i32.const 3
+    i32.mul
+    local.get 0
+    i32.const 7
+    i32.div_s
+    i32.add
+    i32.to_i64_s
+    const.get 4
+    call
+    local.set 2
+    local.get 0
+    i32.const 1
+    i32.add
+    local.set 0
+    br wide
+    out:
+    local.get 2
+    return
+0001:   func(any) string
+    name "spry.int.str"
+    unreachable
+0002:   string "\n"
+0003:   func(string)
+    name "spry.str.write"
+    unreachable
+0004:   func(any, any) any
+    name "spry.int.add"
+    unreachable

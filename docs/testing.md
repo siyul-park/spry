@@ -106,7 +106,8 @@ Different test layers prove different facts; evidence is complete only when each
 | Type text | `types/testdata/cpython/typerepr.jsonl` | `typing._type_repr` | only to regenerate |
 | SSA | `ssa/testdata/*.py` + `.ssa`, `ssa/testdata/ir/*.ssa` | spry's own printer (reviewed) | no |
 | Stages | `cli/testdata/stages/*.py` + `.types`, `.ssa` | spry's own dumps, `$DIR` normalized | no |
-| Compiler | `compiler/testdata/*.py` + `.asm` (O0 and O2) | spry's own `Program.Print` (reviewed); asserts the zero-cost contract of docs/compiler.md | no |
+| Compiler | `compiler/testdata/*.py` + `.O0.mvm`, `.O2.mvm` (generated) | spry's own `Program.Print` as minivm text (reviewed); asserts the zero-cost contract of docs/compiler.md | no |
+| Reference | `compiler/testdata/<kernel>.mvm` (hand-written, never generated) + `.expected` | the best correct program for the kernel; `.expected` is `python3.14` stdout and `exit: 0` | only to regenerate `.expected` |
 | Execution | `interp/testdata/*.py` + `.expected` | `python3.14` stdout, stderr (tracebacks) and exit code | only to regenerate |
 | Monitoring | `interp/testdata/monitor/*.py` + `.events` | `sys.monitoring` event recordings from `python3.14` | only to regenerate |
 | CLI | `cli/testdata/golden/` | `python3.14` usage output and exit codes | only to regenerate |

@@ -172,14 +172,14 @@ func TestExecute(t *testing.T) {
 		code, stdout, stderr := exec(t, "", "-X", "spry.dump=asm", "-c", "print(1)")
 		require.Equal(t, cli.ExitOK, code)
 		require.Equal(t, "1\n", stdout)
-		require.True(t, strings.HasPrefix(stderr, "func __main__.<module>\n"), stderr)
+		require.True(t, strings.HasPrefix(stderr, "; func __main__.<module>\n.code\n"), stderr)
 		require.Contains(t, stderr, "global.get")
 	})
 	t.Run("spry.dump=asm with spry.dump.exit does not run", func(t *testing.T) {
 		code, stdout, stderr := exec(t, "", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", "print(1)")
 		require.Equal(t, cli.ExitOK, code)
 		require.Empty(t, stdout)
-		require.Contains(t, stderr, "func __main__.<module>")
+		require.Contains(t, stderr, "; func __main__.<module>")
 	})
 	t.Run("spry.opt=0 keeps locals in the asm dump", func(t *testing.T) {
 		src := "def f(a: int) -> int:\n    b = a + 1\n    return b\nprint(f(1))\n"

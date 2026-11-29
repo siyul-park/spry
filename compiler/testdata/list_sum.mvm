@@ -1,0 +1,110 @@
+; Reference program for list_sum.py: hand-written, never generated.
+;
+; A list[int] is an array of int words, so each element is tested once for the
+; i64 kind (the program's list holds 7s, but the kernel does not know that).
+; The accumulator is an i64 local with a checked add. An element that is not an
+; i64 or an overflow leaves the loop for a generic one (spill, wide) that adds
+; the rest of the elements through the host's bigint add.
+.code
+    i64.const 7
+    i32.const 1
+    array.new 0
+    i64.const 1000000
+    const.get 1
+    call
+    ref.cast 0
+    local.set 0
+    local.get 0
+    const.get 0
+    call
+    const.get 2
+    call
+    const.get 3
+    string.concat
+    const.get 4
+    call
+.locals
+0000:   []any
+.constants
+0000:   func([]any) any
+    name "__main__.total"
+    i32                         ; i
+    i32                         ; n
+    i64                         ; t
+    any                         ; x
+    any                         ; w, the accumulator of the generic loop
+    local.get 0
+    array.len
+    local.set 2
+    i32.const 0
+    local.set 1
+    i64.const 0
+    local.set 3
+    br test
+    loop:
+    local.get 0
+    local.get 1
+    array.get
+    local.tee 4
+    ref.test 1
+    i32.eqz
+    br_if spill
+    local.get 3
+    local.get 4
+    ref.cast 1
+    i64.add_ovf_s
+    br_if spillov
+    local.set 3
+    local.get 1
+    i32.const 1
+    i32.add
+    local.set 1
+    test:
+    local.get 1
+    local.get 2
+    i32.lt_s
+    br_if loop
+    local.get 3
+    return
+    spillov:
+    drop
+    spill:
+    local.get 3
+    local.set 5
+    wide:
+    local.get 1
+    local.get 2
+    i32.lt_s
+    i32.eqz
+    br_if out
+    local.get 5
+    local.get 0
+    local.get 1
+    array.get
+    const.get 5
+    call
+    local.set 5
+    local.get 1
+    i32.const 1
+    i32.add
+    local.set 1
+    br wide
+    out:
+    local.get 5
+    return
+0001:   func(any, any) any
+    name "spry.seq.mul"
+    unreachable
+0002:   func(any) string
+    name "spry.int.str"
+    unreachable
+0003:   string "\n"
+0004:   func(string)
+    name "spry.str.write"
+    unreachable
+0005:   func(any, any) any
+    name "spry.int.add"
+    unreachable
+.types
+0000:   []any
+0001:   i64

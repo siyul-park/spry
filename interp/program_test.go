@@ -193,6 +193,7 @@ func TestProgram_Print(t *testing.T) {
 		instr.MustNew(instr.RETURN),
 	}
 	fn := &types.Function{
+		Name:      "m.f",
 		Typ:       &types.FunctionType{Returns: []types.Type{types.TypeI32()}},
 		Code:      instr.Marshal(body),
 		Positions: []instr.Position{{IP: 0, Source: 1}, {IP: at(body, 1), Source: 1}, {IP: at(body, 2), Source: 2}},
@@ -218,19 +219,26 @@ func TestProgram_Print(t *testing.T) {
 	var out bytes.Buffer
 	require.NoError(t, p.Print(&out))
 
-	require.Equal(t, `func m.<module>
+	require.Equal(t, `; func m.<module>
+.code
 ; m.py:5
 0000:	const.get 0x0000
 0003:	call
-
-func m.f
-.local 0 x
-@entry:
-; m.py:2
-0000:	i32.const 0x00000001
-0005:	i32.const 0x00000002
-; m.py:3
-0010:	i32.add
-0011:	return
+.constants
+0000:	func() i32
+	name "m.f"
+	position ip=0 source=1
+	position ip=5 source=1
+	position ip=10 source=2
+	; local 0 x
+	; @entry
+	; m.py:2
+	0000:	i32.const 0x00000001
+	0005:	i32.const 0x00000002
+	; m.py:3
+	0010:	i32.add
+	0011:	return
+.positions
+0000:	ip=0 source=3
 `, out.String())
 }

@@ -77,11 +77,11 @@ func WithFuel(n uint64) Option {
 	return func(c *config) { c.fuel = n }
 }
 
-// WithJIT sets when minivm's JIT compiles, as minivm's WithThreshold does: 0,
+// WithThreshold is minivm's WithThreshold: when the JIT compiles. 0,
 // the default, is automatic; n > 0 compiles a function after n calls and a
 // loop after n back edges; n < 0 disables the JIT, leaving the threaded
 // interpreter. The JIT needs a backend for runtime.GOARCH (arm64 today).
-func WithJIT(n int) Option {
+func WithThreshold(n int) Option {
 	return func(c *config) { c.jit = n }
 }
 

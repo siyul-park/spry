@@ -16,7 +16,7 @@ import (
 // jitMode is how a benchmark configures the minivm tiers.
 type jitMode struct {
 	name string
-	jit  int // interp.WithJIT: -1 threaded only, 1 compile at once
+	jit  int // interp.WithThreshold: -1 threaded only, 1 compile at once
 }
 
 var jitModes = []jitMode{{"threaded", -1}, {"jit", 1}}
@@ -69,7 +69,7 @@ func TestReferenceJIT(t *testing.T) {
 				}
 				profiler := prof.New()
 
-				got := output(t, p, interp.WithJIT(1), interp.WithProfiler(profiler))
+				got := output(t, p, interp.WithThreshold(1), interp.WithProfiler(profiler))
 
 				require.Equal(t, recordedKernel(t, k.name), got+"exit: 0\n", which)
 				compiled, entries, exits := nativeStats(profiler)
@@ -110,15 +110,15 @@ func BenchmarkReference(b *testing.B) {
 		for _, m := range jitModes {
 			b.Run(k.name+"/"+m.name, func(b *testing.B) {
 				skipUnlessJIT(b, m)
-				require.Equal(b, want, output(b, spry, interp.WithJIT(m.jit))+"exit: 0\n")
-				require.Equal(b, want, output(b, ref, interp.WithJIT(m.jit))+"exit: 0\n")
+				require.Equal(b, want, output(b, spry, interp.WithThreshold(m.jit))+"exit: 0\n")
+				require.Equal(b, want, output(b, ref, interp.WithThreshold(m.jit))+"exit: 0\n")
 				var refTime time.Duration
 				b.ReportAllocs()
 				b.ResetTimer()
 				for range b.N {
 					b.StopTimer()
-					refTime += runOnce(b, ref, interp.WithJIT(m.jit))
-					vm, err := interp.New(spry, interp.WithJIT(m.jit))
+					refTime += runOnce(b, ref, interp.WithThreshold(m.jit))
+					vm, err := interp.New(spry, interp.WithThreshold(m.jit))
 					require.NoError(b, err)
 					b.StartTimer()
 					err = vm.Run(context.Background())
@@ -164,7 +164,7 @@ func runOnce(tb testing.TB, p *interp.Program, opts ...interp.Option) time.Durat
 func jitCompiled(tb testing.TB, p *interp.Program) float64 {
 	tb.Helper()
 	profiler := prof.New()
-	output(tb, p, interp.WithJIT(1), interp.WithProfiler(profiler))
+	output(tb, p, interp.WithThreshold(1), interp.WithProfiler(profiler))
 	compiled, _, _ := nativeStats(profiler)
 	return compiled
 }

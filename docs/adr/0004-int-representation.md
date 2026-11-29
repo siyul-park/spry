@@ -37,7 +37,7 @@ An `int` value the optimizer has not narrowed is an **int word**: a minivm `any`
 
 ## Measurements
 
-`BenchmarkReference` (`compiler/reference_bench_test.go`, docs/benchmarks.md) runs each kernel of `compiler/testdata` that has a reference program as spry's O2 program and as the hand-written `<kernel>.mvm`: bare `I64_*`/`I32_*` for values with a proven range, an `i64` accumulator with `*_OVF_S` and a cold path into `spry.int.add` otherwise. Both print CPython's output (`TestReferences`). Threaded is `interp.WithJIT(-1)`; JIT is `WithJIT(1)`, which compiles at the first back edge; a fresh interpreter per run, so compile time is inside the figure. Median of 3 runs of `-benchtime 5x`; one run is the whole program (setup included).
+`BenchmarkReference` (`compiler/reference_bench_test.go`, docs/benchmarks.md) runs each kernel of `compiler/testdata` that has a reference program as spry's O2 program and as the hand-written `<kernel>.mvm`: bare `I64_*`/`I32_*` for values with a proven range, an `i64` accumulator with `*_OVF_S` and a cold path into `spry.int.add` otherwise. Both print CPython's output (`TestReferences`). Threaded is `interp.WithThreshold(-1)`; JIT is `WithThreshold(1)`, which compiles at the first back edge; a fresh interpreter per run, so compile time is inside the figure. Median of 3 runs of `-benchtime 5x`; one run is the whole program (setup included).
 
 Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
 

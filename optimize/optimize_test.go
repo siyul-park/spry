@@ -301,6 +301,55 @@ func TestRun(t *testing.T) {
 		require.Equal(t, before, printed(t, p))
 	})
 
+	t.Run("reads a branch fact from the operands it was learned on", func(t *testing.T) {
+		src := `def order_of(items, reverse):
+    n = len(items)
+    order = []
+    for i in range(n):
+        order.append(i)
+    width = 1
+    while width < n:
+        merged = []
+        start = 0
+        while start < n:
+            mid = start + width
+            if mid > n:
+                mid = n
+            end = start + 2 * width
+            if end > n:
+                end = n
+            i = start
+            j = mid
+            while i < mid and j < end:
+                if reverse:
+                    right = items[order[i]] < items[order[j]]
+                else:
+                    right = items[order[j]] < items[order[i]]
+                if right:
+                    merged.append(order[j])
+                    j += 1
+                else:
+                    merged.append(order[i])
+                    i += 1
+            while i < mid:
+                merged.append(order[i])
+                i += 1
+            while j < end:
+                merged.append(order[j])
+                j += 1
+            start += 2 * width
+        order = merged
+        width *= 2
+    return order
+
+
+print(order_of([3.0, 1.0, 2.0], False))
+`
+		p := build(t, "m.py", src)
+
+		require.NoError(t, optimize.Run(p, optimize.O2, optimize.WithVerify()))
+	})
+
 	t.Run("runs intrange from O1 and is idempotent", func(t *testing.T) {
 		src := "def f():\n    s = 0\n    for i in range(10):\n        s += i\n    return s\n\nf()\n"
 		p := build(t, "m.py", src)

@@ -27,6 +27,11 @@ type analysis struct {
 type fact struct {
 	cond  *ssa.Instr
 	truth bool
+	// x and y are the operands of cond when the fact was learned. The rewrite
+	// replaces the operands of an instruction with conversions while it
+	// still reads the facts of the blocks it has not reached, so a fact must
+	// not read them from cond.
+	x, y ssa.Value
 }
 
 // arrival is an edge into a block, taken from block from.
@@ -149,7 +154,14 @@ func (a *analysis) branchFact(b *ssa.Block) (fact, bool) {
 		cond, ok = cond.Args[0].(*ssa.Instr)
 		truth = !truth
 	}
-	return fact{cond: cond, truth: truth}, ok
+	if !ok {
+		return fact{}, false
+	}
+	f := fact{cond: cond, truth: truth}
+	if len(cond.Args) == 2 {
+		f.x, f.y = cond.Args[0], cond.Args[1]
+	}
+	return f, true
 }
 
 func (a *analysis) ascend() {
@@ -276,10 +288,10 @@ func (a *analysis) at(v ssa.Value, b int) interval {
 // refine is what fact f says about v.
 func (a *analysis) refine(v ssa.Value, f fact) interval {
 	c := f.cond
-	if !comparison(c.Op) || len(c.Args) != 2 || !isInt(ssa.TypeOf(c.Args[0])) || !isInt(ssa.TypeOf(c.Args[1])) {
+	if !comparison(c.Op) || f.x == nil || !isInt(ssa.TypeOf(f.x)) || !isInt(ssa.TypeOf(f.y)) {
 		return interval{}
 	}
-	op, x, y := c.Op, c.Args[0], c.Args[1]
+	op, x, y := c.Op, f.x, f.y
 	if v == y && v != x {
 		op, x, y = swapped(op), y, x
 	}

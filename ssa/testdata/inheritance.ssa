@@ -157,15 +157,19 @@ b3:
 
 func @side(%s: @__main__.Shape) -> f64 source "side" {
 b0:
-  br False, b1, b2
+  %0 = box %s : any
+  %1 = isinstance %0, @__main__.Square : i1
+  jump b4
 b1:
-  %0 = cast %s : @__main__.Square
-  %1 = loadfield %0.side : f64
-  ret %1
+  %2 = cast %s : @__main__.Square
+  %3 = loadfield %2.side : f64
+  ret %3
 b2:
   jump b3
 b3:
   ret 0.0
+b4:
+  br %1, b1, b2
 }
 
 module builtins

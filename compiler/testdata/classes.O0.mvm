@@ -288,7 +288,7 @@ L0375:
 0009:	func(any) i1
 	name "__main__.kind"
 	position ip=0 source=52
-	position ip=43 source=53
+	position ip=43 source=54
 	i1
 	; local 0 o
 	; @b0
@@ -311,6 +311,7 @@ L0375:
 	0040:	i32.eqz
 	L0041:
 	0041:	local.set 0x01
+	; @b1
 	0043:	local.get 0x01
 	0045:	return
 0010:	func(i1) string

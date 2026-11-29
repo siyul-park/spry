@@ -456,44 +456,6 @@ func (b *builder) rangeFunc() *Function {
 	return b.rng
 }
 
-// isinstance folds the test where the type of the value decides it and is an
-// instruction on a value of unknown type.
-func (f *fbuild) isinstance(e *ast.Call) Value {
-	v := f.expr(e.Args[0])
-	f.expr(e.Args[1])
-	at := f.typeOf(e.Args[0])
-	var classes []types.Type
-	switch t := f.typeOf(e.Args[1]).(type) {
-	case *types.Meta:
-		classes = []types.Type{t.Elem()}
-	case *types.Tuple:
-		for i := range t.Len() {
-			if m, ok := t.At(i).Type().(*types.Meta); ok {
-				classes = append(classes, m.Elem())
-			}
-		}
-	}
-	_, isUnion := at.(*types.Union)
-	_, isAny := at.(*types.Basic)
-	if !isUnion && !isAny {
-		for _, c := range classes {
-			if types.AssignableTo(at, c) {
-				return boolConst(true)
-			}
-		}
-		return boolConst(false)
-	}
-	if len(classes) != 1 {
-		return boolConst(false)
-	}
-	in := f.emit(OpIsInstance, tyI1, f.conv(v, tyAny))
-	if in == nil {
-		return boolConst(false)
-	}
-	in.Class = f.b.class(types.TypeString(classes[0], nil))
-	return in
-}
-
 // isUserCtor reports whether e calls a class of the program.
 func (f *fbuild) isUserCtor(e *ast.Call) bool {
 	meta, ok := f.typeOf(e.Func).(*types.Meta)

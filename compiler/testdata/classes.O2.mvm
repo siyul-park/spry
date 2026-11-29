@@ -276,7 +276,7 @@ L0375:
 0009:	func(any) i1
 	name "__main__.kind"
 	position ip=0 source=52
-	position ip=43 source=53
+	position ip=43 source=54
 	i1
 	; classes.py:37
 	0000:	local.get 0x00

@@ -1,0 +1,288 @@
+class @__main__.Shape {
+  field n : int
+}
+
+class @__main__.Other {
+  field n : int
+}
+
+class @__main__.V {
+  field n : int
+}
+
+class @__main__.Square : @__main__.Shape {
+  field n : int from @__main__.Shape
+}
+
+class @__main__.Mixin {
+}
+
+class @__main__.Unit : @__main__.Square {
+  field n : int from @__main__.Shape
+}
+
+class @__main__.Left : @__main__.Mixin {
+}
+
+class @__main__.Both : @__main__.Left, @__main__.Other {
+  field n : int from @__main__.Other
+}
+
+extern class @bool {
+}
+
+extern class @int {
+}
+
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'isinstance.py'
+  %1 = alloc @__main__.Square : @__main__.Square
+  %2 = cast %1 : @__main__.Shape
+  %3 = call @Shape.__init__(%2, 1) : none
+  %4 = cast %1 : @__main__.Shape
+  %5 = call @sub(%4) : i1
+  %6 = alloc @__main__.Unit : @__main__.Unit
+  %7 = cast %6 : @__main__.Shape
+  %8 = call @Shape.__init__(%7, 1) : none
+  %9 = cast %6 : @__main__.Square
+  %10 = call @exact(%9) : i1
+  %11 = alloc @__main__.Unit : @__main__.Unit
+  %12 = cast %11 : @__main__.Shape
+  %13 = call @Shape.__init__(%12, 1) : none
+  %14 = cast %11 : @__main__.Square
+  %15 = call @unrelated(%14) : i1
+  %16 = alloc @__main__.Both : @__main__.Both
+  %17 = cast %16 : @__main__.Other
+  %18 = call @Other.__init__(%17, 1) : none
+  %19 = cast %16 : @__main__.Mixin
+  %20 = call @mixed(%19) : i1
+  %21 = alloc @__main__.Square : @__main__.Square
+  %22 = cast %21 : @__main__.Shape
+  %23 = call @Shape.__init__(%22, 1) : none
+  %24 = box %21 : any
+  %25 = call @obj(%24) : i1
+  %26 = alloc @__main__.V : @__main__.V
+  %27 = call @V.__init__(%26, 1) : none
+  %28 = box %26 : any
+  %29 = call @any_obj(%28) : i1
+  %30 = call @nullable(None:@__main__.Shape?) : i1
+  %31 = call @nullable_object(None:@__main__.Shape?) : i1
+  %32 = call @booleans(True, 1) : i1
+  %33 = call @builtins(1, 'a') : i1
+  %34 = alloc @__main__.Square : @__main__.Square
+  %35 = cast %34 : @__main__.Shape
+  %36 = call @Shape.__init__(%35, 1) : none
+  %37 = cast %34 : @__main__.Shape
+  %38 = call @pair(%37) : i1
+  %39 = alloc @__main__.Square : @__main__.Square
+  %40 = cast %39 : @__main__.Shape
+  %41 = call @Shape.__init__(%40, 1) : none
+  %42 = call @pair_true(%39) : i1
+  %43 = alloc @__main__.Square : @__main__.Square
+  %44 = cast %43 : @__main__.Shape
+  %45 = call @Shape.__init__(%44, 1) : none
+  %46 = call @pair_false(%43) : i1
+  %47 = call @union(1:any) : i1
+  %48 = alloc @__main__.V : @__main__.V
+  %49 = call @V.__init__(%48, 1) : none
+  %50 = alloc @__main__.V : @__main__.V
+  %51 = call @V.__init__(%50, 1) : none
+  %52 = box %50 : any
+  %53 = call @V.__eq__(%48, %52) : i1
+  %54 = alloc @__main__.V : @__main__.V
+  %55 = call @V.__init__(%54, 1) : none
+  %56 = call @V.__eq__(%54, 1:any) : i1
+  %57 = box %5 : any
+  %58 = box %10 : any
+  %59 = box %15 : any
+  %60 = box %20 : any
+  %61 = box %25 : any
+  %62 = box %29 : any
+  %63 = box %30 : any
+  %64 = box %31 : any
+  %65 = box %32 : any
+  %66 = box %33 : any
+  %67 = box %38 : any
+  %68 = box %42 : any
+  %69 = box %46 : any
+  %70 = box %47 : any
+  %71 = box %53 : any
+  %72 = box %56 : any
+  %73 = newtuple %57, %58, %59, %60, %61, %62, %63, %64, %65, %66, %67, %68, %69, %70, %71, %72 : tuple<any...>
+  %74 = call @builtins:print(%73, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @Shape.__init__(%self: @__main__.Shape, %n: int) -> none source "Shape.__init__" {
+b0:
+  storefield %self.n, %n
+  ret
+}
+
+func @Other.__init__(%self: @__main__.Other, %n: int) -> none source "Other.__init__" {
+b0:
+  storefield %self.n, %n
+  ret
+}
+
+func @V.__init__(%self: @__main__.V, %n: int) -> none source "V.__init__" {
+b0:
+  storefield %self.n, %n
+  ret
+}
+
+func @V.__eq__(%self: @__main__.V, %o: any) -> i1 source "V.__eq__" {
+b0:
+  %0 = isinstance %o, @__main__.V : i1
+  jump b2
+b1(%p0: i1):
+  ret %p0
+b2:
+  br %0, b3, b1(%0)
+b3:
+  %1 = unbox %o : @__main__.V
+  %2 = loadfield %1.n : int
+  %3 = loadfield %self.n : int
+  %4 = eq %2, %3 : i1
+  jump b1(%4)
+}
+
+func @sub(%s: @__main__.Shape) -> i1 source "sub" {
+b0:
+  %0 = box %s : any
+  %1 = isinstance %0, @__main__.Square : i1
+  jump b1
+b1:
+  ret %1
+}
+
+func @exact(%s: @__main__.Square) -> i1 source "exact" {
+b0:
+  br True, b2, b1(True)
+b1(%p0: i1):
+  ret %p0
+b2:
+  br True, b3, b1(True)
+b3:
+  jump b1(True)
+}
+
+func @unrelated(%s: @__main__.Square) -> i1 source "unrelated" {
+b0:
+  ret False
+}
+
+func @mixed(%m: @__main__.Mixin) -> i1 source "mixed" {
+b0:
+  %0 = box %m : any
+  %1 = isinstance %0, @__main__.Other : i1
+  jump b1
+b1:
+  ret %1
+}
+
+func @obj(%o: any) -> i1 source "obj" {
+b0:
+  %0 = isinstance %o, @__main__.Shape : i1
+  jump b1
+b1:
+  ret %0
+}
+
+func @any_obj(%o: any) -> i1 source "any_obj" {
+b0:
+  ret True
+}
+
+func @nullable(%s: @__main__.Shape?) -> i1 source "nullable" {
+b0:
+  %0 = box %s : any
+  %1 = isinstance %0, @__main__.Shape : i1
+  jump b1
+b1:
+  ret %1
+}
+
+func @nullable_object(%s: @__main__.Shape?) -> i1 source "nullable_object" {
+b0:
+  ret True
+}
+
+func @booleans(%b: i1, %i: int) -> i1 source "booleans" {
+b0:
+  br True, b2, b1(True)
+b1(%p0: i1):
+  ret %p0
+b2:
+  %0 = box %i : any
+  %1 = isinstance %0, @bool : i1
+  jump b3
+b3:
+  br %1, b4, b1(%1)
+b4:
+  %2 = box %i : any
+  %3 = unbox %2 : i1
+  jump b1(True)
+}
+
+func @builtins(%i: int, %s: str) -> i1 source "builtins" {
+b0:
+  br False, b1(False), b2
+b1(%p0: i1):
+  ret %p0
+b2:
+  br False, b1(False), b3
+b3:
+  jump b1(False)
+}
+
+func @pair(%s: @__main__.Shape) -> i1 source "pair" {
+b0:
+  %0 = newtuple undef:type<@__main__.Other>, undef:type<@__main__.Square> : tuple<type<@__main__.Other>,type<@__main__.Square>>
+  %1 = box %s : any
+  %2 = isinstance %1, @__main__.Square : i1
+  jump b1
+b1:
+  ret %2
+}
+
+func @pair_true(%s: @__main__.Square) -> i1 source "pair_true" {
+b0:
+  %0 = newtuple undef:type<@__main__.Other>, undef:type<@__main__.Shape> : tuple<type<@__main__.Other>,type<@__main__.Shape>>
+  ret True
+}
+
+func @pair_false(%s: @__main__.Square) -> i1 source "pair_false" {
+b0:
+  %0 = newtuple undef:type<@__main__.Other>, undef:any : tuple<type<@__main__.Other>,any>
+  ret False
+}
+
+func @union(%o: any) -> i1 source "union" {
+b0:
+  %0 = newtuple undef:any, undef:any : tuple<any,any>
+  %1 = isinstance %o, @int : i1
+  jump b1
+b1:
+  ret %1
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

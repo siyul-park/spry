@@ -22,7 +22,7 @@ type plan struct {
 
 	via     map[*ssa.Instr]ssa.Value  // int conversions only used as container indices → the narrowed value
 	virtual map[*ssa.Instr]bool       // unpack whose items are read straight from the sequence
-	raised  map[*ssa.Instr]bool       // exception constructors that only a lowered raise reads
+	thrown  map[*ssa.Instr]bool       // jump to a handler that stands for a raise caught in the same function
 	views   map[*ssa.Instr]bool       // dict.keys, values and items calls that only an iteration or list() reads
 	cursor  map[*ssa.Instr]*ssa.Param // iter → the i32 position it advances
 	idx     map[*ssa.Instr]int        // iter → the slot of that position
@@ -58,9 +58,9 @@ var foldedArg = map[string]int{
 func schedule(f *ssa.Function) *plan {
 	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
 		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{},
-		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, raised: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}, handle: map[*ssa.Instr]bool{}}
+		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}, handle: map[*ssa.Instr]bool{}}
 	p.fold()
-	p.rawRaises()
+	p.thrownJumps()
 	p.lookThrough()
 	for _, b := range f.Blocks {
 		for _, in := range b.Instrs {
@@ -123,32 +123,25 @@ func (p *plan) fold() {
 	}
 }
 
-// rawRaises marks the calls whose only user is a raise that rawRaise lowers.
-func (p *plan) rawRaises() {
-	count := map[*ssa.Instr]int{}
+// thrownJumps finds the jumps that stand for a raise caught in its own
+// function: the builder lowers such a raise to a jump to the handler, which
+// the landing block of the handler also jumps to.
+func (p *plan) thrownJumps() {
+	handlers := map[*ssa.Block]bool{}
 	for _, b := range p.f.Blocks {
-		for _, in := range b.Instrs {
-			for _, a := range in.Args {
-				if d, ok := resolve(a).(*ssa.Instr); ok {
-					count[d]++
-				}
-			}
-			for _, e := range in.Succs {
-				for _, a := range e.Args {
-					if d, ok := resolve(a).(*ssa.Instr); ok {
-						count[d] += 2
-					}
-				}
+		if len(b.Instrs) > 0 && b.Instrs[0].Op == ssa.OpLandingPad {
+			if last := b.Instrs[len(b.Instrs)-1]; last.Op == ssa.OpJump {
+				handlers[last.Succs[0].Block] = true
 			}
 		}
 	}
 	for _, b := range p.f.Blocks {
-		for _, in := range b.Instrs {
-			if _, _, ok := rawRaise(in); ok {
-				if d := resolve(in.Args[0]).(*ssa.Instr); count[d] == 1 {
-					p.raised[d] = true
-				}
+		last := b.Instrs[len(b.Instrs)-1]
+		if last.Op == ssa.OpJump && handlers[last.Succs[0].Block] && b.Instrs[0].Op != ssa.OpLandingPad && len(last.Succs[0].Args) > 0 {
+			if p.thrown == nil {
+				p.thrown = map[*ssa.Instr]bool{}
 			}
+			p.thrown[last] = true
 		}
 	}
 }
@@ -436,5 +429,5 @@ func (p *plan) elided(in *ssa.Instr) bool {
 	_, folded := p.folded[in]
 	_, via := p.via[in]
 	_, bare := bareClosure(in)
-	return in.Op == ssa.OpBox || folded || via || p.views[in] || bare || p.raised[in]
+	return in.Op == ssa.OpBox || folded || via || p.views[in] || bare
 }

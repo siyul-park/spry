@@ -28,7 +28,9 @@ type fbuild struct {
 	// emit raising instructions without exception edges.
 	regions []*region
 	caught  []Value
-	plain   int
+	// caughtAs is the variable that each caught exception is bound to, or nil.
+	caughtAs []types.Object
+	plain    int
 	// preIter is the iterator of the first loop of a generator expression,
 	// which is passed in.
 	preIter Value

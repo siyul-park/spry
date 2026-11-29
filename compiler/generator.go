@@ -183,7 +183,8 @@ func (u *unit) iterWrapper(arr vmtypes.Type, chars bool) *vmtypes.Function {
 }
 
 // rangeWrapper is the coroutine function behind range(start, stop, step) as
-// a value, on i64 words. A zero step is unreachable until exceptions lower.
+// a value, on i64 words. A zero step raises ValueError when the first item is
+// asked for, where CPython raises it when range is called.
 func (u *unit) rangeWrapper() *vmtypes.Function {
 	i64 := vmtypes.TypeI64()
 	typ := &vmtypes.FunctionType{Params: []vmtypes.Type{i64, i64, i64}, Returns: []vmtypes.Type{vmtypes.TypeAny()}}
@@ -227,6 +228,10 @@ func (u *unit) rangeWrapper() *vmtypes.Function {
 		fb.Emit(instr.LOCAL_SET, cur)
 		fb.Br(head)
 		fb.Bind(zero)
+		fb.Emit(instr.CONST_GET, uint64(u.pb.Const(vmString("ValueError"))))
+		fb.Emit(instr.CONST_GET, uint64(u.pb.Const(vmString("range() arg 3 must not be zero"))))
+		fb.Emit(instr.CONST_GET, uint64(u.pb.Const(u.importOf("spry.object", "raise", sigStrStrNone))))
+		fb.Emit(instr.CALL)
 		fb.Emit(instr.UNREACHABLE)
 		fb.Bind(end)
 		fb.Emit(instr.REF_NULL)

@@ -32,12 +32,15 @@ type Frame struct {
 	Line       string // text of line Pos.Line, empty when unavailable
 }
 
-// Field names of an exception instance that the runtime reads (docs/interp.md).
+// Field names of an exception instance that the runtime reads: the fields of
+// BaseException and SystemExit as Python names them (docs/interp.md).
 const (
-	fieldMessage = "message"
-	fieldCause   = "cause"
-	fieldContext = "context"
-	fieldCode    = "code"
+	fieldArgs      = "args"
+	fieldCause     = "__cause__"
+	fieldContext   = "__context__"
+	fieldSuppress  = "__suppress_context__"
+	fieldTraceback = "__traceback__"
+	fieldCode      = "code"
 )
 
 // maxChain bounds the __cause__ and __context__ chain read from an instance,
@@ -92,10 +95,10 @@ func (i *Interpreter) translate(ctx context.Context, err error) error {
 	case errors.As(err, &raise):
 		out = &Exception{Class: raise.Class, Message: raise.Message}
 	case errors.As(err, &host):
-		out = i.instance(host.Addr)
+		out = i.instance(host.Addr, frames)
 		_ = host.Release(i.vm) // the instance is read; a failed release only keeps it until Close
 	case thrown != nil && thrown.Code() >= types.ErrorCodeUserBase && thrown.Value().Kind() == types.KindRef:
-		out = i.instance(thrown.Value().Ref())
+		out = i.instance(thrown.Value().Ref(), frames)
 	default:
 		out = i.trap(err, frames)
 	}
@@ -110,15 +113,22 @@ func (i *Interpreter) translate(ctx context.Context, err error) error {
 // or stack overflow, the Trap of the faulting source for any other trap, else
 // RuntimeError with minivm's message.
 func (i *Interpreter) trap(err error, frames []types.Frame) *Exception {
+	class, message := i.trapClass(err, frames)
+	return &Exception{Class: class, Message: message}
+}
+
+// trapClass is the class name and message of the exception a minivm failure
+// stands for.
+func (i *Interpreter) trapClass(err error, frames []types.Frame) (class, message string) {
 	if errors.Is(err, vminterp.ErrFrameOverflow) || errors.Is(err, vminterp.ErrStackOverflow) {
-		return &Exception{Class: "RecursionError", Message: "maximum recursion depth exceeded"}
+		return "RecursionError", "maximum recursion depth exceeded"
 	}
 	code := vminterp.ErrorCode(err)
 	if code < 0 && code != vminterp.TrapCodeHostError && code != vminterp.TrapCodeUncaughtException && len(frames) > 0 {
 		if idx, ok := i.funcs[frames[0].Func]; ok {
 			if _, src, ok := i.program.Position(idx, frames[0].IP); ok && src.Trap != TrapNone {
 				t := trapExceptions[src.Trap]
-				return &Exception{Class: t.class, Message: t.message}
+				return t.class, t.message
 			}
 		}
 	}
@@ -126,12 +136,13 @@ func (i *Interpreter) trap(err error, frames []types.Frame) *Exception {
 	if errors.As(err, &rt) && rt.Err != nil {
 		err = rt.Err
 	}
-	return &Exception{Class: "RuntimeError", Message: err.Error()}
+	return "RuntimeError", err.Error()
 }
 
-// instance reads the exception instance at heap address addr: an *Exit for
-// SystemExit, else an *Exception with the chain of its causes.
-func (i *Interpreter) instance(addr int) error {
+// instance reads the exception instance at heap address addr, raised or
+// caught with the minivm frames given: an *Exit for SystemExit, else an
+// *Exception with the chain of its causes.
+func (i *Interpreter) instance(addr int, frames []types.Frame) error {
 	obj, class, err := i.object(addr)
 	if err != nil {
 		return &Exception{Class: "RuntimeError", Message: err.Error()}
@@ -139,26 +150,79 @@ func (i *Interpreter) instance(addr int) error {
 	if i.isSubclass(class, "SystemExit", 0) {
 		return i.exit(obj, class)
 	}
-	return i.read(addr, 0)
+	return i.read(addr, 0, frames)
 }
 
-// read reads the instance at addr as an Exception.
-func (i *Interpreter) read(addr, depth int) *Exception {
+// read reads the instance at addr as an Exception. Its traceback is cut from
+// the Error it was caught with (__traceback__) at the frame that caught it,
+// which is the deepest frame the frames of the exception raised while handling
+// it, parent, share with it.
+func (i *Interpreter) read(addr, depth int, parent []types.Frame) *Exception {
 	obj, class, err := i.object(addr)
 	if err != nil {
 		return &Exception{Class: "RuntimeError", Message: err.Error()}
 	}
-	exc := &Exception{Class: qualified(class), Message: i.text(obj, class, fieldMessage)}
+	exc := &Exception{Class: qualified(class), Message: i.message(obj, class)}
 	if depth >= maxChain {
 		return exc
 	}
-	for _, name := range []string{fieldCause, fieldContext} {
-		if w, ok := field(obj, class, name); ok && w.Kind() == types.KindRef && w.Ref() != 0 {
-			exc.Cause, exc.Direct = i.read(w.Ref(), depth+1), name == fieldCause
-			break
+	name := fieldCause
+	w, ok := field(obj, class, name)
+	direct := ok && w.Kind() == types.KindRef && w.Ref() != 0
+	if !direct {
+		name = fieldContext
+		w, ok = field(obj, class, name)
+		if s, has := field(obj, class, fieldSuppress); has && s.Kind() == types.KindI1 && s.Bool() {
+			ok = false
 		}
 	}
+	if !ok || w.Kind() != types.KindRef || w.Ref() == 0 {
+		return exc
+	}
+	full, cut := i.caught(w.Ref(), parent)
+	exc.Cause, exc.Direct = i.read(w.Ref(), depth+1, full), direct
+	exc.Cause.Traceback = i.traceback(cut)
 	return exc
+}
+
+// caught returns the frames of the exception at addr, all of them and as seen
+// by the frame that caught it: from the innermost down to the frame that it
+// shares with parent, the frames of the exception raised while it was
+// handled. An exception that was never caught has none.
+func (i *Interpreter) caught(addr int, parent []types.Frame) (full, cut []types.Frame) {
+	obj, class, err := i.object(addr)
+	if err != nil {
+		return nil, nil
+	}
+	w, ok := field(obj, class, fieldTraceback)
+	if !ok || w.Kind() != types.KindRef || w.Ref() == 0 {
+		return nil, nil
+	}
+	v, err := i.vm.Load(w.Ref())
+	if err != nil {
+		return nil, nil
+	}
+	e, ok := v.(*types.Error)
+	if !ok {
+		return nil, nil
+	}
+	frames := e.Frames()
+	shared := 0
+	for shared < len(frames) && shared < len(parent) &&
+		frames[len(frames)-1-shared] == parent[len(parent)-1-shared] {
+		shared++
+	}
+	return frames, frames[:len(frames)-shared]
+}
+
+// message is str(exc) as CPython's BaseException_str writes it from args.
+func (i *Interpreter) message(obj *types.Struct, class builtins.Class) string {
+	args, _ := field(obj, class, fieldArgs)
+	s, err := i.rt.ExceptionStr(i.vm, args, i.isSubclass(class, "KeyError", 0))
+	if err != nil {
+		return ""
+	}
+	return s
 }
 
 // exit reduces the `code` field of a SystemExit instance as Py_RunMain does.
@@ -220,20 +284,6 @@ func (i *Interpreter) isSubclass(class builtins.Class, name string, depth int) b
 		}
 	}
 	return false
-}
-
-// text reads the str field name of obj; a missing or None field is empty.
-func (i *Interpreter) text(obj *types.Struct, class builtins.Class, name string) string {
-	w, ok := field(obj, class, name)
-	if !ok || w.Kind() != types.KindRef || w.Ref() == 0 {
-		return ""
-	}
-	v, err := i.vm.Load(w.Ref())
-	if err != nil {
-		return ""
-	}
-	s, _ := v.(types.String)
-	return string(s)
 }
 
 // field reads the named field of an instance. Field 0 is the class ID, so the

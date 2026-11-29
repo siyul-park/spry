@@ -108,18 +108,24 @@ var ErrLink error
 4. Frame or stack overflow: `RecursionError: maximum recursion depth exceeded`.
 5. Any other VM trap (a negative minivm error code other than the host-error and uncaught codes): the `Trap` of the `Source` at the innermost frame's ip, as in the table under Program. A trap whose site records `TrapNone`, and every other error (a foreign code below `ErrorCodeUserBase`), is `RuntimeError` with minivm's message.
 
+`*builtins.RaiseArgs` is a `Raise` with explicit `args` (the key of a `KeyError`). The same rules run inside compiled code through two host functions that `interp` registers (`bindExceptions`): `spry.exc.make(err) -> instance`, which the landing helper calls for an `Error` that carries no instance (rules 1, 2, 4 and 5 above, plus any other host error as `RuntimeError`), and `spry.exc.record(instance)`, which a raise caught in its own function calls to store the frames in `__traceback__`. Both keep the original `Error` in `__traceback__`, with the instance as its payload.
+
 ### Exception instances
 
 An instance is a class struct (ADR 0013): field 0 is the class ID (`i32`), an index into `Program.Classes`; the other fields follow `Class.Fields` in order, so `Class.Fields[k]` is struct field `k+1`. The runtime reads these fields by name, all optional (a missing one reads as empty or None):
 
 | Field | Type | Meaning |
 |---|---|---|
-| `message` | `str` | `str(exc)`, `Exception.Message`. The compiler stores the formatted message when it builds the instance |
-| `cause` | instance ref | `__cause__`; becomes `Exception.Cause` with `Direct` |
-| `context` | instance ref | `__context__`, used when there is no `cause` |
+| `args` | `tuple<any...>` | the arguments; `str(exc)` and `Exception.Message` derive from them as CPython's `BaseException_str` does (none: empty; one: its `str`; several: the tuple; `KeyError`: the `repr` of the only one) |
+| `__cause__` | instance ref | becomes `Exception.Cause` with `Direct` |
+| `__context__` | instance ref | used when there is no `__cause__` and `__suppress_context__` is false |
+| `__suppress_context__` | `i1` | set by `raise ... from` |
+| `__traceback__` | `any` | the `Error` the instance was caught with; its frames are the traceback of a chained exception |
 | `code` | `any` | on `SystemExit` and its subclasses: the exit code |
 
-The chain is followed to depth 32, since Python code can make it cyclic; chained exceptions carry no traceback yet (`__traceback__` is stored by the landingpad helper later). `SystemExit` (the class or a subclass, found through `Class.Bases`) becomes `*Exit`: `code` None or absent is 0; a bool or an int that fits `int` is its value; a bigint is 1; anything else is printed with a newline to stderr, as `Py_RunMain` does, and is 1. The process exit status is `Code` reduced by the operating system (`cli`).
+A user `__str__` is used best-effort: the instance text hook of the runtime calls it only when the program was compiled with the method; otherwise `args` decides.
+
+The chain is followed to depth 32, since Python code can make it cyclic; a chained exception's traceback is its `__traceback__` frames cut at the outermost frames it shares with its parent. `SystemExit` (the class or a subclass, found through `Class.Bases`) becomes `*Exit`: `code` None or absent is 0; a bool or an int that fits `int` is its value; a bigint is 1; anything else is printed with a newline to stderr, as `Py_RunMain` does, and is 1. The process exit status is `Code` reduced by the operating system (`cli`).
 
 ### Tracebacks
 

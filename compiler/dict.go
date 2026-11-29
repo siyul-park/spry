@@ -258,7 +258,7 @@ func (l *lowerer) mapNext(it *ssa.Instr, src tableSrc) {
 	target := l.fb.Label()
 	l.brIf(target)
 	at := l.cur
-	l.cold = append(l.cold, func() {
+	l.later(func() {
 		l.cur = at
 		l.fb.Bind(target)
 		l.hostCall("spry.dict", changed, sigDictChanged)
@@ -423,7 +423,7 @@ func (l *lowerer) fromAny(t ssa.Type) {
 func (l *lowerer) missing(k ssa.Value) instr.Label {
 	target := l.fb.Label()
 	src := l.cur
-	l.cold = append(l.cold, func() {
+	l.later(func() {
 		l.cur = src
 		l.fb.Bind(target)
 		l.push(k)

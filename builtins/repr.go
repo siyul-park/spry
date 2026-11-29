@@ -47,8 +47,15 @@ func (r *Runtime) registerRepr() {
 func (r *Runtime) strDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
 	if w.Kind() == types.KindRef && w.Ref() != 0 {
 		if v, err := vm.Load(w.Ref()); err == nil {
-			if s, ok := v.(types.String); ok {
-				return string(s), nil
+			switch v := v.(type) {
+			case types.String:
+				return string(v), nil
+			case *types.Struct:
+				if r.instanceText != nil {
+					if s, ok := r.instanceText(vm, v, false); ok {
+						return s, nil
+					}
+				}
 			}
 		}
 	}
@@ -156,6 +163,11 @@ func (r *Runtime) reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, er
 	case types.I64, *Bigint:
 		return r.reprShape(vm, w, &shape{kind: "int"})
 	case *types.Struct:
+		if r.instanceText != nil {
+			if s, ok := r.instanceText(vm, v, true); ok {
+				return s, nil
+			}
+		}
 		return r.reprItems(vm, w, "(", ")", anyShape, true)
 	case *types.Map:
 		return r.reprTable(vm, w, &shape{kind: "dict"})

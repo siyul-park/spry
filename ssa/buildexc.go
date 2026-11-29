@@ -64,9 +64,9 @@ func (f *fbuild) tryStmt(st *ast.Try) {
 		f.closeRegion(fin)
 		f.start(fin.handler)
 		exc := fin.handler.Params[0]
-		f.caught = append(f.caught, exc)
+		f.caught, f.caughtAs = append(f.caught, exc), append(f.caughtAs, nil)
 		f.stmts(st.FinalBody)
-		f.caught = f.caught[:len(f.caught)-1]
+		f.caught, f.caughtAs = f.caught[:len(f.caught)-1], f.caughtAs[:len(f.caughtAs)-1]
 		f.throw(OpReraise, exc)
 		f.finishExits(fin)
 	}
@@ -92,9 +92,9 @@ func (f *fbuild) handlers(list []*ast.ExceptHandler, exc Value, done *Block) {
 			obj = f.b.info.Defs[h]
 			f.bindObject(obj, exc)
 		}
-		f.caught = append(f.caught, exc)
+		f.caught, f.caughtAs = append(f.caught, exc), append(f.caughtAs, obj)
 		f.stmts(h.Body)
-		f.caught = f.caught[:len(f.caught)-1]
+		f.caught, f.caughtAs = f.caught[:len(f.caught)-1], f.caughtAs[:len(f.caughtAs)-1]
 		if obj != nil && f.alive() {
 			f.unbindObject(obj)
 		}
@@ -184,7 +184,17 @@ func (f *fbuild) raiseStmt(st *ast.Raise) {
 	if st.Cause != nil {
 		f.setCause(exc, f.exceptionValue(st.Cause))
 	}
+	if n := len(f.caught); n > 0 && !f.raisesBound(st.Exc, f.caughtAs[n-1]) {
+		f.setField(exc, "__context__", f.caught[n-1])
+	}
 	f.throw(OpRaise, exc)
+}
+
+// raisesBound reports whether e names the variable an except clause binds
+// its exception to: raising it again leaves its __context__ alone.
+func (f *fbuild) raisesBound(e ast.Expr, obj types.Object) bool {
+	n, ok := e.(*ast.Name)
+	return ok && obj != nil && f.b.info.Uses[n] == obj
 }
 
 // exceptionValue evaluates an operand of raise: a class is instantiated.
@@ -197,28 +207,22 @@ func (f *fbuild) exceptionValue(e ast.Expr) Value {
 
 // setCause sets the cause of exc, and marks the context as suppressed.
 func (f *fbuild) setCause(exc, cause Value) {
-	set := func(name string, v Value) {
-		t := TypeOf(exc)
-		if fld, ok := classField(t, name); ok {
-			if in := f.emit(OpStoreField, Type{}, exc, f.conv(v, fld.Type)); in != nil {
-				in.Attr = name
-			}
-			return
-		}
-		if in := f.emit(OpDynSetAttr, Type{}, f.register(f.conv(exc, tyAny)), f.conv(v, tyAny)); in != nil {
-			in.Attr = name
-		}
-	}
-	set("__cause__", cause)
-	set("__suppress_context__", boolConst(true))
+	f.setField(exc, "__cause__", cause)
+	f.setField(exc, "__suppress_context__", boolConst(true))
 }
 
-// classField returns the field of the class a value of type t is an instance of.
-func classField(t Type, name string) (Field, bool) {
-	if t.Kind != KindClass || t.Nullable {
-		return Field{}, false
+// setField stores v in the field name of the exception exc, which may be
+// held as an any.
+func (f *fbuild) setField(exc Value, name string, v Value) {
+	if fld, ok := classField(TypeOf(exc), name); ok {
+		if in := f.emit(OpStoreField, Type{}, exc, f.conv(v, fld.Type)); in != nil {
+			in.Attr = name
+		}
+		return
 	}
-	return t.Class.field(name)
+	if in := f.emit(OpDynSetAttr, Type{}, f.register(f.conv(exc, tyAny)), f.conv(v, tyAny)); in != nil {
+		in.Attr = name
+	}
 }
 
 // assertStmt lowers assert: the message is built, and AssertionError raised,
@@ -472,4 +476,84 @@ func (f *fbuild) unbindObject(obj types.Object) {
 	} else if g := f.b.flags[obj]; g != nil {
 		f.store(g, boolConst(false))
 	}
+}
+
+// setArgs stores items as the args of the new exception instance inst, as
+// BaseException.__new__ does with the arguments of the call.
+func (f *fbuild) setArgs(inst Value, items []Value) {
+	t := Type{Kind: KindTuple, Elems: []Type{tyAny}, Variadic: true}
+	f.storeArgs(inst, f.val(OpNewTuple, t, f.convAll(items, tyAny)...))
+}
+
+// positional is the values of the positional arguments that e passes, in
+// the order of the bound values vals of params.
+func positional(e *ast.Call, params []*types.Var, vals []Value) []Value {
+	n := 0
+	for n < len(params) && n < len(e.Args) && params[n].ParamKind() <= types.PositionalOrKeyword {
+		n++
+	}
+	return vals[:n]
+}
+
+// isSuperInit reports whether e is super().__init__(...).
+func isSuperInit(e *ast.Call) bool {
+	attr, ok := e.Func.(*ast.Attribute)
+	if !ok || attr.Attr != "__init__" {
+		return false
+	}
+	call, ok := attr.Value.(*ast.Call)
+	if !ok {
+		return false
+	}
+	name, ok := call.Func.(*ast.Name)
+	return ok && name.ID == "super"
+}
+
+// superInit lowers super().__init__(args) in an exception class whose base
+// is a builtin: it sets the args of self.
+func (f *fbuild) superInit(e *ast.Call, c *types.Call) Value {
+	f.storeArgs(f.selfValue(), f.initArgs(e, c))
+	return noneConst()
+}
+
+// storeArgs stores the tuple args in the args field of inst.
+func (f *fbuild) storeArgs(inst, args Value) {
+	fld, ok := classField(TypeOf(inst), "args")
+	if !ok {
+		return
+	}
+	if in := f.emit(OpStoreField, Type{}, inst, f.conv(args, fld.Type)); in != nil {
+		in.Attr = "args"
+	}
+}
+
+// classField returns the field of the class a value of type t is an instance of.
+func classField(t Type, name string) (Field, bool) {
+	if t.Kind != KindClass || t.Nullable {
+		return Field{}, false
+	}
+	return t.Class.field(name)
+}
+
+// initArgs evaluates the arguments of a call of a builtin exception
+// constructor, the *args of BaseException.__init__ as a tuple.
+func (f *fbuild) initArgs(e *ast.Call, c *types.Call) Value {
+	sig := externSignature(c.Func, c.Overload)
+	params := make([]*types.Var, 0, sig.Params().Len())
+	for i := 1; i < sig.Params().Len(); i++ {
+		params = append(params, sig.Params().At(i))
+	}
+	ptypes := make([]Type, len(params))
+	for i, p := range params {
+		ptypes[i] = f.b.lowerParam(p)
+	}
+	vals := f.bindArgs(e, params, ptypes, func(i int) Value {
+		return f.defaultArg(c.Func, params[i], ptypes[i])
+	})
+	for i, p := range params {
+		if p.ParamKind() == types.VarPositional {
+			return vals[i]
+		}
+	}
+	return f.val(OpNewTuple, Type{Kind: KindTuple, Elems: []Type{tyAny}, Variadic: true}, f.convAll(vals, tyAny)...)
 }

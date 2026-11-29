@@ -19,6 +19,7 @@ type Interpreter struct {
 	vm      *vminterp.Interpreter
 	program *Program
 	config  config
+	rt      *builtins.Runtime
 	funcs   map[int]int // heap address of a function → index in Program.Funcs
 	lines   map[string][]string
 }
@@ -111,6 +112,8 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 
 	code := p.code.Clone()
 	rt := builtins.NewRuntime(cfg.stdout)
+	i := &Interpreter{program: p, config: cfg, rt: rt, funcs: map[int]int{}, lines: map[string][]string{}}
+	i.bindExceptions(rt)
 	if err := link(code, p.Imports, rt); err != nil {
 		return nil, err
 	}
@@ -126,7 +129,7 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 		return nil, fmt.Errorf("interp: %w", err)
 	}
 
-	i := &Interpreter{vm: vm, program: p, config: cfg, funcs: map[int]int{}, lines: map[string][]string{}}
+	i.vm = vm
 	names := map[int]string{}
 	for idx, f := range p.Funcs {
 		if f.Const == -1 {

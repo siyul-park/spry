@@ -1,64 +1,76 @@
 package compiler
 
 import (
-	"strings"
-
 	"github.com/siyul-park/minivm/instr"
+	vmtypes "github.com/siyul-park/minivm/types"
 
-	"github.com/siyul-park/spry/ast"
 	"github.com/siyul-park/spry/ssa"
 )
 
-// Raising a builtin exception from a constant message, outside any handler,
-// is the one raise the backend lowers before exceptions are (the NameError of
-// a free variable that is not bound yet, which a function that calls itself
-// through a closure holds on its cold path): the class and the message are
-// passed to spry.object.raise, which raises it from the host. The call that
-// builds the exception emits no code of its own.
-
-// raise lowers a raise that rawRaise accepts, if the exception is elided.
-func (l *lowerer) raise(in *ssa.Instr) bool {
-	class, msg, ok := rawRaise(in)
-	if !ok || !l.p.raised[resolve(in.Args[0]).(*ssa.Instr)] {
-		return false
-	}
-	l.constGet(vmString(class))
-	l.constGet(vmString(msg))
-	l.hostCall("spry.object", "raise", sigStrStrNone)
-	l.emit(instr.UNREACHABLE)
-	return true
+// reraise lowers `reraise %e`: the Error the instance was caught with, which
+// keeps the frames of its first raise, or a new one for an instance that was
+// never caught.
+func (l *lowerer) reraise(in *ssa.Instr) {
+	e := in.Args[0]
+	fresh := l.fb.Label()
+	l.pushField(e, "__traceback__")
+	l.emit(instr.DUP)
+	l.emit(instr.REF_IS_NULL)
+	l.brIf(fresh)
+	l.emit(instr.THROW)
+	l.fb.Bind(fresh)
+	l.emit(instr.DROP)
+	l.raise(in)
 }
 
-// rawRaise reports the class and message that the raise in raises, when it
-// raises the NameError of a free variable or the StopIteration of next() built in place.
-func rawRaise(in *ssa.Instr) (class, msg string, ok bool) {
-	if in.Op != ssa.OpRaise || in.Except != nil || len(in.Args) != 1 {
-		return "", "", false
+// raise lowers `raise %e`: the instance becomes the payload of an Error whose
+// code is ErrorCodeUserBase plus its class ID, which is thrown. Frames are
+// recorded by minivm where the Error is caught or escapes.
+func (l *lowerer) raise(in *ssa.Instr) {
+	e := in.Args[0]
+	l.push(e)
+	l.pushClassID(e)
+	l.emit(instr.I32_CONST, uint64(vmtypes.ErrorCodeUserBase))
+	l.emit(instr.I32_ADD)
+	l.emit(instr.ERROR_NEW)
+	l.emit(instr.THROW)
+}
+
+// pushClassID pushes the class ID of the instance v.
+func (l *lowerer) pushClassID(v ssa.Value) {
+	l.pushBase(v)
+	l.emit(instr.I32_CONST, 0)
+	l.emit(instr.STRUCT_GET)
+}
+
+// pushField pushes the BaseException field name of the instance v.
+func (l *lowerer) pushField(v ssa.Value, name string) {
+	l.pushBase(v)
+	l.emit(instr.I32_CONST, uint64(l.baseIndex(name)))
+	l.emit(instr.STRUCT_GET)
+}
+
+// pushBase pushes the exception instance v typed as BaseException, whose
+// fields every exception shares in prefix layout.
+func (l *lowerer) pushBase(v ssa.Value) {
+	l.push(v)
+	if t := staticType(v); t.Kind != ssa.KindClass || t.Nullable {
+		l.emit(instr.REF_CAST, l.typeIdx(mustVMType(ssa.Type{Kind: ssa.KindClass, Class: l.u.baseException()})))
 	}
-	call, isInstr := resolve(in.Args[0]).(*ssa.Instr)
-	if !isInstr || call.Op != ssa.OpCall || call.Callee == nil || call.Callee.Blocks != nil || call.Callee.Module.Name != "builtins" || len(call.Args) > 1 || call.Except != nil {
-		return "", "", false
+}
+
+// baseIndex is the struct index of a field of BaseException.
+func (l *lowerer) baseIndex(name string) int {
+	idx, _, ok := fieldIndex(l.u.baseException(), name)
+	if !ok {
+		gen("%s: BaseException has no field %s", qualified(l.f), name)
 	}
-	if call.Typ.Kind != ssa.KindClass || call.Typ.Class == nil || !call.Typ.Class.Extern {
-		return "", "", false
-	}
-	if len(call.Args) == 1 {
-		c, isConst := resolve(call.Args[0]).(*ssa.Const)
-		s, isStr := ast.Str(""), false
-		if isConst {
-			s, isStr = c.Value.(ast.Str)
-		}
-		if !isStr {
-			return "", "", false
-		}
-		msg = string(s)
-	}
-	switch {
-	case call.Callee.Source == "NameError" && strings.HasPrefix(msg, "cannot access free variable"):
-	case call.Callee.Source == "StopIteration" && len(call.Args) == 0:
-		// next() of a generator that has no item left.
-	default:
-		return "", "", false
-	}
-	return call.Callee.Source, msg, true
+	return idx
+}
+
+// thrownJump records the frames of a raise caught in its own function as the
+// traceback of its exception, as a throw caught by minivm would.
+func (l *lowerer) thrownJump(in *ssa.Instr) {
+	l.push(in.Succs[0].Args[0])
+	l.hostCall("spry.exc", "record", sigAnyNone)
 }

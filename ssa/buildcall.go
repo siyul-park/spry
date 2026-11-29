@@ -29,6 +29,8 @@ func (f *fbuild) call(e *ast.Call) Value {
 		return f.conv(f.callUser(e, c), want)
 	case c.Slot == "isinstance":
 		return f.isinstance(e)
+	case c.Slot == "__init__" && c.Func != nil && isSuperInit(e):
+		return f.conv(f.superInit(e, c), want)
 	case c.Slot == "__new__" || c.Slot == "__init__":
 		return f.conv(f.construct(e, c), want)
 	}

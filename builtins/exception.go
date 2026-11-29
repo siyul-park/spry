@@ -2,6 +2,7 @@ package builtins
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/siyul-park/minivm/interp"
 	"github.com/siyul-park/minivm/types"
@@ -14,6 +15,13 @@ import (
 type Raise struct {
 	Class   string
 	Message string
+}
+
+// RaiseArgs is a Raise whose instance has args other than its message: the
+// key of a KeyError. Each is a string or a *big.Int. It unwraps to the Raise.
+type RaiseArgs struct {
+	*Raise
+	Args []any
 }
 
 // Exception is the error that carries an exception instance built by
@@ -29,6 +37,29 @@ type Exception struct {
 // ErrOperand reports a host function argument that is not of the type its
 // signature promises. Compiled code never produces it.
 var ErrOperand = errors.New("builtins: operand has the wrong type")
+
+// ExceptionArgs makes the args tuple of a builtin exception instance: an array
+// of any holding the items, each reference owned by the array. A host
+// function that builds an instance for a failure it knows by class and message
+// passes the message as the only item.
+func ExceptionArgs(vm *interp.Interpreter, items ...types.Boxed) (types.Boxed, error) {
+	arr := types.NewArray(nil, types.NewArrayType(types.TypeAny()), 0)
+	arr.Append(items...)
+	addr, err := vm.Alloc(arr)
+	if err != nil {
+		return 0, err
+	}
+	return types.BoxRef(addr), nil
+}
+
+// NewStr makes the str word of s, with one reference owned by the caller.
+func NewStr(vm *interp.Interpreter, s string) (types.Boxed, error) {
+	addr, err := vm.Alloc(types.String(s))
+	if err != nil {
+		return 0, err
+	}
+	return types.BoxRef(addr), nil
+}
 
 // NewException retains the instance referenced by the ref word instance for
 // the returned Exception.
@@ -48,6 +79,42 @@ func (e *Exception) Release(vm *interp.Interpreter) error {
 	return vm.Release(e.Addr)
 }
 
+// ExceptionStr is str() of an exception whose args tuple is args, as CPython's
+// BaseException_str writes it: nothing for no argument, str of the only one,
+// the tuple otherwise. keyError selects KeyError's own rule: the repr of the
+// only argument.
+func (r *Runtime) ExceptionStr(vm *interp.Interpreter, args types.Boxed, keyError bool) (string, error) {
+	_, ws, err := r.argItems(vm, args)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case ws.n == 0:
+		return "", nil
+	case ws.n == 1 && keyError:
+		return r.reprDynamic(vm, ws.at(0))
+	case ws.n == 1:
+		return r.strDynamic(vm, ws.at(0))
+	}
+	return r.reprItems(vm, args, "(", ")", anyShape, true)
+}
+
+// ExceptionRepr is repr() of an exception of class name whose args tuple is
+// args: `ValueError('a', 2)`.
+func (r *Runtime) ExceptionRepr(vm *interp.Interpreter, name string, args types.Boxed) (string, error) {
+	_, ws, err := r.argItems(vm, args)
+	if err != nil {
+		return "", err
+	}
+	parts := make([]string, ws.n)
+	for i := range parts {
+		if parts[i], err = r.reprDynamic(vm, ws.at(i)); err != nil {
+			return "", err
+		}
+	}
+	return name + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
 func (e *Raise) Error() string {
 	if e.Message == "" {
 		return e.Class
@@ -55,6 +122,19 @@ func (e *Raise) Error() string {
 	return e.Class + ": " + e.Message
 }
 
+// Unwrap returns the Raise.
+func (e *RaiseArgs) Unwrap() error {
+	return e.Raise
+}
+
 func (e *Exception) Error() string {
 	return "python exception"
+}
+
+// argItems reads the items of an args word; None reads as no items.
+func (r *Runtime) argItems(vm *interp.Interpreter, args types.Boxed) (types.Value, words, error) {
+	if args.Kind() == types.KindRef && args.Ref() == 0 {
+		return nil, words{}, nil
+	}
+	return seqOf(vm, args)
 }

@@ -20,6 +20,10 @@ func (l *lowerer) extern(in *ssa.Instr) {
 	if callee.Module.Name != "builtins" {
 		l.unsupported(in, "call of "+qualified(callee))
 	}
+	if cls, ok := exceptionClass(in); ok {
+		l.newException(in, cls)
+		return
+	}
 	for _, a := range in.Args {
 		if k := staticType(a).Kind; k == ssa.KindGen || k == ssa.KindIter {
 			l.unsupported(in, "a generator or iterator passed to "+callee.Name+": a host function cannot resume a coroutine")
@@ -110,10 +114,6 @@ func (l *lowerer) print(in *ssa.Instr) {
 	l.hostCall("spry.str", "write", sigStrNone)
 }
 
-func vmString(s string) vmtypes.Value {
-	return vmtypes.String(s)
-}
-
 // constText is str() of a constant, computed at compile time.
 func constText(c *ssa.Const) (string, bool) {
 	switch v := c.Value.(type) {
@@ -149,12 +149,21 @@ func optStr(v ssa.Value) (string, bool) {
 }
 
 func (l *lowerer) repr(v ssa.Value) {
-	if staticType(v).Kind == ssa.KindStr {
+	switch t := staticType(v); {
+	case t.Kind == ssa.KindStr:
 		l.push(v)
 		l.hostCall("spry.str", "repr", sigStrStr)
-		return
+	case t.Kind == ssa.KindAny || t.Kind == ssa.KindClass && isException(t.Class):
+		l.push(v)
+		l.constGet(vmString("any"))
+		l.hostCall("spry.repr", "value", sigAnyStrStr)
+	default:
+		l.toStr(v)
 	}
-	l.toStr(v)
+}
+
+func vmString(s string) vmtypes.Value {
+	return vmtypes.String(s)
 }
 
 func (l *lowerer) toInt(in *ssa.Instr) {

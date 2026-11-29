@@ -1,0 +1,10 @@
+2
+exit: 1
+Traceback (most recent call last):
+  File "excuncaught.py", line 16, in <module>
+    print(middle(5))
+  File "excuncaught.py", line 12, in middle
+    return inner(n + 1) * 2
+  File "excuncaught.py", line 7, in inner
+    raise AppError("too big: " + str(n))
+AppError: too big: 6

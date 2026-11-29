@@ -20,6 +20,8 @@ type Runtime struct {
 	// funcNames maps the heap address of a function constant to its Python
 	// qualified name (SetFuncNames).
 	funcNames map[int]string
+	// instanceText writes the str and repr of an instance (SetInstanceText).
+	instanceText func(vm *interp.Interpreter, s *types.Struct, repr bool) (string, bool)
 }
 
 // Extern is a host function with its Python-level signature. Module and Name
@@ -32,7 +34,11 @@ type Extern struct {
 	Func      *interp.HostFunction
 }
 
-type hostFunc = func(vm *interp.Interpreter, params []types.Boxed) ([]types.Boxed, error)
+// HostFunc is the body of a host function: it reads its parameters, borrowed,
+// and returns the results, each reference owned by the VM.
+type HostFunc = func(vm *interp.Interpreter, params []types.Boxed) ([]types.Boxed, error)
+
+type hostFunc = HostFunc
 
 // FunctionType returns the minivm type of a function with signature sig: an
 // int is an int word, so it is any. It is an error when a parameter or the
@@ -109,6 +115,31 @@ func (r *Runtime) NewInt(vm *interp.Interpreter, x *big.Int) (types.Boxed, error
 	b.addr = addr
 	r.bigints[key] = b
 	return types.BoxRef(addr), nil
+}
+
+// Register binds fn as the host function module.name with signature sig.
+// interp uses it for the functions that need its program, the class table
+// and the source map (docs/interp.md).
+func (r *Runtime) Register(module, name string, sig Signature, fn HostFunc) {
+	r.register(module, name, sig, fn)
+}
+
+// SetInstanceText sets how the repr and str of a struct that carries a class
+// ID in field 0 are written: text returns the str, or the repr when repr is
+// set, of the instance, and false for a struct that is not one it knows. A
+// dynamic repr uses it for the exceptions that a handler binds as any.
+func (r *Runtime) SetInstanceText(text func(vm *interp.Interpreter, s *types.Struct, repr bool) (string, bool)) {
+	r.instanceText = text
+}
+
+// Str is str() of a word of unknown type, Repr its repr().
+func (r *Runtime) Str(vm *interp.Interpreter, w types.Boxed) (string, error) {
+	return r.strDynamic(vm, w)
+}
+
+// Repr is repr() of a word of unknown type.
+func (r *Runtime) Repr(vm *interp.Interpreter, w types.Boxed) (string, error) {
+	return r.reprDynamic(vm, w)
 }
 
 func (r *Runtime) register(module, name string, sig Signature, fn hostFunc) {

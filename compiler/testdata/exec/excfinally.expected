@@ -1,0 +1,37 @@
+finally early 2
+fell through
+finally early 0
+2 -1
+body 0
+fin 0
+fin 1
+body 2
+fin 2
+fin 3
+after loop
+inner finally 0
+outer finally 0
+inner value
+inner finally 1
+outer finally 1
+outer key
+inner finally 2
+outer finally 2
+clean
+11
+enter a
+exit a
+after swallow
+enter b
+exit b
+caught kept
+enter outer
+enter inner
+in body outer
+exit inner
+after inner
+exit outer
+enter plain
+no error
+exit plain
+exit: 0

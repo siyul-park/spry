@@ -1,0 +1,21 @@
+exit: 1
+Traceback (most recent call last):
+  File "excchained.py", line 3, in a
+    raise KeyError("first")
+KeyError: 'first'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "excchained.py", line 6, in a
+    raise ValueError("second") from e
+ValueError: second
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "excchained.py", line 11, in <module>
+    a()
+  File "excchained.py", line 8, in a
+    raise TypeError("third")
+TypeError: third

@@ -1,0 +1,11 @@
+specific zero ('specific: zero',)
+base base
+loud LOUD
+no error 3
+retry again 1
+retry again 2
+3
+[0, -1, 2]
+2 outer wrapped ZeroDivisionError('division by zero')
+assertion mismatch
+exit: 0

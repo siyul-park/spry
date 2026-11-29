@@ -69,6 +69,7 @@ func (l *lowerer) alloc(in *ssa.Instr) {
 	l.emit(instr.I32_CONST, 0)
 	l.emit(instr.I32_CONST, uint64(l.classIDOf(in.Class)))
 	l.emit(instr.STRUCT_SET)
+	l.nullExceptionFields(in.Class)
 }
 
 func (l *lowerer) loadField(in *ssa.Instr) {
@@ -107,7 +108,7 @@ func (l *lowerer) nonNull(in *ssa.Instr) {
 	attr := in.Attr
 	target := l.fb.Label()
 	src := l.cur
-	l.cold = append(l.cold, func() {
+	l.later(func() {
 		l.cur = src
 		l.fb.Bind(target)
 		l.constGet(vmtypes.String(attr))

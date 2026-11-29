@@ -1,4 +1,6 @@
 exit: 1
 --- stdout
 --- stderr
-<string>: error GEN: __main__.<module>: call (builtin ModuleNotFoundError) is not supported yet
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'nosuchmod'

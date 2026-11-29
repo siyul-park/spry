@@ -301,7 +301,6 @@ func TestCompile(t *testing.T) {
 	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
 			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
-			{"exception", "raise ValueError('x')\n", "not supported yet"},
 			{"generator passed to a host function", "def g():\n    yield 1\n\nprint(any(x > 0 for x in g()))\n", "host function cannot resume"},
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
@@ -585,6 +584,44 @@ func TestCompileGenerators(t *testing.T) {
 	})
 }
 
+func TestCompileExceptions(t *testing.T) {
+	src := readFile(t, "exceptions.py")
+
+	t.Run("zero cost: a function without a handler or a raise has no exception machinery", func(t *testing.T) {
+		for _, level := range []int{0, 2} {
+			out := listing(t, "exceptions.py", src, level)
+			body := funcBody(out, "__main__.plain")
+
+			require.NotEmpty(t, body)
+			for _, op := range []string{"throw", "error.", "spry.exc"} {
+				require.NotContains(t, body, op, "plain at O%d", level)
+			}
+			require.NotContains(t, listing(t, "m.py", "def f(a):\n    return a\n\nprint(f(1))\n", level), "spry.exc", "a program with no handler imports nothing of it")
+		}
+	})
+
+	t.Run("a handler is a protected range that enters the landing helper", func(t *testing.T) {
+		out := listing(t, "exceptions.py", src, 2)
+
+		require.Equal(t, 1, strings.Count(out, `name "spry.exc.landing"`), "the helper is shared by every handler")
+		require.Equal(t, 1, strings.Count(out, `name "spry.exc.make"`))
+		require.Contains(t, out, "; handler start=", "the functions that catch have a handler table")
+		helper := funcBody(out, "spry.exc.landing")
+		require.Contains(t, helper, "error.code")
+		require.Contains(t, helper, "error.get", "an Error that carries an instance needs no host call")
+		require.Contains(t, funcBody(out, "__main__.fail"), "error.new", "raise wraps the instance in an Error")
+		require.Contains(t, funcBody(out, "__main__.fail"), "throw")
+	})
+
+	t.Run("the raise of an uncaught exception emits no handler machinery", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(n: int) -> int:\n    raise ValueError('x')\n\nprint(f(1))\n", 2)
+
+		require.Contains(t, funcBody(out, "__main__.f"), "throw")
+		require.NotContains(t, out, "spry.exc")
+		require.NotContains(t, out, "; handler")
+	})
+}
+
 func TestCompileContainers(t *testing.T) {
 	t.Run("zero cost: a loop over list<f64> has no boxing and no host call", func(t *testing.T) {
 		out := listing(t, "m.py", "def f(xs: list[float]) -> float:\n    s = 0.0\n    for x in xs:\n        s += x * x\n    return s\n\nprint(f([1.5]))\n", 2)
@@ -770,8 +807,8 @@ func execute(t *testing.T, name, src string, level int) (stdout, stderr string, 
 	t.Helper()
 	p, err := compiler.Compile(optimized(t, name, src, level), compiler.WithLevel(level))
 	require.NoError(t, err)
-	var out bytes.Buffer
-	vm, err := interp.New(p, interp.WithStdout(&out), interp.WithSource(func(string) ([]byte, bool) { return []byte(src), true }))
+	var out, exitOut bytes.Buffer
+	vm, err := interp.New(p, interp.WithStdout(&out), interp.WithStderr(&exitOut), interp.WithSource(func(string) ([]byte, bool) { return []byte(src), true }))
 	require.NoError(t, err)
 	defer vm.Close()
 	err = vm.Run(context.Background())
@@ -783,7 +820,7 @@ func execute(t *testing.T, name, src string, level int) (stdout, stderr string, 
 	}
 	var exit *interp.Exit
 	if errors.As(err, &exit) {
-		return out.String(), "", exit.Code
+		return out.String(), exitOut.String(), exit.Code
 	}
 	require.NoError(t, err)
 	return out.String(), "", 0

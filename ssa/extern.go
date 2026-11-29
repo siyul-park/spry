@@ -250,7 +250,8 @@ func (b *builder) class(name string) *Class {
 }
 
 // completeExtern gives the extern class c of the exception n its bases and
-// the fields they and it declare.
+// the fields they and it declare. The stubs declare them as annotated class
+// members, which the solver does not lay out for a class of a shipped module.
 func (b *builder) completeExtern(c *Class, n *types.Named) {
 	cls := n.Underlying().(*types.Class)
 	for _, base := range cls.Bases() {
@@ -266,8 +267,11 @@ func (b *builder) completeExtern(c *Class, n *types.Named) {
 			}
 		}
 	}
-	for _, v := range cls.Fields() {
-		c.Fields = append(c.Fields, Field{Name: v.Name(), Type: b.lower(v.Type()), Owner: c})
+	members := cls.Members()
+	for _, name := range members.Names() {
+		if v, ok := members.Lookup(name).(*types.Var); ok && v.Kind() == types.FieldVar {
+			c.Fields = append(c.Fields, Field{Name: v.Name(), Type: b.lower(v.Type()), Owner: c})
+		}
 	}
 }
 

@@ -1,0 +1,25 @@
+done 0
+value zero
+done 1
+app/key AppError('one', 1)
+done 2
+code 2 ('two',)
+done 3
+other (1, 2) 2
+done 4
+app/key KeyError('k')
+done 5
+ok 5
+('a', 2) ('a', 2) ValueError('a', 2)
+() ValueError() True
+'x' KeyError('x')
+3 (3,)
+3 None 2
+None 5
+('m',)  AppError('m', 1)
+('hi',) 9 hi CodeError('hi')
+(2, 3) 5
+RuntimeError('outer') ValueError('inner') True True
+ValueError('first') None False
+reraised again
+None True

@@ -132,6 +132,11 @@ func (a *annotated) writeNotes(out *strings.Builder, ip int) {
 		for _, l := range a.fn.Locals {
 			out.WriteString(a.indent + "; local " + strconv.Itoa(l.Slot) + " " + l.Name + "\n")
 		}
+		if fn := a.p.function(a.fn.Const); fn != nil {
+			for _, h := range fn.Handlers {
+				out.WriteString(a.indent + "; handler start=" + strconv.Itoa(h.Start) + " end=" + strconv.Itoa(h.End) + " catch=" + strconv.Itoa(h.Catch) + " depth=" + strconv.Itoa(h.Depth) + "\n")
+			}
+		}
 	}
 	for _, name := range a.labels[ip] {
 		out.WriteString(a.indent + "; @" + name + "\n")

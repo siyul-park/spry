@@ -35,7 +35,13 @@ func (f *fbuild) fieldLoad(e *ast.Attribute, want Type) (Value, bool) {
 	}
 	switch obj := sel.Obj().(type) {
 	case *types.Var:
-		if sel.Owner() == nil || !isUserClass(sel.Owner()) {
+		if sel.Owner() == nil {
+			return nil, false
+		}
+		if !isUserClass(sel.Owner()) {
+			if obj.Kind() == types.FieldVar && isExceptionClass(sel.Owner()) {
+				return f.conv(f.loadField(e, e.Value), want), true
+			}
 			return nil, false
 		}
 		if obj.Kind() == types.FieldVar {
@@ -67,8 +73,11 @@ func (f *fbuild) userConstruct(e *ast.Call, c *types.Call) (Value, bool) {
 		in.Class = cls
 	}
 	f.initDefaults(n, inst)
-	if c.Target != nil {
-		f.callInit(e, c, inst)
+	switch {
+	case c.Target != nil:
+		f.callInit(e, c, inst, isExceptionClass(n))
+	case c.Func != nil && isExceptionClass(n):
+		f.storeArgs(inst, f.initArgs(e, c))
 	}
 	return inst, true
 }
@@ -193,7 +202,7 @@ func (f *fbuild) methodCall(e *ast.Call, attr *ast.Attribute, c *types.Call) Val
 }
 
 // callInit calls the __init__ the checker resolved on the new instance.
-func (f *fbuild) callInit(e *ast.Call, c *types.Call, inst Value) {
+func (f *fbuild) callInit(e *ast.Call, c *types.Call, inst Value, exception bool) {
 	target := f.b.funcs[c.Target]
 	sig := c.Target.Func.Signature()
 	params := make([]*types.Var, sig.Params().Len()-1)
@@ -205,6 +214,9 @@ func (f *fbuild) callInit(e *ast.Call, c *types.Call, inst Value) {
 	args := f.bindArgs(e, params, ptypes, func(i int) Value {
 		return f.defaultArg(c.Target.Func, params[i], ptypes[i])
 	})
+	if exception {
+		f.setArgs(inst, positional(e, params, args))
+	}
 	f.callResolved(c, append([]Value{inst}, args...))
 }
 
@@ -433,7 +445,13 @@ func (b *builder) completeClasses() {
 					}
 				}
 			} else if bn.Obj().Name() != "object" {
-				d.class.Bases = append(d.class.Bases, b.class(bn.Obj().Name()))
+				bc := b.class(bn.Obj().Name())
+				d.class.Bases = append(d.class.Bases, bc)
+				for _, fld := range bc.Fields {
+					if _, have := d.class.field(fld.Name); !have {
+						d.class.Fields = append(d.class.Fields, fld)
+					}
+				}
 			}
 		}
 		for _, v := range cls.Fields() {

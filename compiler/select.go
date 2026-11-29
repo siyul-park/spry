@@ -25,6 +25,7 @@ var (
 	sigStrNone    = builtins.Signature{Params: []string{"str"}, Result: "none"}
 	sigStrStr     = builtins.Signature{Params: []string{"str"}, Result: "str"}
 	sigAnyStr     = builtins.Signature{Params: []string{"any"}, Result: "str"}
+	sigAnyStrStr  = builtins.Signature{Params: []string{"any", "str"}, Result: "str"}
 	sigStrStrNone = builtins.Signature{Params: []string{"str", "str"}, Result: "none"}
 	sigStrLen     = builtins.Signature{Params: []string{"str"}, Result: "int"}
 	f64Arith      = map[ssa.Op]instr.Opcode{ssa.OpAdd: instr.F64_ADD, ssa.OpSub: instr.F64_SUB, ssa.OpMul: instr.F64_MUL}
@@ -151,7 +152,14 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.isInstance(in)
 	case ssa.OpClassObj:
 		l.emit(instr.I32_CONST, uint64(l.classIDOf(in.Class)))
-	case ssa.OpDynCall, ssa.OpDynGetAttr, ssa.OpDynSetAttr, ssa.OpDynBinOp:
+	case ssa.OpDelGlobal:
+		// The global keeps its value until it is set again: the builder guards
+		// the reads of a name that may be unbound with a flag.
+	case ssa.OpTypeOf:
+		l.typeOf(in)
+	case ssa.OpDynGetAttr, ssa.OpDynSetAttr:
+		l.dynAttr(in)
+	case ssa.OpDynCall, ssa.OpDynBinOp:
 		l.unsupported(in, "dynamic dispatch: items or keys of a class that defines __eq__ or __hash__ need the hashed table, ADR 0013")
 	case ssa.OpLoadGlobal:
 		l.emit(instr.GLOBAL_GET, uint64(l.u.globals[in.Global]))
@@ -309,7 +317,13 @@ func (l *lowerer) toStr(v ssa.Value) {
 	case ssa.KindNone:
 		l.hostCall("spry.none", "str", sigNoneStr)
 	case ssa.KindClass:
-		if t := staticType(v); t.Nullable {
+		t := staticType(v)
+		if isException(t.Class) {
+			l.push(v)
+			l.hostCall("spry.repr", "any", sigAnyStr)
+			return
+		}
+		if t.Nullable {
 			gen("%s: str() of %s is not supported yet", qualified(l.f), t)
 		}
 		l.defaultRepr(v)

@@ -1,0 +1,11 @@
+20
+logging
+exit: 1
+Traceback (most recent call last):
+  File "excreraise.py", line 14, in <module>
+    print(guard(0))
+  File "excreraise.py", line 7, in guard
+    return work(n)
+  File "excreraise.py", line 2, in work
+    return 100 // n
+ZeroDivisionError: division by zero

@@ -1,0 +1,15 @@
+12
+exit: 1
+Traceback (most recent call last):
+  File "exccontext.py", line 3, in convert
+    return int(text)
+ValueError: invalid literal for int() with base 10: 'zz'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "exccontext.py", line 9, in <module>
+    print(convert("zz"))
+  File "exccontext.py", line 5, in convert
+    raise RuntimeError("cannot convert")
+RuntimeError: cannot convert

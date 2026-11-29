@@ -187,7 +187,7 @@ func (l *lowerer) raiseIf(in *ssa.Instr) {
 	target := l.fb.Label()
 	l.brIf(target)
 	src := l.cur
-	l.cold = append(l.cold, func() {
+	l.later(func() {
 		l.cur = src
 		l.fb.Bind(target)
 		l.pushInt(in.Args[0])

@@ -1,0 +1,8 @@
+1
+exit: 1
+Traceback (most recent call last):
+  File "exckeyerr.py", line 9, in <module>
+    print(get("q"))
+  File "exckeyerr.py", line 5, in get
+    return d[k]
+KeyError: 'q'

@@ -8,15 +8,36 @@ class @__main__.Bag {
 }
 
 extern class @StopIteration : @Exception {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
+  field value : any
 }
 
 extern class @Exception : @BaseException {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
 }
 
 extern class @BaseException {
+  field args : tuple<any...>
+  field __cause__ : @BaseException?
+  field __context__ : @BaseException?
+  field __suppress_context__ : i1
+  field __traceback__ : any
 }
 
 extern class @ValueError : @Exception {
+  field args : tuple<any...> from @BaseException
+  field __cause__ : @BaseException? from @BaseException
+  field __context__ : @BaseException? from @BaseException
+  field __suppress_context__ : i1 from @BaseException
+  field __traceback__ : any from @BaseException
 }
 
 module __main__

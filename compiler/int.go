@@ -299,7 +299,7 @@ func (s *site) finish(slow func()) {
 		return
 	}
 	src := l.cur
-	l.cold = append(l.cold, func() {
+	l.later(func() {
 		l.cur = src
 		if s.ovfUsed {
 			l.fb.Bind(s.ovf)

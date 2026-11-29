@@ -36,7 +36,7 @@ Status values:
 | `lambda` | Supported | |
 | Decorators on functions | Restricted | Supported when the decorator is statically known and its result type is inferable; otherwise `Any` (`decorator` fallback). A decorated class is `TYP150` |
 | Generators, `yield from` | Restricted | `yield` and `yield from` work. `gen.throw()`/`gen.close()` and a `yield` inside `try`/`finally` or `with` are `TYP150` (Planned) |
-| `try`/`except`/`else`/`finally`/`raise` | Supported | Handler tables; `finally` is duplicated per exit. `__context__` chaining is not modeled yet. `except*` is `TYP150` (Planned) |
+| `try`/`except`/`else`/`finally`/`raise` | Supported | Handler tables; `finally` is duplicated per exit. `__cause__` and `__context__` chain and print as CPython does; `__traceback__` holds the `Error` it was caught with (opaque). `except*` is `TYP150` (Planned) |
 | `with` | Supported | Context manager protocol resolved statically when type known |
 | `match` | Supported | Lowered to decision tree over inferred types |
 | `async`/`await` | Rejected | `TYP150`. Planned in P5; needs an event loop model |

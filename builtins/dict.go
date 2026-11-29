@@ -238,7 +238,13 @@ func keyError(vm *interp.Interpreter, key types.Boxed) error {
 	if err != nil {
 		return err
 	}
-	return &Raise{"KeyError", s}
+	raise := &Raise{"KeyError", s}
+	if k, err := strOf(vm, key); err == nil {
+		return &RaiseArgs{raise, []any{k}}
+	} else if n, err := Int(vm, key); err == nil {
+		return &RaiseArgs{raise, []any{n}}
+	}
+	return raise
 }
 
 // setPop is s.pop(): the first element, since the order of a set is the order
@@ -250,7 +256,7 @@ func setPop(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
 	}
 	es := entries(m)
 	if len(es) == 0 {
-		return nil, &Raise{"KeyError", "'pop from an empty set'"}
+		return nil, &RaiseArgs{&Raise{"KeyError", "'pop from an empty set'"}, []any{"pop from an empty set"}}
 	}
 	key := es[0].key
 	vm.Heap().Retain(key)

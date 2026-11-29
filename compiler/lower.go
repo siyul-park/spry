@@ -35,6 +35,14 @@ type lowerer struct {
 	// that the block being lowered is one.
 	slow   map[*ssa.Block]bool
 	inSlow bool
+	// Exceptions (exception.go): the guard that covers the code being
+	// lowered, the catch stubs, the protected ranges and the local that
+	// holds the Error of each handler block.
+	covered  *guard
+	guards   map[guardKey]*guard
+	stubs    []*guard
+	ranges   []exceptionRange
+	errSlots map[*ssa.Block]int
 }
 
 // genError is the panic value of an unsupported construct; Compile turns it
@@ -104,6 +112,7 @@ func (l *lowerer) lower() {
 			}
 		}
 	}
+	l.emitStubs()
 	for i := 0; i < len(l.cold); i++ {
 		l.cold[i]()
 	}
@@ -115,6 +124,7 @@ func (l *lowerer) lower() {
 	if err != nil {
 		gen("function %s: %v", qualified(f), err)
 	}
+	l.declareRanges()
 	l.fb.Captures(caps...)
 	l.fb.Locals(l.p.types...)
 	l.fb.Locals(l.extra...)
@@ -200,6 +210,9 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 		}
 		l.emit(instr.RETURN)
 	case ssa.OpJump:
+		if l.p.thrown[in] {
+			l.thrownJump(in)
+		}
 		l.edge(in.Succs[0])
 		l.jump(in.Succs[0], bi)
 	case ssa.OpBr:
@@ -208,22 +221,30 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 		l.emit(instr.UNREACHABLE)
 	case ssa.OpAddOvf, ssa.OpSubOvf, ssa.OpMulOvf, ssa.OpNegOvf, ssa.OpInt2I64Ovf:
 		l.checked(in, bi)
-	case ssa.OpRaise, ssa.OpReraise:
-		if !l.raise(in) {
-			l.unsupported(in, "exceptions")
-		}
+	case ssa.OpRaise:
+		l.raise(in)
+	case ssa.OpReraise:
+		l.reraise(in)
 	case ssa.OpUnpack:
-		if in.Except != nil {
-			l.unsupported(in, "exception edges")
-		}
-		l.unpack(in)
-	default:
-		if in.Except != nil {
-			l.unsupported(in, "exception edges")
-		}
-		l.value(in)
+		l.unwind(in, bi, func() { l.unpack(in) })
+	case ssa.OpLandingPad:
+		l.landingPad(in, l.f.Blocks[bi])
 		l.store(in)
+	default:
+		l.unwind(in, bi, func() {
+			l.value(in)
+			l.store(in)
+		})
 	}
+}
+
+// unwind lowers an instruction that may carry an exception edge.
+func (l *lowerer) unwind(in *ssa.Instr, bi int, body func()) {
+	if in.Except == nil {
+		body()
+		return
+	}
+	l.guarded(in, bi, body)
 }
 
 // top reports whether the function is the program's top-level code.

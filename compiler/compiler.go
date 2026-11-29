@@ -94,8 +94,9 @@ func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error) {
 func (u *unit) compile(p *ssa.Program) (err error) {
 	defer recoverGen(&err)
 	u.byFunc = map[*ssa.Function]*function{}
-	u.classes = newClassTable(p.Classes)
-	for _, c := range p.Classes {
+	classes := withExceptionClasses(p)
+	u.classes = newClassTable(classes)
+	for _, c := range classes {
 		if _, err := classStruct(c); err != nil {
 			panic(fmt.Errorf("%w: %w", ErrGen, err))
 		}

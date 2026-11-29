@@ -66,7 +66,7 @@ func run(ctx context.Context, dir, gomod string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := removeVendored(dir); err != nil {
+	if err := removeVendored(dir, kernels); err != nil {
 		return err
 	}
 	for _, k := range kernels {
@@ -169,14 +169,23 @@ func kernelsOf(files map[string][]byte) []string {
 }
 
 // removeVendored deletes the files a previous run wrote, so a kernel dropped
-// upstream does not linger.
-func removeVendored(dir string) error {
+// upstream does not linger. The .expected file of a kernel that stays is
+// kept: cmd/genexpected rewrites it, and the benchmarks package it imports
+// embeds fixtures/*.expected, so it cannot build with none left.
+func removeVendored(dir string, kernels []string) error {
+	keep := map[string]bool{}
+	for _, k := range kernels {
+		keep[k+".expected"] = true
+	}
 	for _, ext := range []string{"*.py", "*.mvm", "*.expected"} {
 		old, err := filepath.Glob(filepath.Join(dir, ext))
 		if err != nil {
 			return err
 		}
 		for _, f := range old {
+			if keep[filepath.Base(f)] {
+				continue
+			}
 			if err := os.Remove(f); err != nil {
 				return err
 			}

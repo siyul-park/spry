@@ -110,7 +110,8 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 	}
 
 	code := p.code.Clone()
-	if err := link(code, p.Imports, builtins.NewRuntime(cfg.stdout)); err != nil {
+	rt := builtins.NewRuntime(cfg.stdout)
+	if err := link(code, p.Imports, rt); err != nil {
 		return nil, err
 	}
 	vmOpts := []vminterp.Option{vminterp.WithFrame(RecursionLimit), vminterp.WithStack(stackSlots), vminterp.WithThreshold(cfg.jit)}
@@ -126,6 +127,7 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 	}
 
 	i := &Interpreter{vm: vm, program: p, config: cfg, funcs: map[int]int{}, lines: map[string][]string{}}
+	names := map[int]string{}
 	for idx, f := range p.Funcs {
 		if f.Const == -1 {
 			i.funcs[0] = idx
@@ -137,7 +139,9 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 			return nil, fmt.Errorf("interp: %w", err)
 		}
 		i.funcs[w.Ref()] = idx
+		names[w.Ref()] = f.QualName
 	}
+	rt.SetFuncNames(names)
 	return i, nil
 }
 

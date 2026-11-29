@@ -259,7 +259,7 @@ func (l *lowerer) defaultRepr(v ssa.Value) {
 // beside one: a test of the reference. It reports whether it did.
 func (l *lowerer) refIdentity(in *ssa.Instr) bool {
 	a, b := staticType(in.Args[0]), staticType(in.Args[1])
-	if a.Kind != ssa.KindClass && b.Kind != ssa.KindClass {
+	if a.Kind != ssa.KindClass && b.Kind != ssa.KindClass && a.Kind != ssa.KindFunc && b.Kind != ssa.KindFunc {
 		return false
 	}
 	switch {
@@ -465,7 +465,7 @@ func fieldStorage(t ssa.Type) (vmtypes.Type, error) {
 	switch t.Kind {
 	case ssa.KindI1, ssa.KindF64, ssa.KindStr, ssa.KindInt, ssa.KindAny:
 		return vmType(t)
-	case ssa.KindClass, ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet:
+	case ssa.KindClass, ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet, ssa.KindFunc:
 		if _, err := vmType(t); err != nil {
 			return nil, err
 		}
@@ -480,7 +480,7 @@ func storedAsAny(t ssa.Type) bool {
 		return false
 	}
 	switch t.Kind {
-	case ssa.KindClass, ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet:
+	case ssa.KindClass, ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet, ssa.KindFunc:
 		return true
 	}
 	return false

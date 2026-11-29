@@ -302,7 +302,6 @@ func TestCompile(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
 			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
 			{"exception", "raise ValueError('x')\n", "not supported yet"},
-			{"closure", "def f(a):\n    def g():\n        return a\n    return g()\n\nprint(f(1))\n", "closures"},
 			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
@@ -492,6 +491,54 @@ func TestCompileClasses(t *testing.T) {
 		require.Contains(t, out, "struct.new_default")
 		require.Contains(t, out, "struct {i32; any}")
 		require.Regexp(t, `i32\.const 0x00000000\n\d+:\ti32\.const 0x00000000\n\d+:\tstruct\.set`, out)
+	})
+}
+
+func TestCompileClosures(t *testing.T) {
+	src := readFile(t, "closures.py")
+
+	t.Run("a closure that captures nothing is a function constant and its call is static", func(t *testing.T) {
+		body := funcBody(listing(t, "closures.py", src, 2), "__main__.twice")
+
+		require.NotContains(t, body, "closure.new")
+		require.NotContains(t, body, "ref.")
+		require.Equal(t, 2, strings.Count(body, "\tcall\n"), "double(double(3)): two static calls")
+	})
+
+	t.Run("a captured variable is a one-field struct cell, passed to CLOSURE_NEW", func(t *testing.T) {
+		out := listing(t, "closures.py", src, 0)
+
+		maker := funcBody(out, "__main__.make_counter")
+		require.Contains(t, maker, "struct.new ")
+		require.Contains(t, maker, "struct.set")
+		require.Contains(t, maker, "closure.new")
+		inc := funcBody(out, "__main__.make_counter.<locals>.inc")
+		require.Contains(t, inc, "upval.get 0x00")
+		require.Contains(t, inc, "struct.get")
+		require.Contains(t, inc, "struct.set")
+		require.Contains(t, out, "struct {any}")
+	})
+
+	t.Run("a closure passed as a value is called through its ref", func(t *testing.T) {
+		out := listing(t, "closures.py", src, 2)
+
+		apply := funcBody(out, "__main__.apply")
+		require.Equal(t, 1, strings.Count(apply, "\tcall\n"))
+		require.NotContains(t, apply, "const.get", "the callee is the argument, not a constant")
+		require.Contains(t, funcBody(out, "__main__.scaled"), "closure.new")
+	})
+
+	t.Run("a function value prints as CPython does, with a fixed address", func(t *testing.T) {
+		const prog = "def f():\n    pass\n\n\ndef outer(n):\n    def inner():\n        return n\n\n    return inner, lambda: n\n\n\nprint(f)\nprint(outer(1))\nprint([f])\n"
+		want := "<function f at 0x7f0000000000>\n" +
+			"(<function outer.<locals>.inner at 0x7f0000000000>, <function outer.<locals>.<lambda> at 0x7f0000000000>)\n" +
+			"[<function f at 0x7f0000000000>]\n"
+		for _, level := range []int{0, 2} {
+			stdout, stderr, code := execute(t, "m.py", prog, level)
+			require.Equal(t, want, stdout, "O%d", level)
+			require.Empty(t, stderr)
+			require.Zero(t, code)
+		}
 	})
 }
 

@@ -1,0 +1,9 @@
+exit: 1
+Traceback (most recent call last):
+  File "closureerr.py", line 13, in <module>
+    f()
+  File "closureerr.py", line 5, in f
+    r = g()
+  File "closureerr.py", line 3, in g
+    return h()
+NameError: cannot access free variable 'h' where it is not associated with a value in enclosing scope

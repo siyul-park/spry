@@ -130,8 +130,8 @@ func (u *unit) compile(p *ssa.Program) (err error) {
 	}
 	for _, f := range order {
 		{
-			if f.Generator || len(f.Captures) > 0 {
-				gen("function %s: generators and closures are not supported yet", qualified(f))
+			if f.Generator {
+				gen("function %s: generators are not supported yet", qualified(f))
 			}
 			fn := &function{f: f, index: len(u.funcs), shell: &vmtypes.Function{Name: qualified(f)}}
 			typ, err := signatureOf(f)
@@ -316,6 +316,10 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return tupleType(t)
 		case ssa.KindDict, ssa.KindSet:
 			return tableType(t)
+		case ssa.KindFunc:
+			return funcType(t)
+		case ssa.KindCell:
+			return cellType(t.Elems[0])
 		}
 	}
 	return nil, fmt.Errorf("type %s is not supported yet", t)

@@ -27,4 +27,12 @@ func TestRuntime_Object(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "<__main__.C object at 0x7f0000000000>", readStr(t, vm, got[0]))
 	})
+
+	t.Run("raise raises the named exception with the message", func(t *testing.T) {
+		vm := newVM(t)
+
+		_, err := call(t, rt, vm, "spry.object", "raise", strWord(t, vm, "NameError"), strWord(t, vm, "free variable 'f'"))
+
+		require.EqualError(t, err, "NameError: free variable 'f'")
+	})
 }

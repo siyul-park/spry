@@ -22,6 +22,7 @@ type plan struct {
 
 	via     map[*ssa.Instr]ssa.Value  // int conversions only used as container indices → the narrowed value
 	virtual map[*ssa.Instr]bool       // unpack whose items are read straight from the sequence
+	raised  map[*ssa.Instr]bool       // exception constructors that only a lowered raise reads
 	views   map[*ssa.Instr]bool       // dict.keys, values and items calls that only an iteration or list() reads
 	cursor  map[*ssa.Instr]*ssa.Param // iter → the i32 position it advances
 	idx     map[*ssa.Instr]int        // iter → the slot of that position
@@ -56,8 +57,9 @@ var foldedArg = map[string]int{
 func schedule(f *ssa.Function) *plan {
 	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
 		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{},
-		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
+		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, raised: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
 	p.fold()
+	p.rawRaises()
 	p.lookThrough()
 	for _, b := range f.Blocks {
 		for _, in := range b.Instrs {
@@ -112,6 +114,36 @@ func (p *plan) fold() {
 			}
 			if t, ok := resolve(in.Args[at]).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple && count[t] == 1 {
 				p.folded[t] = in
+			}
+		}
+	}
+}
+
+// rawRaises marks the calls whose only user is a raise that rawRaise lowers.
+func (p *plan) rawRaises() {
+	count := map[*ssa.Instr]int{}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			for _, a := range in.Args {
+				if d, ok := resolve(a).(*ssa.Instr); ok {
+					count[d]++
+				}
+			}
+			for _, e := range in.Succs {
+				for _, a := range e.Args {
+					if d, ok := resolve(a).(*ssa.Instr); ok {
+						count[d] += 2
+					}
+				}
+			}
+		}
+	}
+	for _, b := range p.f.Blocks {
+		for _, in := range b.Instrs {
+			if _, _, ok := rawRaise(in); ok {
+				if d := resolve(in.Args[0]).(*ssa.Instr); count[d] == 1 {
+					p.raised[d] = true
+				}
 			}
 		}
 	}
@@ -390,5 +422,6 @@ func (p *plan) stored(v ssa.Value) bool {
 func (p *plan) elided(in *ssa.Instr) bool {
 	_, folded := p.folded[in]
 	_, via := p.via[in]
-	return in.Op == ssa.OpBox || folded || via || p.views[in]
+	_, bare := bareClosure(in)
+	return in.Op == ssa.OpBox || folded || via || p.views[in] || bare || p.raised[in]
 }

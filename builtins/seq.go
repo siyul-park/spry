@@ -257,7 +257,7 @@ func (r *Runtime) seqIndex(vm *interp.Interpreter, p []types.Boxed) ([]types.Box
 		return nil, err
 	}
 	if i < 0 {
-		x, err := reprOf(vm, p[1], "any")
+		x, err := r.reprOf(vm, p[1], "any")
 		if err != nil {
 			return nil, err
 		}

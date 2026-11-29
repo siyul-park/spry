@@ -24,7 +24,7 @@ var anyShape = &shape{kind: "any"}
 // both arrays.
 func (r *Runtime) registerRepr() {
 	r.register(modRepr, "any", Signature{[]string{"any"}, "str"}, func(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-		s, err := strDynamic(vm, p[0])
+		s, err := r.strDynamic(vm, p[0])
 		if err != nil {
 			return nil, err
 		}
@@ -35,7 +35,7 @@ func (r *Runtime) registerRepr() {
 		if err != nil {
 			return nil, err
 		}
-		s, err := reprOf(vm, p[0], desc)
+		s, err := r.reprOf(vm, p[0], desc)
 		if err != nil {
 			return nil, err
 		}
@@ -44,7 +44,7 @@ func (r *Runtime) registerRepr() {
 }
 
 // strDynamic is str() of a word of unknown type: a str is itself.
-func strDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
+func (r *Runtime) strDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
 	if w.Kind() == types.KindRef && w.Ref() != 0 {
 		if v, err := vm.Load(w.Ref()); err == nil {
 			if s, ok := v.(types.String); ok {
@@ -52,12 +52,12 @@ func strDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
 			}
 		}
 	}
-	return reprShape(vm, w, anyShape)
+	return r.reprShape(vm, w, anyShape)
 }
 
 // reprOf is repr() of w, a value of the IR type desc.
-func reprOf(vm *interp.Interpreter, w types.Boxed, desc string) (string, error) {
-	return reprShape(vm, w, parseShape(desc))
+func (r *Runtime) reprOf(vm *interp.Interpreter, w types.Boxed, desc string) (string, error) {
+	return r.reprShape(vm, w, parseShape(desc))
 }
 
 // parseShape reads an IR type such as `list<tuple<int,str>>` or `tuple<int...>`.
@@ -97,7 +97,7 @@ func parseShapeAt(s string) (*shape, string) {
 	return sh, rest
 }
 
-func reprShape(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error) {
+func (r *Runtime) reprShape(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error) {
 	if w.Kind() == types.KindRef && w.Ref() == 0 {
 		return "None", nil
 	}
@@ -121,27 +121,27 @@ func reprShape(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error)
 		s, err := strOf(vm, w)
 		return reprStr(s), err
 	case "list":
-		return reprItems(vm, w, "[", "]", sh, false)
+		return r.reprItems(vm, w, "[", "]", sh, false)
 	case "tuple":
-		return reprItems(vm, w, "(", ")", sh, true)
+		return r.reprItems(vm, w, "(", ")", sh, true)
 	case "dict", "set":
-		return reprTable(vm, w, sh)
+		return r.reprTable(vm, w, sh)
 	}
-	return reprDynamic(vm, w)
+	return r.reprDynamic(vm, w)
 }
 
 // reprDynamic is repr of a word of unknown type: an array is a list and a
 // struct a tuple.
-func reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
+func (r *Runtime) reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
 	switch w.Kind() {
 	case types.KindF64:
 		return FormatFloat(w.F64()), nil
 	case types.KindI1:
 		return boolText(w.Bool()), nil
 	case types.KindI32:
-		return reprShape(vm, types.BoxI64(int64(w.I32())), &shape{kind: "int"})
+		return r.reprShape(vm, types.BoxI64(int64(w.I32())), &shape{kind: "int"})
 	case types.KindI64:
-		return reprShape(vm, w, &shape{kind: "int"})
+		return r.reprShape(vm, w, &shape{kind: "int"})
 	}
 	if w.Kind() != types.KindRef {
 		return "", ErrOperand
@@ -154,16 +154,20 @@ func reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, error) {
 	case types.String:
 		return reprStr(string(v)), nil
 	case types.I64, *Bigint:
-		return reprShape(vm, w, &shape{kind: "int"})
+		return r.reprShape(vm, w, &shape{kind: "int"})
 	case *types.Struct:
-		return reprItems(vm, w, "(", ")", anyShape, true)
+		return r.reprItems(vm, w, "(", ")", anyShape, true)
 	case *types.Map:
-		return reprTable(vm, w, &shape{kind: "dict"})
+		return r.reprTable(vm, w, &shape{kind: "dict"})
+	case *types.Function:
+		return r.funcText(w.Ref()), nil
+	case *types.Closure:
+		return r.funcText(int(v.Fn)), nil
 	}
-	return reprItems(vm, w, "[", "]", anyShape, false)
+	return r.reprItems(vm, w, "[", "]", anyShape, false)
 }
 
-func reprItems(vm *interp.Interpreter, w types.Boxed, open, close string, sh *shape, tuple bool) (string, error) {
+func (r *Runtime) reprItems(vm *interp.Interpreter, w types.Boxed, open, close string, sh *shape, tuple bool) (string, error) {
 	_, ws, err := seqOf(vm, w)
 	if err != nil {
 		return "", err
@@ -181,7 +185,7 @@ func reprItems(vm *interp.Interpreter, w types.Boxed, open, close string, sh *sh
 		case len(sh.elems) > 0 && (!tuple || sh.variadic):
 			e = sh.elems[0]
 		}
-		s, err := reprShape(vm, ws.at(i), e)
+		s, err := r.reprShape(vm, ws.at(i), e)
 		if err != nil {
 			return "", err
 		}
@@ -196,7 +200,7 @@ func reprItems(vm *interp.Interpreter, w types.Boxed, open, close string, sh *sh
 
 // reprTable is repr() of a dict or a set: `{'a': 1}`, `{1, 2}`, and `set()`
 // for an empty set. A map of unknown shape is a dict.
-func reprTable(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error) {
+func (r *Runtime) reprTable(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error) {
 	m, err := tableOf(vm, w)
 	if err != nil {
 		return "", err
@@ -217,13 +221,13 @@ func reprTable(vm *interp.Interpreter, w types.Boxed, sh *shape) (string, error)
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		k, err := reprShape(vm, e.key, key)
+		k, err := r.reprShape(vm, e.key, key)
 		if err != nil {
 			return "", err
 		}
 		b.WriteString(k)
 		if sh.kind == "dict" {
-			v, err := reprShape(vm, e.value, val)
+			v, err := r.reprShape(vm, e.value, val)
 			if err != nil {
 				return "", err
 			}

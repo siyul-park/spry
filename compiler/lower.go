@@ -108,6 +108,11 @@ func (l *lowerer) lower() {
 		l.fb.Bind(l.end)
 		l.emit(instr.NOP)
 	}
+	caps, err := captureTypes(f)
+	if err != nil {
+		gen("function %s: %v", qualified(f), err)
+	}
+	l.fb.Captures(caps...)
 	l.fb.Locals(l.p.types...)
 	l.fb.Locals(l.extra...)
 	if l.nslots > maxLocals {
@@ -197,7 +202,9 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 	case ssa.OpAddOvf, ssa.OpSubOvf, ssa.OpMulOvf, ssa.OpNegOvf, ssa.OpInt2I64Ovf:
 		l.checked(in, bi)
 	case ssa.OpRaise, ssa.OpReraise:
-		l.unsupported(in, "exceptions")
+		if !l.raise(in) {
+			l.unsupported(in, "exceptions")
+		}
 	case ssa.OpUnpack:
 		if in.Except != nil {
 			l.unsupported(in, "exception edges")
@@ -316,12 +323,20 @@ func (l *lowerer) push(v ssa.Value) {
 	case *ssa.Const:
 		l.pushConst(v)
 	case *ssa.Param:
+		if i, ok := l.captureIndex(v); ok {
+			l.emit(instr.UPVAL_GET, uint64(i))
+			return
+		}
 		slot, ok := l.p.slots[v]
 		if !ok {
 			gen("%s: parameter %%%s has no storage", qualified(l.f), v.Name)
 		}
 		l.emit(instr.LOCAL_GET, uint64(slot))
 	case *ssa.Instr:
+		if _, ok := bareClosure(v); ok {
+			l.makeClosure(v)
+			return
+		}
 		if l.p.sunk[v] {
 			saved := l.cur
 			l.cur = l.source(v)

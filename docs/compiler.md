@@ -12,7 +12,7 @@ var ErrGen error // an unsupported construct, or output minivm rejects
 
 The result is an `interp.Program` (ADR 0013): a minivm program built with `program.Builder` and `vmtypes.FunctionBuilder`, its source map (ADR 0014), class descriptors, imports and exports (ADR 0016). `program.Verify` runs on the output; a failure is a `GEN` error (wrapping `ErrGen`) with a dump of the program. SSA-level optimization is `optimize`; after emission the compiler runs minivm's bytecode optimizer at `WithLevel`, which keeps source IDs (ADR 0013, ADR 0014). `-X spry.opt` sets both levels. Opcode names are minivm's ([instruction set](https://github.com/siyul-park/minivm/blob/main/docs/instruction-set.md)).
 
-Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` words, narrowed `i32`/`i64`, `f64`, `str`, `none`), control flow, static calls, globals, the source map and the host calls of `print`, `str`, `repr`, `int`, `float`, `abs` and `len`, lists, tuples, `str`, dicts and sets (below, Containers), and iteration over them, and classes (below, Calls and Classes: instances, fields, methods with virtual dispatch, `isinstance`, class methods, `None` attribute errors). Everything else fails with an error wrapping `ErrGen` that names the operation or type: dicts and sets with tuple keys (the hashed table waits for minivm#374), `list(d.values())` and the other uses of a dict view that are not an iteration, `repr` of a container that holds instances, instances of a class that defines `__eq__` or `__hash__` as keys or items of a container (`dyn*`, the hashed table), closures, generators, exceptions (`raise`, exception edges, `landingpad`), iteration over anything but a list, a tuple, a `str`, a dict, a set and `d.keys()`/`values()`/`items()` (`for x in range(...)` is a counted loop and compiles; a step known only at run time raises `ValueError` and so fails until exceptions are lowered), `dyn*`, `format` with a spec, and `WithInstrument`. Sections below say which parts are planned. The rest of this document is the design the implementation follows.
+Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` words, narrowed `i32`/`i64`, `f64`, `str`, `none`), control flow, static calls, globals, the source map and the host calls of `print`, `str`, `repr`, `int`, `float`, `abs` and `len`, lists, tuples, `str`, dicts and sets (below, Containers), and iteration over them, classes (below, Calls and Classes: instances, fields, methods with virtual dispatch, `isinstance`, class methods, `None` attribute errors), and closures and function values (below, Closures). Everything else fails with an error wrapping `ErrGen` that names the operation or type: dicts and sets with tuple keys (the hashed table waits for minivm#374), `list(d.values())` and the other uses of a dict view that are not an iteration, `repr` of a container that holds instances, instances of a class that defines `__eq__` or `__hash__` as keys or items of a container (`dyn*`, the hashed table), generators, exceptions (`raise`, except the `NameError` of a free variable that is not bound yet, exception edges, `landingpad`), iteration over anything but a list, a tuple, a `str`, a dict, a set and `d.keys()`/`values()`/`items()` (`for x in range(...)` is a counted loop and compiles; a step known only at run time raises `ValueError` and so fails until exceptions are lowered), `dyn*`, `format` with a spec, and `WithInstrument`. Sections below say which parts are planned. The rest of this document is the design the implementation follows.
 
 ## Pipeline
 
@@ -45,8 +45,8 @@ Files: `compiler.go` (entry, options, program assembly, type mapping), `lower.go
 | `tuple<...>` | struct | one field per element |
 | `dict<K,V>`, `set<T>` | map `K → V`, map `K → i1` | insertion-ordered minivm map keyed by `any` (int words), `i1`, `f64` or `string`; tuple keys are a `GEN` error until the hashed table (ADR 0013, minivm#374) |
 | `@C` | struct `{classid i32, fields...}` | prefix layout, base fields first |
-| `func(...)` | function or closure ref | |
-| `cell<T>` | `REF_NEW` cell | |
+| `func(...)` | function or closure ref | the minivm function type of its signature; `any` when it has none |
+| `cell<T>` | struct with one field | the field is the storage type of `T` (as a class field); `REF_NEW` cells hold scalars only |
 | `gen<Y,S,R>` | coroutine ref | |
 | `iter<T>` | iterator struct or host iterator | |
 | `any` | `any` | |
@@ -121,10 +121,10 @@ The `REF_CAST` is there for minivm's verifier: it types a local of type `any` as
 | `len` on `str` | `spry.str.len` (code points; `STRING_LEN` is bytes) |
 | `call @f` | `CONST_GET f; CALL`. `RETURN_CALL` is not used: a Python tail call keeps its frame in tracebacks and counts toward `RecursionError` |
 | `call` of an extern | the typed host function chosen from the operand types (Builtins, below): `CONST_GET` of the import placeholder; `CALL` |
-| `callclosure` | `CALL` on the closure ref |
+| `callclosure` | arguments, the closure ref, `CALL`; a callee that is a closure over nothing is the static `CONST_GET f`; `CALL` |
 | `callmethod` | one possible implementation (exact receiver, or every class in the receiver's cone resolves the slot to one function): static `CONST_GET`; `CALL`. Otherwise the receiver's class id (`STRUCT_GET` 0) feeds a `BR_TABLE` to one block per implementation, each `CONST_GET`; `CALL` |
-| `makeclosure` | captured values, `CONST_GET f`, `CLOSURE_NEW`; inside, `UPVAL_GET`/`UPVAL_SET` |
-| `newcell`, `loadcell`, `storecell` | `REF_NEW`, `REF_GET`, `REF_SET` |
+| `makeclosure` | captured cells, `CONST_GET f`, `CLOSURE_NEW`; a closure that captures nothing is `CONST_GET f` alone |
+| `newcell`, `loadcell`, `storecell` | `STRUCT_NEW` (one field), `STRUCT_GET 0` (+ `REF_CAST`), `STRUCT_SET 0` |
 | `loadglobal`, `storeglobal`, `delglobal` | `GLOBAL_GET`, `GLOBAL_SET`; bound flags for `NameError` |
 | `iter`, `next`, `current` | per iterable kind: index loop state for lists, strings and tuples, `MAP_ITER` for dicts and sets, the shared resume helper for generators, `builtins` iterators otherwise |
 | `makegen`, `yield`, `resume` | `CALL` of the coroutine function, `YIELD`, the shared resume helper (`RESUME`, `CORO_DONE`, `CORO_VALUE`) |
@@ -136,6 +136,13 @@ The `REF_CAST` is there for minivm's verifier: it types a local of type `any` as
 | `unreachable` | `UNREACHABLE` |
 
 Operations without a direct opcode (hashing, `repr`, bigint, formatting, sorting, most `str` methods) are host functions bound through imports.
+
+## Closures
+
+- A variable that a nested function reads or writes lives in a cell (docs/ssa.md): a struct with one field holding the variable (`fieldStorage`, so a cell holds any type; a `REF_NEW` cell holds scalars only, and `REF_SET` traps on the rest). The builder passes the cells as the captures of the nested function: they are minivm captures (`Function.Captures`), and a use of a capture parameter is `UPVAL_GET i`, never a local. `CLOSURE_NEW` copies the cells' refs into the closure, so the closures of one variable share it, and a loop variable captured by lambdas is read late as in CPython.
+- A function value is the function constant when it captures nothing (`f = g`, passing a `def`, a list of functions) and a closure otherwise. A call whose callee is the former is a static call (and JIT-friendly); the call of any other value pushes the arguments and the ref and `CALL`s.
+- A free variable that may not be bound yet has a `cell<i1>` flag; its `NameError` raise, when no handler is around it, is `spry.object.raise("NameError", msg)` and `UNREACHABLE` (a recursive nested `def` reads itself through such a flag). Every other raise is still a `GEN` error.
+- The repr of a function is `<function qualname at 0x7f0000000000>` (the qualified name of `Func.QualName`, a fixed address as for instances: docs/subset.md).
 
 ## Calls and Classes
 

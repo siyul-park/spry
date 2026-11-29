@@ -1,0 +1,349 @@
+; func __main__.<module>
+.code
+; @b0
+; closures.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0185
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; closures.py:30
+0035:	const.get 0x0002
+0038:	call
+0039:	local.set 0x01
+0041:	local.get 0x01
+0043:	global.set 0x0003
+; closures.py:31
+0046:	global.get 0x0003
+0049:	local.set 0x01
+0051:	i64.const 0x0000000000000001
+0060:	local.get 0x01
+0062:	call
+0063:	local.set 0x02
+0065:	global.get 0x0003
+0068:	local.set 0x01
+0070:	i64.const 0x0000000000000001
+0079:	local.get 0x01
+0081:	call
+0082:	local.set 0x03
+0084:	global.get 0x0003
+0087:	local.set 0x01
+0089:	i64.const 0x0000000000000005
+0098:	local.get 0x01
+0100:	call
+0101:	local.set 0x04
+0103:	const.get 0x0003
+0106:	call
+0107:	local.set 0x05
+0109:	i64.const 0x0000000000000004
+0118:	const.get 0x0004
+0121:	call
+0122:	local.set 0x06
+0124:	local.get 0x02
+0126:	const.get 0x0005
+0129:	call
+0130:	const.get 0x0006
+0133:	string.concat
+0134:	local.get 0x03
+0136:	const.get 0x0005
+0139:	call
+0140:	string.concat
+0141:	const.get 0x0006
+0144:	string.concat
+0145:	local.get 0x04
+0147:	const.get 0x0005
+0150:	call
+0151:	string.concat
+0152:	const.get 0x0006
+0155:	string.concat
+0156:	local.get 0x05
+0158:	const.get 0x0005
+0161:	call
+0162:	string.concat
+0163:	const.get 0x0006
+0166:	string.concat
+0167:	local.get 0x06
+0169:	const.get 0x0005
+0172:	call
+0173:	string.concat
+0174:	const.get 0x0007
+0177:	string.concat
+0178:	const.get 0x0008
+0181:	call
+0182:	br L0185
+L0185:
+0185:	nop
+.locals
+0000:	i1
+0001:	func(any) any
+0002:	any
+0003:	any
+0004:	any
+0005:	any
+0006:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	func(any) any
+.constants
+0000:	string "__main__"
+0001:	string "closures.py"
+0002:	func() func(any) any
+	name "__main__.make_counter"
+	position ip=0 source=19
+	position ip=14 source=20
+	position ip=31 source=21
+	position ip=39 source=22
+	struct {any}
+	func(any) any
+	; local 1 inc
+	; @b0
+	; closures.py:0
+	0000:	i64.const 0x0000000000000000
+	0009:	struct.new 0x0000
+	0012:	local.set 0x00
+	; closures.py:2
+	0014:	local.get 0x00
+	0016:	i32.const 0x00000000
+	0021:	i64.const 0x0000000000000000
+	0030:	struct.set
+	; closures.py:4
+	0031:	local.get 0x00
+	0033:	const.get 0x0009
+	0036:	closure.new
+	0037:	local.set 0x01
+	; closures.py:9
+	0039:	local.get 0x01
+	0041:	return
+0003:	func() any
+	name "__main__.twice"
+	position ip=0 source=30
+	position ip=15 source=31
+	position ip=23 source=32
+	any
+	; @b0
+	; closures.py:20
+	0000:	i64.const 0x0000000000000003
+	0009:	const.get 0x000B
+	0012:	call
+	0013:	local.set 0x00
+	0015:	local.get 0x00
+	0017:	const.get 0x000B
+	0020:	call
+	0021:	local.set 0x00
+	0023:	local.get 0x00
+	0025:	return
+0004:	func(any) any
+	name "__main__.scaled"
+	position ip=0 source=35
+	position ip=7 source=36
+	position ip=15 source=37
+	position ip=32 source=38
+	struct {any}
+	func(any) any
+	any
+	; local 0 k
+	; local 2 mul
+	; @b0
+	; closures.py:0
+	0000:	local.get 0x00
+	0002:	struct.new 0x0000
+	0005:	local.set 0x01
+	; closures.py:24
+	0007:	local.get 0x01
+	0009:	const.get 0x000D
+	0012:	closure.new
+	0013:	local.set 0x02
+	; closures.py:27
+	0015:	local.get 0x02
+	0017:	i64.const 0x0000000000000005
+	0026:	const.get 0x000E
+	0029:	call
+	0030:	local.set 0x03
+	0032:	local.get 0x03
+	0034:	return
+0005:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0006:	string " "
+0007:	string "\n"
+0008:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0009:	func(any) any
+	name "__main__.make_counter.<locals>.inc"
+	capture struct {any}
+	position ip=0 source=23
+	position ip=10 source=24
+	position ip=41 source=25
+	position ip=51 source=26
+	position ip=61 source=27
+	position ip=64 source=24
+	any
+	; local 0 step
+	; @b0
+	; closures.py:6
+	0000:	upval.get 0x00
+	0002:	i32.const 0x00000000
+	0007:	struct.get
+	0008:	local.set 0x01
+	0010:	local.get 0x01
+	0012:	ref.test 0x0001
+	0015:	local.get 0x00
+	0017:	ref.test 0x0001
+	0020:	i32.and
+	0021:	i32.eqz
+	0022:	br_if L0065
+	0025:	local.get 0x01
+	0027:	ref.cast 0x0001
+	0030:	local.get 0x00
+	0032:	ref.cast 0x0001
+	0035:	i64.add_ovf_s
+	0036:	br_if L0064
+	L0039:
+	0039:	local.set 0x01
+	0041:	upval.get 0x00
+	0043:	i32.const 0x00000000
+	0048:	local.get 0x01
+	0050:	struct.set
+	; closures.py:7
+	0051:	upval.get 0x00
+	0053:	i32.const 0x00000000
+	0058:	struct.get
+	0059:	local.set 0x01
+	0061:	local.get 0x01
+	0063:	return
+	; closures.py:6
+	L0064:
+	0064:	drop
+	L0065:
+	0065:	local.get 0x01
+	0067:	local.get 0x00
+	0069:	const.get 0x000A
+	0072:	call
+	0073:	br L0039
+0010:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0011:	func(any) any
+	name "__main__.twice.<locals>.double"
+	position ip=0 source=33
+	position ip=29 source=34
+	position ip=32 source=33
+	any
+	; local 0 n
+	; @b0
+	; closures.py:18
+	0000:	local.get 0x00
+	0002:	ref.test 0x0001
+	0005:	i32.eqz
+	0006:	br_if L0033
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0001
+	0014:	i64.const 0x0000000000000002
+	0023:	i64.mul_ovf_s
+	0024:	br_if L0032
+	L0027:
+	0027:	local.set 0x01
+	0029:	local.get 0x01
+	0031:	return
+	L0032:
+	0032:	drop
+	L0033:
+	0033:	local.get 0x00
+	0035:	i64.const 0x0000000000000002
+	0044:	const.get 0x000C
+	0047:	call
+	0048:	br L0027
+0012:	func(any, any) any
+	name "spry.int.mul"
+	0000:	unreachable
+0013:	func(any) any
+	name "__main__.scaled.<locals>.mul"
+	capture struct {any}
+	position ip=0 source=39
+	position ip=10 source=40
+	position ip=41 source=41
+	position ip=44 source=40
+	any
+	; local 0 n
+	; @b0
+	; closures.py:25
+	0000:	upval.get 0x00
+	0002:	i32.const 0x00000000
+	0007:	struct.get
+	0008:	local.set 0x01
+	0010:	local.get 0x00
+	0012:	ref.test 0x0001
+	0015:	local.get 0x01
+	0017:	ref.test 0x0001
+	0020:	i32.and
+	0021:	i32.eqz
+	0022:	br_if L0045
+	0025:	local.get 0x00
+	0027:	ref.cast 0x0001
+	0030:	local.get 0x01
+	0032:	ref.cast 0x0001
+	0035:	i64.mul_ovf_s
+	0036:	br_if L0044
+	L0039:
+	0039:	local.set 0x01
+	0041:	local.get 0x01
+	0043:	return
+	L0044:
+	0044:	drop
+	L0045:
+	0045:	local.get 0x00
+	0047:	local.get 0x01
+	0049:	const.get 0x000C
+	0052:	call
+	0053:	br L0039
+0014:	func(func(any) any, any) any
+	name "__main__.apply"
+	position ip=0 source=28
+	position ip=7 source=29
+	any
+	; local 0 f
+	; local 1 x
+	; @b0
+	; closures.py:13
+	0000:	local.get 0x01
+	0002:	local.get 0x00
+	0004:	call
+	0005:	local.set 0x02
+	0007:	local.get 0x02
+	0009:	return
+.types
+0000:	struct {any}
+0001:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=41 source=8
+0008:	ip=46 source=9
+0009:	ip=51 source=10
+0010:	ip=65 source=11
+0011:	ip=70 source=12
+0012:	ip=84 source=13
+0013:	ip=89 source=14
+0014:	ip=103 source=15
+0015:	ip=109 source=16
+0016:	ip=124 source=17
+0017:	ip=182 source=18

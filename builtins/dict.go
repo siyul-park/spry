@@ -234,7 +234,7 @@ func dictPop(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
 
 // keyError is the KeyError of a missing key: str(KeyError(key)) is repr(key).
 func keyError(vm *interp.Interpreter, key types.Boxed) error {
-	s, err := reprDynamic(vm, key)
+	s, err := (*Runtime)(nil).reprDynamic(vm, key)
 	if err != nil {
 		return err
 	}

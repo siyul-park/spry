@@ -100,6 +100,25 @@ func TestLinkedCall(t *testing.T) {
 	require.Equal(t, "ZeroDivisionError", raised.Class)
 }
 
+func TestRuntime_SetFuncNames(t *testing.T) {
+	t.Run("the repr of a function shows its qualified name and a fixed address", func(t *testing.T) {
+		vm := newVM(t)
+		fnAddr, err := vm.Alloc(types.NewFunction(&types.FunctionType{}, nil, nil))
+		require.NoError(t, err)
+		clAddr, err := vm.Alloc(types.NewClosure(&types.FunctionType{}, types.Ref(fnAddr), nil))
+		require.NoError(t, err)
+		rt := builtins.NewRuntime(nil)
+		rt.SetFuncNames(map[int]string{fnAddr: "outer.<locals>.inner"})
+
+		for _, addr := range []int{fnAddr, clAddr} {
+			got, err := call(t, rt, vm, "spry.repr", "any", types.BoxRef(addr))
+
+			require.NoError(t, err)
+			require.Equal(t, "<function outer.<locals>.inner at 0x7f0000000000>", readStr(t, vm, got[0]))
+		}
+	})
+}
+
 func newVM(t *testing.T) *interp.Interpreter {
 	t.Helper()
 	vm, err := interp.New(program.New(nil))

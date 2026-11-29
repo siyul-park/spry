@@ -17,6 +17,9 @@ type Runtime struct {
 	stdout  io.Writer
 	bigints map[string]*Bigint
 	externs map[string]Extern
+	// funcNames maps the heap address of a function constant to its Python
+	// qualified name (SetFuncNames).
+	funcNames map[int]string
 }
 
 // Extern is a host function with its Python-level signature. Module and Name
@@ -76,6 +79,12 @@ func NewRuntime(stdout io.Writer) *Runtime {
 func (r *Runtime) Lookup(module, name string) (Extern, bool) {
 	e, ok := r.externs[module+"."+name]
 	return e, ok
+}
+
+// SetFuncNames gives the qualified names of the functions of the program by
+// the heap address of their constant, which the repr of a function shows.
+func (r *Runtime) SetFuncNames(names map[int]string) {
+	r.funcNames = names
 }
 
 // NewInt returns the int word of x with one reference owned by the caller. A

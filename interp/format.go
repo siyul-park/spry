@@ -53,10 +53,16 @@ func writeFrames(b *strings.Builder, frames []Frame) {
 		if count > recursiveCutoff {
 			continue
 		}
-		b.WriteString("  File \"" + f.File + "\", line " + strconv.Itoa(f.Pos.Line) + ", in " + f.Name + "\n")
+		b.WriteString("  File \"" + f.File + "\", line " + strconv.Itoa(f.Pos.Line) + ", in " + codeName(f.Name) + "\n")
 		writeSource(b, f)
 	}
 	writeRepeat(b, count)
+}
+
+// codeName is co_name, the last component of the qualified name: a traceback
+// shows `g`, not `f.<locals>.g`.
+func codeName(qualName string) string {
+	return qualName[strings.LastIndex(qualName, ".")+1:]
 }
 
 func writeRepeat(b *strings.Builder, count int) {

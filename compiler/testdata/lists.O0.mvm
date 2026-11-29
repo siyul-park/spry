@@ -249,8 +249,8 @@ L0281:
 0004:	func([]f64, any) f64
 	name "__main__.pick"
 	position ip=0 source=37
-	position ip=95 source=38
-	position ip=98 source=37
+	position ip=93 source=38
+	position ip=96 source=37
 	f64
 	i64
 	i32
@@ -262,7 +262,7 @@ L0281:
 	0002:	local.get 0x01
 	0004:	ref.test 0x0002
 	0007:	i32.eqz
-	0008:	br_if L0098
+	0008:	br_if L0096
 	0011:	local.get 0x01
 	0013:	ref.cast 0x0002
 	0016:	local.set 0x03
@@ -283,43 +283,42 @@ L0281:
 	0070:	local.get 0x03
 	0072:	i64.to_i32
 	L0073:
-	0073:	local.set 0x04
-	0075:	local.get 0x04
-	0077:	local.get 0x00
-	0079:	array.len
-	0080:	i32.add
+	0073:	local.tee 0x04
+	0075:	local.get 0x00
+	0077:	array.len
+	0078:	i32.add
+	0079:	local.get 0x04
 	0081:	local.get 0x04
-	0083:	local.get 0x04
-	0085:	i32.const 0x00000000
-	0090:	i32.lt_s
-	0091:	select
-	0092:	array.get
-	0093:	local.set 0x02
-	0095:	local.get 0x02
-	0097:	return
-	L0098:
-	0098:	local.get 0x01
-	0100:	const.get 0x000D
-	0103:	call
-	0104:	ref.cast 0x0002
-	0107:	local.set 0x03
-	0109:	i64.const 0x000000007FFFFFFF
+	0083:	i32.const 0x00000000
+	0088:	i32.lt_s
+	0089:	select
+	0090:	array.get
+	0091:	local.set 0x02
+	0093:	local.get 0x02
+	0095:	return
+	L0096:
+	0096:	local.get 0x01
+	0098:	const.get 0x000D
+	0101:	call
+	0102:	ref.cast 0x0002
+	0105:	local.set 0x03
+	0107:	i64.const 0x000000007FFFFFFF
+	0116:	local.get 0x03
 	0118:	local.get 0x03
-	0120:	local.get 0x03
-	0122:	i64.const 0x000000007FFFFFFF
-	0131:	i64.gt_s
-	0132:	select
-	0133:	local.set 0x03
-	0135:	i64.const 0xFFFFFFFF80000000
+	0120:	i64.const 0x000000007FFFFFFF
+	0129:	i64.gt_s
+	0130:	select
+	0131:	local.set 0x03
+	0133:	i64.const 0xFFFFFFFF80000000
+	0142:	local.get 0x03
 	0144:	local.get 0x03
-	0146:	local.get 0x03
-	0148:	i64.const 0xFFFFFFFF80000000
-	0157:	i64.lt_s
-	0158:	select
-	0159:	local.set 0x03
-	0161:	local.get 0x03
-	0163:	i64.to_i32
-	0164:	br L0073
+	0146:	i64.const 0xFFFFFFFF80000000
+	0155:	i64.lt_s
+	0156:	select
+	0157:	local.set 0x03
+	0159:	local.get 0x03
+	0161:	i64.to_i32
+	0162:	br L0073
 0005:	func([]any) any
 	name "__main__.first_two"
 	position ip=0 source=39

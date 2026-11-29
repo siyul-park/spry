@@ -91,17 +91,17 @@ L0162:
 	position ip=28 source=23
 	position ip=54 source=22
 	position ip=58 source=24
-	position ip=153 source=25
-	position ip=248 source=26
-	position ip=250 source=27
-	position ip=255 source=26
-	position ip=258 source=29
-	position ip=287 source=30
-	position ip=294 source=32
-	position ip=297 source=23
-	position ip=308 source=24
-	position ip=377 source=25
-	position ip=446 source=29
+	position ip=151 source=25
+	position ip=244 source=26
+	position ip=246 source=27
+	position ip=251 source=26
+	position ip=254 source=29
+	position ip=283 source=30
+	position ip=290 source=32
+	position ip=293 source=23
+	position ip=304 source=24
+	position ip=373 source=25
+	position ip=442 source=29
 	any
 	any
 	f64
@@ -133,7 +133,7 @@ L0162:
 	0035:	ref.test 0x0001
 	0038:	i32.and
 	0039:	i32.eqz
-	0040:	br_if L0297
+	0040:	br_if L0293
 	0043:	local.get 0x03
 	0045:	ref.cast 0x0001
 	0048:	local.get 0x02
@@ -141,14 +141,14 @@ L0162:
 	0053:	i64.lt_s
 	L0054:
 	0054:	i32.eqz
-	0055:	br_if L0294
+	0055:	br_if L0290
 	; @b2
 	; dot_float.py:4
 	0058:	local.get 0x00
 	0060:	local.get 0x03
 	0062:	ref.test 0x0001
 	0065:	i32.eqz
-	0066:	br_if L0308
+	0066:	br_if L0304
 	0069:	local.get 0x03
 	0071:	ref.cast 0x0001
 	0074:	local.set 0x07
@@ -169,144 +169,142 @@ L0162:
 	0128:	local.get 0x07
 	0130:	i64.to_i32
 	L0131:
-	0131:	local.set 0x08
-	0133:	local.get 0x08
-	0135:	local.get 0x00
-	0137:	array.len
-	0138:	i32.add
+	0131:	local.tee 0x08
+	0133:	local.get 0x00
+	0135:	array.len
+	0136:	i32.add
+	0137:	local.get 0x08
 	0139:	local.get 0x08
-	0141:	local.get 0x08
-	0143:	i32.const 0x00000000
-	0148:	i32.lt_s
-	0149:	select
-	0150:	array.get
-	0151:	local.set 0x05
-	0153:	local.get 0x01
-	0155:	local.get 0x03
-	0157:	ref.test 0x0001
-	0160:	i32.eqz
-	0161:	br_if L0377
-	0164:	local.get 0x03
-	0166:	ref.cast 0x0001
-	0169:	local.set 0x07
-	0171:	i64.const 0x000000007FFFFFFF
+	0141:	i32.const 0x00000000
+	0146:	i32.lt_s
+	0147:	select
+	0148:	array.get
+	0149:	local.set 0x05
+	0151:	local.get 0x01
+	0153:	local.get 0x03
+	0155:	ref.test 0x0001
+	0158:	i32.eqz
+	0159:	br_if L0373
+	0162:	local.get 0x03
+	0164:	ref.cast 0x0001
+	0167:	local.set 0x07
+	0169:	i64.const 0x000000007FFFFFFF
+	0178:	local.get 0x07
 	0180:	local.get 0x07
-	0182:	local.get 0x07
-	0184:	i64.const 0x000000007FFFFFFF
-	0193:	i64.gt_s
-	0194:	select
-	0195:	local.set 0x07
-	0197:	i64.const 0xFFFFFFFF80000000
+	0182:	i64.const 0x000000007FFFFFFF
+	0191:	i64.gt_s
+	0192:	select
+	0193:	local.set 0x07
+	0195:	i64.const 0xFFFFFFFF80000000
+	0204:	local.get 0x07
 	0206:	local.get 0x07
-	0208:	local.get 0x07
-	0210:	i64.const 0xFFFFFFFF80000000
-	0219:	i64.lt_s
-	0220:	select
-	0221:	local.set 0x07
-	0223:	local.get 0x07
-	0225:	i64.to_i32
-	L0226:
-	0226:	local.set 0x08
-	0228:	local.get 0x08
-	0230:	local.get 0x01
-	0232:	array.len
-	0233:	i32.add
-	0234:	local.get 0x08
-	0236:	local.get 0x08
-	0238:	i32.const 0x00000000
-	0243:	i32.lt_s
-	0244:	select
-	0245:	array.get
-	0246:	local.set 0x06
-	0248:	local.get 0x04
-	0250:	local.get 0x05
-	0252:	local.get 0x06
-	0254:	f64.mul
-	0255:	f64.add
-	0256:	local.set 0x06
+	0208:	i64.const 0xFFFFFFFF80000000
+	0217:	i64.lt_s
+	0218:	select
+	0219:	local.set 0x07
+	0221:	local.get 0x07
+	0223:	i64.to_i32
+	L0224:
+	0224:	local.tee 0x08
+	0226:	local.get 0x01
+	0228:	array.len
+	0229:	i32.add
+	0230:	local.get 0x08
+	0232:	local.get 0x08
+	0234:	i32.const 0x00000000
+	0239:	i32.lt_s
+	0240:	select
+	0241:	array.get
+	0242:	local.set 0x06
+	0244:	local.get 0x04
+	0246:	local.get 0x05
+	0248:	local.get 0x06
+	0250:	f64.mul
+	0251:	f64.add
+	0252:	local.set 0x06
 	; @b3
-	0258:	local.get 0x03
-	0260:	ref.test 0x0001
-	0263:	i32.eqz
-	0264:	br_if L0447
-	0267:	local.get 0x03
-	0269:	ref.cast 0x0001
-	0272:	i64.const 0x0000000000000001
-	0281:	i64.add_ovf_s
-	0282:	br_if L0446
-	L0285:
-	0285:	local.set 0x03
-	0287:	local.get 0x06
-	0289:	local.set 0x04
-	0291:	br L0028
+	0254:	local.get 0x03
+	0256:	ref.test 0x0001
+	0259:	i32.eqz
+	0260:	br_if L0443
+	0263:	local.get 0x03
+	0265:	ref.cast 0x0001
+	0268:	i64.const 0x0000000000000001
+	0277:	i64.add_ovf_s
+	0278:	br_if L0442
+	L0281:
+	0281:	local.set 0x03
+	0283:	local.get 0x06
+	0285:	local.set 0x04
+	0287:	br L0028
 	; @b4
 	; @b5
 	; dot_float.py:5
-	L0294:
-	0294:	local.get 0x04
-	0296:	return
+	L0290:
+	0290:	local.get 0x04
+	0292:	return
 	; dot_float.py:3
-	L0297:
-	0297:	local.get 0x03
-	0299:	local.get 0x02
-	0301:	const.get 0x0007
-	0304:	call
-	0305:	br L0054
+	L0293:
+	0293:	local.get 0x03
+	0295:	local.get 0x02
+	0297:	const.get 0x0007
+	0300:	call
+	0301:	br L0054
 	; dot_float.py:4
-	L0308:
-	0308:	local.get 0x03
-	0310:	const.get 0x0008
-	0313:	call
-	0314:	ref.cast 0x0001
-	0317:	local.set 0x07
-	0319:	i64.const 0x000000007FFFFFFF
-	0328:	local.get 0x07
-	0330:	local.get 0x07
-	0332:	i64.const 0x000000007FFFFFFF
-	0341:	i64.gt_s
-	0342:	select
-	0343:	local.set 0x07
-	0345:	i64.const 0xFFFFFFFF80000000
-	0354:	local.get 0x07
-	0356:	local.get 0x07
-	0358:	i64.const 0xFFFFFFFF80000000
-	0367:	i64.lt_s
-	0368:	select
-	0369:	local.set 0x07
-	0371:	local.get 0x07
-	0373:	i64.to_i32
-	0374:	br L0131
-	L0377:
-	0377:	local.get 0x03
-	0379:	const.get 0x0008
-	0382:	call
-	0383:	ref.cast 0x0001
-	0386:	local.set 0x09
-	0388:	i64.const 0x000000007FFFFFFF
-	0397:	local.get 0x09
-	0399:	local.get 0x09
-	0401:	i64.const 0x000000007FFFFFFF
-	0410:	i64.gt_s
-	0411:	select
-	0412:	local.set 0x09
-	0414:	i64.const 0xFFFFFFFF80000000
-	0423:	local.get 0x09
-	0425:	local.get 0x09
-	0427:	i64.const 0xFFFFFFFF80000000
-	0436:	i64.lt_s
-	0437:	select
-	0438:	local.set 0x09
-	0440:	local.get 0x09
-	0442:	i64.to_i32
-	0443:	br L0226
-	L0446:
-	0446:	drop
-	L0447:
-	0447:	local.get 0x03
-	0449:	i64.const 0x0000000000000001
-	0458:	const.get 0x0009
-	0461:	call
-	0462:	br L0285
+	L0304:
+	0304:	local.get 0x03
+	0306:	const.get 0x0008
+	0309:	call
+	0310:	ref.cast 0x0001
+	0313:	local.set 0x07
+	0315:	i64.const 0x000000007FFFFFFF
+	0324:	local.get 0x07
+	0326:	local.get 0x07
+	0328:	i64.const 0x000000007FFFFFFF
+	0337:	i64.gt_s
+	0338:	select
+	0339:	local.set 0x07
+	0341:	i64.const 0xFFFFFFFF80000000
+	0350:	local.get 0x07
+	0352:	local.get 0x07
+	0354:	i64.const 0xFFFFFFFF80000000
+	0363:	i64.lt_s
+	0364:	select
+	0365:	local.set 0x07
+	0367:	local.get 0x07
+	0369:	i64.to_i32
+	0370:	br L0131
+	L0373:
+	0373:	local.get 0x03
+	0375:	const.get 0x0008
+	0378:	call
+	0379:	ref.cast 0x0001
+	0382:	local.set 0x09
+	0384:	i64.const 0x000000007FFFFFFF
+	0393:	local.get 0x09
+	0395:	local.get 0x09
+	0397:	i64.const 0x000000007FFFFFFF
+	0406:	i64.gt_s
+	0407:	select
+	0408:	local.set 0x09
+	0410:	i64.const 0xFFFFFFFF80000000
+	0419:	local.get 0x09
+	0421:	local.get 0x09
+	0423:	i64.const 0xFFFFFFFF80000000
+	0432:	i64.lt_s
+	0433:	select
+	0434:	local.set 0x09
+	0436:	local.get 0x09
+	0438:	i64.to_i32
+	0439:	br L0224
+	L0442:
+	0442:	drop
+	L0443:
+	0443:	local.get 0x03
+	0445:	i64.const 0x0000000000000001
+	0454:	const.get 0x0009
+	0457:	call
+	0458:	br L0281
 0004:	func(f64) string
 	name "spry.float.str"
 	0000:	unreachable

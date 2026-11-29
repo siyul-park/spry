@@ -1,0 +1,98 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'len_index.py'
+  %1 = newlist 1.0, 2.0 : list<f64>
+  %2 = newlist 3.0, 4.0 : list<f64>
+  %3 = call @dot(%1, %2) : f64
+  %4 = newlist 0, 0, 0 : list<int>
+  %5 = call @fill(%4) : int
+  %6 = newlist 1, 2 : list<int>
+  %7 = call @last(%6) : int
+  %8 = newlist 5, 6 : list<int>
+  %9 = call @at(%8, 1) : int
+  %10 = box %3 : any
+  %11 = box %5 : any
+  %12 = box %7 : any
+  %13 = box %9 : any
+  %14 = newtuple %10, %11, %12, %13 : tuple<any...>
+  %15 = call @builtins:print(%14, ' ':str?, '\n':str?, None:any, False) : none
+  ret
+}
+
+func @dot(%xs: list<f64>, %ys: list<f64>) -> f64 source "dot" {
+b0:
+  %0 = len %xs : i32
+  jump b1(0:i32, 0.0)
+b1(%p0: i32, %p1: f64):
+  %1 = lt %p0, %0 : i1
+  br %1, b2, b4
+b2:
+  %2 = i322int %p0 : int
+  %3 = index %xs, %2 : f64 !nonneg
+  %4 = index %ys, %2 : f64 !nonneg
+  %5 = mul %3, %4 : f64
+  %6 = add %p1, %5 : f64
+  jump b3
+b3:
+  %7 = add %p0, 1:i32 : i32
+  jump b1(%7, %6)
+b4:
+  jump b5
+b5:
+  ret %p1
+}
+
+func @fill(%xs: list<int>) -> int source "fill" {
+b0:
+  %0 = len %xs : i32
+  jump b1(0:i32)
+b1(%p0: i32):
+  %1 = lt %p0, %0 : i1
+  br %1, b2, b4
+b2:
+  %2 = i322int %p0 : int
+  setindex %xs, %2, %2 !nonneg
+  jump b3
+b3:
+  %3 = add %p0, 1:i32 : i32
+  jump b1(%3)
+b4:
+  jump b5
+b5:
+  %4 = len %xs : i32
+  %5 = i322int %4 : int
+  ret %5
+}
+
+func @last(%xs: list<int>) -> int source "last" {
+b0:
+  %0 = neg 1:i32 : i32
+  %1 = i322int %0 : int
+  %2 = index %xs, %1 : int
+  ret %2
+}
+
+func @at(%xs: list<int>, %i: int) -> int source "at" {
+b0:
+  %0 = index %xs, %i : int
+  ret %0
+}
+
+module builtins
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+entry @__main__:<module>

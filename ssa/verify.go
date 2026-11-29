@@ -575,7 +575,7 @@ func (v *verifier) narrowing(in *Instr) {
 	if in.Op.narrows() {
 		return
 	}
-	ok := !in.Typ.isMachine()
+	ok := !in.Typ.isMachine() || in.Op == OpLen && in.Typ.Kind == KindI32
 	for _, a := range in.Args {
 		ok = ok && !TypeOf(a).isMachine()
 	}

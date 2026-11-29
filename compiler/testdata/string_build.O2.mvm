@@ -45,37 +45,39 @@ L0060:
 	position ip=105 source=17
 	position ip=117 source=16
 	position ip=126 source=19
-	position ip=134 source=20
-	position ip=137 source=10
+	position ip=138 source=20
+	position ip=143 source=21
+	position ip=146 source=10
 	i64
 	i64
 	string
 	string
+	i32
 	any
 	i64
 	; string_build.py:0
 	0000:	local.get 0x00
 	0002:	ref.test 0x0000
 	0005:	i32.eqz
-	0006:	br_if L0137
+	0006:	br_if L0146
 	0009:	local.get 0x00
 	0011:	ref.cast 0x0000
-	0014:	local.set 0x06
+	0014:	local.set 0x07
 	0016:	i64.const 0x4000000000000000
-	0025:	local.get 0x06
-	0027:	local.get 0x06
+	0025:	local.get 0x07
+	0027:	local.get 0x07
 	0029:	i64.const 0x4000000000000000
 	0038:	i64.gt_s
 	0039:	select
-	0040:	local.set 0x06
+	0040:	local.set 0x07
 	0042:	i64.const 0xC000000000000000
-	0051:	local.get 0x06
-	0053:	local.get 0x06
+	0051:	local.get 0x07
+	0053:	local.get 0x07
 	0055:	i64.const 0xC000000000000000
 	0064:	i64.lt_s
 	0065:	select
-	0066:	local.set 0x06
-	0068:	local.get 0x06
+	0066:	local.set 0x07
+	0068:	local.get 0x07
 	L0070:
 	0070:	local.set 0x01
 	; string_build.py:3
@@ -106,16 +108,23 @@ L0060:
 	0126:	local.get 0x03
 	0128:	const.get 0x0008
 	0131:	call
-	0132:	local.set 0x05
-	0134:	local.get 0x05
-	0136:	return
+	0132:	ref.cast 0x0000
+	0135:	i64.to_i32
+	0136:	local.set 0x05
 	; string_build.py:0
-	L0137:
-	0137:	local.get 0x00
-	0139:	const.get 0x0009
-	0142:	call
-	0143:	ref.cast 0x0000
-	0146:	br L0070
+	0138:	local.get 0x05
+	0140:	i32.to_i64_s
+	0141:	local.set 0x06
+	; string_build.py:5
+	0143:	local.get 0x06
+	0145:	return
+	; string_build.py:0
+	L0146:
+	0146:	local.get 0x00
+	0148:	const.get 0x0009
+	0151:	call
+	0152:	ref.cast 0x0000
+	0155:	br L0070
 0003:	func(any) string
 	name "spry.int.str"
 	0000:	unreachable

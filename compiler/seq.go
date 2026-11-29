@@ -58,9 +58,8 @@ func (l *lowerer) index(in *ssa.Instr) {
 	case t.Kind == ssa.KindDict && isTable(t):
 		l.tableIndex(in, c, t)
 	case arrayLike(t):
-		ls := l.slotOf(c)
 		l.push(c)
-		l.pushIdx(in.Args[1], ls)
+		l.pushIdx(in.Args[1], c, in.NonNeg)
 		l.emit(instr.ARRAY_GET)
 		l.setTrap(in, traps[t.Kind])
 	case t.Kind == ssa.KindTuple && !t.Nullable:
@@ -94,9 +93,8 @@ func (l *lowerer) setIndex(in *ssa.Instr) {
 	if !arrayLike(t) || t.Kind != ssa.KindList {
 		l.unsupported(in, "setindex of "+t.String())
 	}
-	ls := l.slotOf(in.Args[0])
 	l.push(in.Args[0])
-	l.pushIdx(in.Args[1], ls)
+	l.pushIdx(in.Args[1], in.Args[0], in.NonNeg)
 	l.push(in.Args[2])
 	l.emit(instr.ARRAY_SET)
 	l.setTrap(in, assignTraps[t.Kind])
@@ -119,43 +117,55 @@ func (l *lowerer) appendItem(in *ssa.Instr) {
 
 func (l *lowerer) length(in *ssa.Instr) {
 	t := staticType(in.Args[0])
+	narrow := in.Typ.Kind == ssa.KindI32
 	switch {
 	case t.Kind == ssa.KindStr && !t.Nullable:
 		l.push(in.Args[0])
 		l.hostCall("spry.str", "len", sigStrLen)
+		if narrow {
+			l.emit(instr.REF_CAST, uint64(l.u.pb.Type(vmtypes.TypeI64())))
+			l.emit(instr.I64_TO_I32)
+		}
+		return
 	case isTable(t):
-		l.tableLen(in)
+		l.push(in.Args[0])
+		l.emit(instr.MAP_LEN)
 	case arrayLike(t):
 		l.push(in.Args[0])
 		l.emit(instr.ARRAY_LEN)
-		l.emit(instr.I32_TO_I64_S)
 	case t.Kind == ssa.KindTuple && !t.Nullable:
-		l.emit(instr.I64_CONST, uint64(len(t.Elems)))
+		l.emit(instr.I32_CONST, uint64(len(t.Elems)))
 	default:
 		l.unsupported(in, "len of "+t.String())
+	}
+	if !narrow {
+		l.emit(instr.I32_TO_I64_S)
 	}
 }
 
 // pushIdx pushes the i32 index of an array operation. A negative index is
-// normalized with the length of the array in slot ls by a SELECT, so the hot
+// normalized with the length of the container, which lives in a local, by a SELECT, so the hot
 // path has no branch and the VM's bounds check traps what is still out of
-// range (the Source's Trap names the IndexError).
-func (l *lowerer) pushIdx(idx ssa.Value, ls int) {
+// range (the Source's Trap names the IndexError). An index the optimizer
+// proved non-negative (ssa.Instr.NonNeg) is pushed as it is.
+func (l *lowerer) pushIdx(idx ssa.Value, container ssa.Value, nonNeg bool) {
 	if c, ok := l.constIndex(idx); ok {
 		if c >= 0 {
 			l.emit(instr.I32_CONST, uint64(uint32(c)))
 			return
 		}
-		l.emit(instr.LOCAL_GET, uint64(ls))
+		l.emit(instr.LOCAL_GET, uint64(l.slotOf(container)))
 		l.emit(instr.ARRAY_LEN)
 		l.emit(instr.I32_CONST, uint64(uint32(c)))
 		l.emit(instr.I32_ADD)
 		return
 	}
 	l.pushI32(idx)
-	si := l.scratch(vmtypes.TypeI32())
-	l.emit(instr.LOCAL_SET, uint64(si))
-	l.emit(instr.LOCAL_GET, uint64(si))
+	if nonNeg {
+		return
+	}
+	si, ls := l.scratch(vmtypes.TypeI32()), l.slotOf(container)
+	l.emit(instr.LOCAL_TEE, uint64(si))
 	l.emit(instr.LOCAL_GET, uint64(ls))
 	l.emit(instr.ARRAY_LEN)
 	l.emit(instr.I32_ADD)

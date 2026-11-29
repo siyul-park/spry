@@ -168,6 +168,26 @@ func TestVerify(t *testing.T) {
 		}
 	})
 
+	t.Run("checks the nonneg mark of an index and prints it back", func(t *testing.T) {
+		const src = "module m\n\nfunc @f(%xs: list<int>, %i: int, %d: dict<int, int>) -> int {\nb0:\n  %0 = index %xs, %i : int !nonneg\n  %1 = index %d, %i : int\n  setindex %xs, 0, %0 !nonneg\n  ret %0\n}\n"
+		p := mustParse(t, src)
+		require.NoError(t, ssa.Verify(p))
+		var out strings.Builder
+		require.NoError(t, ssa.Print(&out, p))
+		require.Contains(t, out.String(), "index %xs, %i : int !nonneg")
+		require.Contains(t, out.String(), "setindex %xs, 0, %0 !nonneg")
+
+		for name, edit := range map[string][2]string{
+			"on a dict":              {"%1 = index %d, %i : int", "%1 = index %d, %i : int !nonneg"},
+			"on a negative constant": {"setindex %xs, 0, %0 !nonneg", "setindex %xs, -1, %0 !nonneg"},
+		} {
+			err := ssa.Verify(mustParse(t, strings.Replace(src, edit[0], edit[1], 1)))
+			require.ErrorIs(t, err, ssa.ErrInvalid, name)
+		}
+		_, err := ssa.Parse(strings.NewReader(strings.Replace(src, "ret %0", "ret %0 !nonneg", 1)))
+		require.Error(t, err, "ret cannot be marked nonneg")
+	})
+
 	t.Run("reports each violation built in memory with its code", func(t *testing.T) {
 		cases := []struct {
 			name   string

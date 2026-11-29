@@ -338,6 +338,30 @@ func TestRun(t *testing.T) {
 		require.NotContains(t, wide, "i64")
 	})
 
+	t.Run("keeps len narrowed and marks the indices a loop proves non-negative", func(t *testing.T) {
+		src, err := os.ReadFile("testdata/len_index.py")
+		require.NoError(t, err)
+		p := build(t, "len_index.py", string(src))
+		require.NoError(t, optimize.Run(p, optimize.O2, optimize.WithVerify()))
+		text := printed(t, p)
+		fn := func(name, next string) string {
+			from := strings.Index(text, "func @"+name)
+			return text[from : from+strings.Index(text[from:], next)]
+		}
+
+		dot := fn("dot", "func @fill")
+		require.Contains(t, dot, "len %xs : i32")
+		require.NotContains(t, dot, "int2i32", "no conversion of the length in the loop")
+		require.Equal(t, 2, strings.Count(dot, "!nonneg"))
+		require.Equal(t, 1, strings.Count(fn("fill", "func @last"), "!nonneg"))
+		require.NotContains(t, fn("last", "func @at"), "!nonneg", "a negative constant index is normalized")
+		require.NotContains(t, fn("at", "module builtins"), "!nonneg", "an unbounded index is normalized")
+
+		q := build(t, "len_index.py", string(src))
+		require.NoError(t, optimize.Run(q, optimize.O0))
+		require.NotContains(t, printed(t, q), "!nonneg")
+	})
+
 	t.Run("rejects a level outside O0 to O3", func(t *testing.T) {
 		p := build(t, "m.py", "x = 1\n")
 

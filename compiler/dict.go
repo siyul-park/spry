@@ -102,13 +102,6 @@ func (l *lowerer) tableContains(in *ssa.Instr, t ssa.Type) {
 	l.emit(instr.DROP)
 }
 
-// tableLen lowers len of a dict or a set.
-func (l *lowerer) tableLen(in *ssa.Instr) {
-	l.push(in.Args[0])
-	l.emit(instr.MAP_LEN)
-	l.emit(instr.I32_TO_I64_S)
-}
-
 // tableKeys lowers list(d) and list(s): the keys in insertion order.
 func (l *lowerer) tableKeys(src tableSrc) {
 	l.push(src.table)

@@ -46,7 +46,7 @@ Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
 | range_sum | 105.7 | 37.1 | 2.86 | 105.3 | 2.29 | 45.7 | no / yes |
 | range_mix | 197.5 | 58.4 | 3.38 | 197.6 | 2.72 | 72.6 | no / yes |
 | while_count | 19.5 | 16.3 | 1.19 | 2.42 | 2.24 | 1.07 | yes / yes |
-| dot_float | 109.6 | 20.9 | 5.29 | 109.7 | 5.03 | 21.9 | no / yes |
+| dot_float | 35.8 | 19.9 | 1.79 | 4.96 | 4.85 | 1.02 | yes / yes |
 | list_sum | 78.2 | 41.8 | 1.88 | 81.8 | 41.6 | 1.95 | no / no |
 | word_count | 183.4 | 130.5 | 1.40 | 185.7 | 132.4 | 1.40 | no / no |
 | string_build | 1.10 | 1.11 | 0.99 | 1.46 | 1.36 | 1.08 | yes / yes |
@@ -55,10 +55,10 @@ Machine: Apple M4 Pro, darwin/arm64, Go 1.26.2, minivm dc310dc2 (2026-11-28).
 Findings:
 
 - The int-word loops are 2.9x (range_sum) and 3.4x (range_mix) the reference threaded. The reference's loop is 13 and 19 instructions against spry's 26 and 49: spry tests and casts the accumulator and the widened index (`ref.test`, two `ref.cast`), and keeps the floor-division sign correction (`rem_s`, `select`) although the index of a `range` is non-negative.
-- The gaps that the table shows beyond the int word are not int-word costs: `dot_float` (5.3x) keeps a `ref.cast` of the clamped `len(xs)` inside the loop and normalizes both indices for a negative value; `fib` (4.9x) tests, casts and checks every operand of its three operations because its parameter is an int word (the reference proves `n` in [0, 27] from the single call site, interprocedural narrowing in P4). `while_count` and `string_build` are within 1.2x: their loops are already bare.
-- Under the JIT the reference compiles every kernel but the two over `[]any` and `map[string]any` (`list_sum`, `word_count`), where minivm declines the function for both programs; spry's int-word loops, `dot_float` and `fib` are declined. `while_count` and `string_build` compile and run natively for both. Only `string_build` bridges to Go (string concatenation), in spry and the reference alike. The decline of the int-word accumulator is minivm#378 (a scalar cast result has the scalar kind), as before.
+- The gaps that the table shows beyond the int word are not int-word costs: `dot_float` was 5.3x while it converted the `len(xs)` int word with a `ref.cast` in the loop and normalized both indices for a negative value; `len` is now an i32 where it is made and an index proven non-negative is not normalized (ADR 0015), which leaves a bare loop, 1.8x threaded and 1.0x under the JIT; `fib` (4.9x) tests, casts and checks every operand of its three operations because its parameter is an int word (the reference proves `n` in [0, 27] from the single call site, interprocedural narrowing in P4). `while_count` and `string_build` are within 1.2x: their loops are already bare.
+- Under the JIT the reference compiles every kernel but the two over `[]any` and `map[string]any` (`list_sum`, `word_count`), where minivm declines the function for both programs; spry's int-word loops and `fib` are declined; `dot_float` compiles. `while_count` and `string_build` compile and run natively for both. Only `string_build` bridges to Go (string concatenation), in spry and the reference alike. The decline of the int-word accumulator is minivm#378 (a scalar cast result has the scalar kind), as before.
 
-Result: the criterion (threaded within 3x of the reference, the JIT compiles it, nothing bridges) is met by `while_count` and `string_build` only; `range_sum` is 2.9x but the JIT does not compile it, `range_mix` is 3.4x. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator and the index handling, which move with minivm#378, with interprocedural narrowing and with narrowing of `len`-bounded and `range` indices (ADR 0015).
+Result: the criterion (threaded within 3x of the reference, the JIT compiles it, nothing bridges) is met by `while_count`, `string_build` and `dot_float`; `range_sum` is 2.9x but the JIT does not compile it, `range_mix` is 3.4x. The status stays Proposed. The encoding is not changed. What remains of the cost is the int-word accumulator and the index handling, which move with minivm#378 and with interprocedural narrowing.
 
 ## Alternatives
 

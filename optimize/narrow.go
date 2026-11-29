@@ -42,6 +42,11 @@ func newPlan(a *analysis) *plan {
 			}
 		}
 		for _, in := range b.Instrs {
+			if in.Op == ssa.OpLen && isInt(in.Typ) {
+				// A length is bounded by lenRange: it is an i32 where it is made.
+				p.repr[in] = ssa.KindI32
+				continue
+			}
 			if k, ok := p.opKind(in, b.Index); ok {
 				p.op[in] = k
 				if isInt(in.Typ) {
@@ -72,6 +77,7 @@ func (p *plan) keepNative() {
 
 // apply rewrites the function and retypes the narrowed values.
 func (p *plan) apply() error {
+	p.markNonNeg()
 	for _, b := range p.a.fn.Blocks {
 		rw := &rewriter{p: p, block: b, made: map[converted]ssa.Value{}}
 		for _, in := range b.Instrs {
@@ -91,6 +97,37 @@ func (p *plan) apply() error {
 	}
 	p.a.fn.Renumber()
 	return nil
+}
+
+// markNonNeg marks the index and setindex of a sequence whose index operand
+// is proven to be zero or more, so that the lowering skips the normalization
+// of a negative index (ADR 0015). A constant index is left alone: the lowering
+// sees it.
+func (p *plan) markNonNeg() {
+	for _, b := range p.a.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ssa.OpIndex && in.Op != ssa.OpSetIndex || !isSequence(ssa.TypeOf(in.Args[0])) {
+				continue
+			}
+			if _, isConst := in.Args[1].(*ssa.Const); isConst || !isInt(ssa.TypeOf(in.Args[1])) {
+				continue
+			}
+			if iv := p.a.at(in.Args[1], b.Index); !iv.none && iv.lo != nil && iv.lo.Sign() >= 0 {
+				in.NonNeg = true
+			}
+		}
+	}
+}
+
+// isSequence reports whether t is indexed by position, as opposed to by key.
+func isSequence(t ssa.Type) bool {
+	switch t.Kind {
+	case ssa.KindList, ssa.KindStr, ssa.KindBytes:
+		return !t.Nullable
+	case ssa.KindTuple:
+		return !t.Nullable && t.Variadic
+	}
+	return false
 }
 
 // mayNarrow reports whether the parameters of b may be narrowed: the

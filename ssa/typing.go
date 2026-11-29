@@ -314,13 +314,13 @@ func (v *verifier) appendTo(in *Instr) {
 
 func (v *verifier) length(in *Instr) {
 	c := arg(in, 0)
-	ok := !c.Nullable && in.Typ.same(tyInt)
+	ok := !c.Nullable && (in.Typ.same(tyInt) || in.Typ.same(tyI32))
 	switch c.Kind {
 	case KindList, KindDict, KindSet, KindTuple, KindStr, KindBytes:
 	default:
 		ok = false
 	}
-	v.want(in, codeType, ok, "len takes a sized container and returns int")
+	v.want(in, codeType, ok, "len takes a sized container and returns int or i32")
 }
 
 func (v *verifier) slice(in *Instr) {
@@ -343,11 +343,29 @@ func (v *verifier) setIndex(in *Instr) {
 	elem, ok := subscript(c, in.Args[1])
 	ok = ok && (c.Kind == KindList || c.Kind == KindDict) && arg(in, 2).same(elem)
 	v.want(in, codeType, ok, "setindex needs a list or dict, a matching key, and a matching value")
+	v.nonNeg(in)
 }
 
 func (v *verifier) index(in *Instr) {
 	elem, ok := subscript(arg(in, 0), in.Args[1])
 	v.want(in, codeType, ok && in.Typ.same(elem), "index needs a subscriptable operand, a matching key, and the element type as result")
+	v.nonNeg(in)
+}
+
+// nonNeg checks the !nonneg mark of an index or setindex: it names a
+// position in a sequence, and a constant key it covers is not negative.
+func (v *verifier) nonNeg(in *Instr) {
+	if !in.NonNeg {
+		return
+	}
+	c := arg(in, 0)
+	ok := c.Kind != KindDict
+	if k, isConst := in.Args[1].(*Const); isConst {
+		if n, isInt := k.Value.(ast.Int); isInt && n.N != nil {
+			ok = ok && n.N.Sign() >= 0
+		}
+	}
+	v.want(in, codeType, ok, "%s !nonneg needs a sequence and a key that is not a negative constant", in.Op)
 }
 
 // subscript returns the type of c[k], or false when c cannot be indexed

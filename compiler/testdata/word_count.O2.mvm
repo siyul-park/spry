@@ -6,7 +6,7 @@
 0005:	local.get 0x00
 0007:	i32.eqz
 0008:	br_if L0014
-0011:	br L0243
+0011:	br L0247
 L0014:
 0014:	i32.const 0x00000000
 0019:	i32.eqz
@@ -50,7 +50,7 @@ L0014:
 0114:	const.get 0x0002
 0117:	map.lookup
 0118:	i32.eqz
-0119:	br_if L0219
+0119:	br_if L0223
 0122:	local.set 0x04
 0124:	global.get 0x0004
 0127:	local.set 0x03
@@ -58,7 +58,7 @@ L0014:
 0131:	const.get 0x0003
 0134:	map.lookup
 0135:	i32.eqz
-0136:	br_if L0227
+0136:	br_if L0231
 0139:	local.set 0x05
 0141:	global.get 0x0004
 0144:	local.set 0x03
@@ -66,57 +66,61 @@ L0014:
 0148:	const.get 0x0004
 0151:	map.lookup
 0152:	i32.eqz
-0153:	br_if L0235
+0153:	br_if L0239
 0156:	local.set 0x06
 0158:	global.get 0x0004
 0161:	local.set 0x03
 0163:	local.get 0x03
 0165:	map.len
-0166:	i32.to_i64_s
-0167:	local.set 0x07
-0169:	local.get 0x04
-0171:	const.get 0x0007
-0174:	call
-0175:	const.get 0x0008
-0178:	string.concat
-0179:	local.get 0x05
-0181:	const.get 0x0007
-0184:	call
-0185:	string.concat
-0186:	const.get 0x0008
+0166:	local.set 0x07
+; word_count.py:0
+0168:	local.get 0x07
+0170:	i32.to_i64_s
+0171:	local.set 0x08
+; word_count.py:13
+0173:	local.get 0x04
+0175:	const.get 0x0007
+0178:	call
+0179:	const.get 0x0008
+0182:	string.concat
+0183:	local.get 0x05
+0185:	const.get 0x0007
+0188:	call
 0189:	string.concat
-0190:	local.get 0x06
-0192:	const.get 0x0007
-0195:	call
-0196:	string.concat
-0197:	const.get 0x0008
+0190:	const.get 0x0008
+0193:	string.concat
+0194:	local.get 0x06
+0196:	const.get 0x0007
+0199:	call
 0200:	string.concat
-0201:	local.get 0x07
-0203:	const.get 0x0007
-0206:	call
-0207:	string.concat
-0208:	const.get 0x0009
+0201:	const.get 0x0008
+0204:	string.concat
+0205:	local.get 0x08
+0207:	const.get 0x0007
+0210:	call
 0211:	string.concat
-0212:	const.get 0x000A
-0215:	call
-0216:	br L0243
-L0219:
-0219:	const.get 0x0002
-0222:	const.get 0x000B
-0225:	call
-0226:	unreachable
-L0227:
-0227:	const.get 0x0003
-0230:	const.get 0x000B
-0233:	call
-0234:	unreachable
-L0235:
-0235:	const.get 0x0004
-0238:	const.get 0x000B
-0241:	call
-0242:	unreachable
-L0243:
-0243:	nop
+0212:	const.get 0x0009
+0215:	string.concat
+0216:	const.get 0x000A
+0219:	call
+0220:	br L0247
+L0223:
+0223:	const.get 0x0002
+0226:	const.get 0x000B
+0229:	call
+0230:	unreachable
+L0231:
+0231:	const.get 0x0003
+0234:	const.get 0x000B
+0237:	call
+0238:	unreachable
+L0239:
+0239:	const.get 0x0004
+0242:	const.get 0x000B
+0245:	call
+0246:	unreachable
+L0247:
+0247:	nop
 .locals
 0000:	i1
 0001:	[]string
@@ -125,7 +129,8 @@ L0243:
 0004:	any
 0005:	any
 0006:	any
-0007:	any
+0007:	i32
+0008:	any
 .globals
 0000:	i1
 0001:	string
@@ -143,22 +148,22 @@ L0243:
 	0000:	unreachable
 0006:	func([]string) map[string]any
 	name "__main__.count"
-	position ip=0 source=24
-	position ip=10 source=25
-	position ip=21 source=28
-	position ip=35 source=27
-	position ip=39 source=29
-	position ip=46 source=30
-	position ip=55 source=31
-	position ip=63 source=33
-	position ip=66 source=34
-	position ip=77 source=35
-	position ip=106 source=36
-	position ip=113 source=37
-	position ip=116 source=38
-	position ip=130 source=40
-	position ip=133 source=34
-	position ip=140 source=35
+	position ip=0 source=25
+	position ip=10 source=26
+	position ip=21 source=29
+	position ip=35 source=28
+	position ip=39 source=30
+	position ip=46 source=31
+	position ip=55 source=32
+	position ip=63 source=34
+	position ip=66 source=35
+	position ip=77 source=36
+	position ip=106 source=37
+	position ip=113 source=38
+	position ip=116 source=39
+	position ip=130 source=41
+	position ip=133 source=35
+	position ip=140 source=36
 	map[string]any
 	[]string
 	i32
@@ -288,8 +293,9 @@ L0243:
 0018:	ip=146 source=19
 0019:	ip=158 source=20
 0020:	ip=163 source=21
-0021:	ip=169 source=22
-0022:	ip=216 source=23
-0023:	ip=219 source=15
-0024:	ip=227 source=17
-0025:	ip=235 source=19
+0021:	ip=168 source=22
+0022:	ip=173 source=23
+0023:	ip=220 source=24
+0024:	ip=223 source=15
+0025:	ip=231 source=17
+0026:	ip=239 source=19

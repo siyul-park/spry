@@ -276,6 +276,9 @@ func (in *Instr) shape() string {
 	if msg := in.auxShape(info); msg != "" {
 		return msg
 	}
+	if in.NonNeg && in.Op != OpIndex && in.Op != OpSetIndex {
+		return info.name + " cannot be marked nonneg"
+	}
 	return in.edgeShape(info)
 }
 

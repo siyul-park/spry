@@ -77,6 +77,8 @@ Every `int` operation has Python semantics; there are no `.chk`/`.nochk` variant
 `i32` and `i64` hold the same mathematical integers as `int` but compute with machine arithmetic, so a program only contains them where `intrange` proved the interval of the value fits (ADR 0015).
 
 - **Operations.** `add sub mul floordiv mod pow truediv lshift rshift and or xor neg invert` and the comparisons `eq ne lt le gt ge` take operands of one integer type (`int`, `i32` or `i64`) and return it (`i1` for comparisons); `select` and `truediv` likewise. Constants of a narrowed type print with a suffix (`0:i32`) and must fit. `floordiv`, `mod` and the shifts keep Python's meaning (floor rounding, negative count raises, zero divisor raises), so the compiler corrects the sign and tests the divisor; the pass does not narrow where the machine result could differ (`INT64_MIN // -1`, negation of `INT64_MIN`, a shift count of the width or more).
+- **Length.** `len` returns `int`, or `i32` where `intrange` narrowed it at its definition: a length is in [0, 2^31-1] (minivm sequences are indexed by `i32`), so every use that needs an `int` gets an `i322int` and every compare with a narrowed index needs none. `len` is the only operation outside the list above that may return a narrowed type; its operand is a container.
+- **Non-negative index.** `index` and `setindex` of a list, a variadic tuple, a `str` or `bytes` carry `!nonneg` when `intrange` proved the index operand is zero or more (`%3 = index %xs, %2 : f64 !nonneg`). The compiler then skips the normalization of a negative index; the bounds check stays, so an index at or past the length still raises `IndexError`. `Verify` rejects the mark on any other operation, on a dict, and on a negative constant index.
 - **Conversions.** Every other operation takes and returns `int`. `int2i32`/`int2i64` (int to machine, the value must fit), `i322int`/`i642int` (free at run time), `i322i64`, `i642i32` (the value must fit). `%v = clampi64 %n : i64` converts an `int` to `i64` and saturates at plus or minus 2^62 instead of requiring that it fits; `intrange` puts it on the stop of a counted loop.
 - **Where they never reach.** `Verify` (SSA017) rejects a narrowed type in a global, a class field, a function's parameters, captures, result, yield or send type, inside another type (container elements, cell, func, ...), as an exception-edge argument or handler parameter, and as operand or result of any operation outside the list above (`box`, `is`, `in`, calls, `index`, ...). Interprocedural narrowing (call arguments and results) is deferred.
 - **One representation.** The operands of an operation and its result are of one type (SSA007); an edge argument has the type of the parameter it binds.
@@ -199,7 +201,7 @@ func     := ['extern'] 'func' '@'NAME '(' params ')' ['[' params ']'] '->' type
 block    := 'b'N ['(' params ')'] ':' instr*
 params   := [ param (',' param)* ]
 param    := '%'NAME ':' type ['!var' STRING]
-instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' 'except' edge] ['!pos' pos pos] ['!var' STRING]
+instr    := ['%'N '='] OP body [':' type] ['->' 'normal' edge ',' 'except' edge] ['!nonneg'] ['!pos' pos pos] ['!var' STRING]
 edge     := 'b'N ['(' operand,* ')']
 operand  := '%'NAME | constant
 constant := INT | FLOAT | 'True' | 'False' | 'None' | STRING | BYTES | 'undef'  [':' type]

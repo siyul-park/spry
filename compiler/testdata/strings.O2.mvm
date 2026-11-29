@@ -2,55 +2,67 @@
 .code
 ; strings.py:0
 0000:	global.get 0x0000
-0003:	local.tee 0x00
-0005:	const.get 0x000F
-0008:	i32.ne
-0009:	br_if L0104
-0012:	const.get 0x0010
-0015:	global.set 0x0000
-0018:	const.get 0x0000
-0021:	global.set 0x0001
-0024:	const.get 0x0001
-0027:	global.set 0x0002
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0118
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
 ; strings.py:5
-0030:	const.get 0x0002
-0033:	i64.const 0x0000000000000003
-0042:	const.get 0x0003
-0045:	call
-0046:	local.set 0x01
-0048:	const.get 0x0004
-0051:	const.get 0x0005
-0054:	call
-0055:	local.set 0x02
-0057:	local.get 0x01
-0059:	const.get 0x0006
-0062:	string.concat
-0063:	local.get 0x02
-0065:	const.get 0x0007
-0068:	call
-0069:	string.concat
-0070:	const.get 0x0006
-0073:	string.concat
-0074:	const.get 0x0008
-0077:	const.get 0x0009
-0080:	string.lt
-0081:	const.get 0x000A
-0084:	call
-0085:	string.concat
-0086:	const.get 0x000B
-0089:	string.concat
-0090:	const.get 0x000C
-0093:	call
+0035:	const.get 0x0002
+0038:	i64.const 0x0000000000000003
+0047:	const.get 0x0003
+0050:	call
+0051:	local.set 0x01
+0053:	const.get 0x0004
+0056:	const.get 0x0005
+0059:	call
+0060:	ref.cast 0x0000
+0063:	i64.to_i32
+0064:	local.set 0x02
+; strings.py:0
+0066:	local.get 0x02
+0068:	i32.to_i64_s
+0069:	local.set 0x03
+; strings.py:5
+0071:	local.get 0x01
+0073:	const.get 0x0006
+0076:	string.concat
+0077:	local.get 0x03
+0079:	const.get 0x0007
+0082:	call
+0083:	string.concat
+0084:	const.get 0x0006
+0087:	string.concat
+0088:	const.get 0x0008
+0091:	const.get 0x0009
+0094:	string.lt
+0095:	const.get 0x000A
+0098:	call
+0099:	string.concat
+0100:	const.get 0x000B
+0103:	string.concat
+0104:	const.get 0x000C
+0107:	call
 ; strings.py:6
-0094:	const.get 0x000D
-0097:	const.get 0x000C
-0100:	call
-0101:	br L0104
-L0104:
+0108:	const.get 0x000D
+0111:	const.get 0x000C
+0114:	call
+0115:	br L0118
+L0118:
+0118:	nop
 .locals
 0000:	i1
 0001:	string
-0002:	any
+0002:	i32
+0003:	any
 .globals
 0000:	i1
 0001:	string
@@ -61,11 +73,11 @@ L0104:
 0002:	string "x"
 0003:	func(string, any) string
 	name "__main__.greet"
-	position ip=0 source=13
-	position ip=8 source=17
-	position ip=14 source=16
-	position ip=18 source=15
-	position ip=21 source=14
+	position ip=0 source=14
+	position ip=8 source=18
+	position ip=14 source=17
+	position ip=18 source=16
+	position ip=21 source=15
 	string
 	; strings.py:2
 	0000:	local.get 0x01
@@ -99,18 +111,20 @@ L0104:
 	0000:	unreachable
 0013:	string "a-1!\n"
 0014:	string "hi "
-0015:	i1 false
-0016:	i1 true
+.types
+0000:	i64
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2
-0002:	ip=12 source=4
-0003:	ip=18 source=5
-0004:	ip=24 source=6
-0005:	ip=30 source=7
-0006:	ip=48 source=8
-0007:	ip=57 source=9
-0008:	ip=74 source=10
-0009:	ip=81 source=9
-0010:	ip=94 source=11
-0011:	ip=101 source=12
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=53 source=8
+0008:	ip=66 source=9
+0009:	ip=71 source=10
+0010:	ip=88 source=11
+0011:	ip=95 source=10
+0012:	ip=108 source=12
+0013:	ip=115 source=13

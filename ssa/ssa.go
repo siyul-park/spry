@@ -125,6 +125,10 @@ type Instr struct {
 	Global *Global
 	Class  *Class
 	Attr   string
+	// NonNeg marks an index or setindex whose index operand is known to be
+	// zero or more (printed `!nonneg`): the lowering need not normalize a
+	// negative index. The bounds check stays.
+	NonNeg bool
 	Pos    token.Position
 	End    token.Position
 	// Var is the Python variable the result stands for, or empty for a

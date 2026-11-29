@@ -250,6 +250,7 @@ func (p *parser) trailer(in *Instr, info *opInfo) (err error) {
 			return err
 		}
 	}
+	in.NonNeg = p.accept("!nonneg")
 	if p.accept("!pos") {
 		if in.Pos, err = p.position(); err != nil {
 			return err

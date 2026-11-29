@@ -84,92 +84,63 @@ L0162:
 0003:	func([]f64, []f64) f64
 	name "__main__.dot"
 	position ip=0 source=20
-	position ip=6 source=21
-	position ip=24 source=22
-	position ip=32 source=24
-	position ip=37 source=23
-	position ip=41 source=25
-	position ip=67 source=26
-	position ip=93 source=27
-	position ip=95 source=28
-	position ip=100 source=27
-	position ip=103 source=31
-	position ip=111 source=30
-	position ip=120 source=33
-	any
+	position ip=5 source=21
+	position ip=23 source=23
+	position ip=28 source=22
+	position ip=35 source=24
+	position ip=42 source=25
+	position ip=49 source=26
+	position ip=51 source=27
+	position ip=56 source=26
+	position ip=59 source=30
+	position ip=67 source=29
+	position ip=76 source=32
 	i32
-	f64
 	i32
 	f64
 	f64
-	i32
+	f64
 	; dot_float.py:3
 	0000:	local.get 0x00
 	0002:	array.len
-	0003:	i32.to_i64_s
-	0004:	local.set 0x02
-	0006:	i32.const 0x00000000
-	0011:	f64.const 0x0000000000000000
-	0020:	local.set 0x04
-	0022:	local.set 0x03
-	; dot_float.py:0
-	L0024:
-	0024:	local.get 0x02
-	0026:	ref.cast 0x0001
-	0029:	i64.to_i32
-	0030:	local.set 0x05
-	; dot_float.py:3
-	0032:	local.get 0x03
-	0034:	local.get 0x05
-	0036:	i32.lt_s
-	0037:	i32.eqz
-	0038:	br_if L0120
+	0003:	local.set 0x02
+	0005:	i32.const 0x00000000
+	0010:	f64.const 0x0000000000000000
+	0019:	local.set 0x04
+	0021:	local.set 0x03
+	L0023:
+	0023:	local.get 0x03
+	0025:	local.get 0x02
+	0027:	i32.lt_s
+	0028:	const.get 0x0007
+	0031:	i32.eq
+	0032:	br_if L0076
 	; dot_float.py:4
-	0041:	local.get 0x00
-	0043:	local.get 0x03
-	0045:	local.set 0x08
-	0047:	local.get 0x08
-	0049:	local.get 0x00
-	0051:	array.len
-	0052:	i32.add
-	0053:	local.get 0x08
-	0055:	local.get 0x08
-	0057:	i32.const 0x00000000
-	0062:	i32.lt_s
-	0063:	select
-	0064:	array.get
-	0065:	local.set 0x06
-	0067:	local.get 0x01
-	0069:	local.get 0x03
-	0071:	local.set 0x08
-	0073:	local.get 0x08
-	0075:	local.get 0x01
-	0077:	array.len
-	0078:	i32.add
-	0079:	local.get 0x08
-	0081:	local.get 0x08
-	0083:	i32.const 0x00000000
-	0088:	i32.lt_s
-	0089:	select
-	0090:	array.get
-	0091:	local.set 0x07
-	0093:	local.get 0x04
-	0095:	local.get 0x06
-	0097:	local.get 0x07
-	0099:	f64.mul
-	0100:	f64.add
-	0101:	local.set 0x07
-	0103:	local.get 0x03
-	0105:	i32.const 0x00000001
-	0110:	i32.add
-	0111:	local.get 0x07
-	0113:	local.set 0x04
-	0115:	local.set 0x03
-	0117:	br L0024
+	0035:	local.get 0x00
+	0037:	local.get 0x03
+	0039:	array.get
+	0040:	local.set 0x05
+	0042:	local.get 0x01
+	0044:	local.get 0x03
+	0046:	array.get
+	0047:	local.set 0x06
+	0049:	local.get 0x04
+	0051:	local.get 0x05
+	0053:	local.get 0x06
+	0055:	f64.mul
+	0056:	f64.add
+	0057:	local.set 0x06
+	0059:	local.get 0x03
+	0061:	i32.const 0x00000001
+	0066:	i32.add
+	0067:	local.get 0x06
+	0069:	local.set 0x04
+	0071:	local.set 0x03
+	0073:	br L0023
 	; dot_float.py:5
-	L0120:
-	0120:	local.get 0x04
-	0122:	return
+	L0076:
+	0076:	local.get 0x04
+	0078:	return
 0004:	func(f64) string
 	name "spry.float.str"
 	0000:	unreachable
@@ -177,9 +148,9 @@ L0162:
 0006:	func(string)
 	name "spry.str.write"
 	0000:	unreachable
+0007:	i1 false
 .types
 0000:	[]f64
-0001:	i64
 .positions
 0000:	ip=0 source=1
 0001:	ip=5 source=2

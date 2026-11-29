@@ -451,10 +451,29 @@ func TestCompileContainers(t *testing.T) {
 
 		body := funcBody(out, "__main__.f")
 		require.Contains(t, body, "array.get")
-		require.Contains(t, body, "select", "a negative index is normalized without a branch")
+		require.NotContains(t, body, "select", "an index proven non-negative is not normalized")
 		require.NotContains(t, body, "ref.")
 		require.NotContains(t, body, "i64.")
 		require.NotContains(t, body, "call")
+	})
+
+	t.Run("a negative index is normalized without a branch", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[float], i: int) -> float:\n    return xs[i]\n\nprint(f([1.0], -1))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.Contains(t, body, "array.get")
+		require.Contains(t, body, "select")
+		require.Contains(t, body, "local.tee")
+	})
+
+	t.Run("a len that bounds a loop stays an i32 and is not converted in the loop", func(t *testing.T) {
+		out := listing(t, "m.py", "def f(xs: list[float]) -> float:\n    s = 0.0\n    for i in range(len(xs)):\n        s += xs[i]\n    return s\n\nprint(f([1.0]))\n", 2)
+
+		body := funcBody(out, "__main__.f")
+		require.NotContains(t, body, "ref.")
+		require.NotContains(t, body, "select")
+		require.NotContains(t, body, "i64.")
+		require.NotContains(t, body, "to_i32")
 	})
 
 	t.Run("zero cost: unpacking a list reads the items from the list", func(t *testing.T) {

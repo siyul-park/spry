@@ -134,6 +134,9 @@ func (pr *printer) instr(in *Instr) {
 	if in.Except != nil {
 		line.WriteString(" -> normal " + pr.edge(in.Succs[0]) + ", except " + pr.edge(*in.Except))
 	}
+	if in.NonNeg {
+		line.WriteString(" !nonneg")
+	}
 	if pr.pos && (in.Pos != token.Position{} || in.End != token.Position{}) {
 		line.WriteString(" !pos " + positionText(in.Pos) + " " + positionText(in.End))
 	}

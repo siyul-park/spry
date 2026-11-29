@@ -58,8 +58,8 @@ func (b *builder) externAs(f *types.Func, index int, skipFirst bool, result *Typ
 	res := b.lower(sig.Result())
 	if result != nil {
 		res = *result
-		name = b.unique(mod, name)
 	}
+	name = b.unique(mod, name)
 	fn := &Function{Name: name, Source: f.FullName(), Module: mod, Params: dedupeParams(ps), Result: res}
 	mod.Functions = append(mod.Functions, fn)
 	b.externs[key] = fn

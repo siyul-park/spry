@@ -1,0 +1,87 @@
+module __main__
+global @$init : i1
+global @__name__ : str
+global @__file__ : str
+global @s : set<int>
+global @xs : list<int>
+global @d : dict<int,int>
+init @<module>
+
+func @<module>() -> none source "<module>" {
+b0:
+  %0 = loadglobal @$init : i1
+  br %0, b1, b2
+b1:
+  ret
+b2:
+  storeglobal @$init, True
+  storeglobal @__name__, '__main__'
+  storeglobal @__file__, 'helper_names.py'
+  %1 = newset : set<int>
+  jump b3(0)
+b3(%p0: int):
+  %2 = lt %p0, 3 : i1
+  br %2, b4, b6
+b4:
+  %3 = call @builtins:set.add(%1, %p0) : none
+  jump b5
+b5:
+  %4 = add %p0, 1 : int
+  jump b3(%4)
+b6:
+  storeglobal @s, %1
+  %5 = loadglobal @s : set<int>
+  %6 = box %5 : any
+  %7 = call @builtins:set.add$1(%6, 5:any) : none
+  %8 = loadglobal @s : set<int>
+  %9 = len %8 : int
+  %10 = box %9 : any
+  %11 = newtuple %10 : tuple<any...>
+  %12 = call @builtins:print(%11, ' ':str?, '\n':str?, None:any, False) : none
+  %13 = newlist : list<int>
+  jump b7(0)
+b7(%p1: int):
+  %14 = lt %p1, 3 : i1
+  br %14, b8, b10
+b8:
+  append %13, %p1
+  jump b9
+b9:
+  %15 = add %p1, 1 : int
+  jump b7(%15)
+b10:
+  storeglobal @xs, %13
+  %16 = loadglobal @xs : list<int>
+  append %16, 5
+  %17 = newdict : dict<int,int>
+  jump b11(0)
+b11(%p2: int):
+  %18 = lt %p2, 3 : i1
+  br %18, b12, b14
+b12:
+  setindex %17, %p2, %p2
+  jump b13
+b13:
+  %19 = add %p2, 1 : int
+  jump b11(%19)
+b14:
+  storeglobal @d, %17
+  %20 = loadglobal @d : dict<int,int>
+  %21 = box %20 : any
+  %22 = newdict 7, 8 : dict<int,int>
+  %23 = box %22 : any
+  %24 = call @builtins:dict.update(%21, %23) : none
+  ret
+}
+
+module builtins
+
+extern func @set.add(%a: set<int>, %b: int) -> none source "set.add"
+
+extern func @set.add$1(%self: any, %element: any) -> none source "set.add"
+
+extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+extern func @dict.update(%self: any, %other: any) -> none source "dict.update"
+
+entry @__main__:<module>

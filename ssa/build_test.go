@@ -186,7 +186,7 @@ func FuzzSSA(f *testing.F) {
 		require.NoError(f, err)
 		f.Add(src)
 	}
-	for _, seed := range []string{"", "x = (", "def f(:\n", "import nosuchmod\n", "nonlocal x\n", "x: int = 'a'\n", "B\"\"B\"\",\n", "def count(n):#0000000\n    while 0:0\n    while total:\n        A00#0000000\n        total=yield\ndef consume(A):     count#00\n(consume)\n"} {
+	for _, seed := range []string{"", "x = (", "def f(:\n", "import nosuchmod\n", "nonlocal x\n", "x: int = 'a'\n", "B\"\"B\"\",\n", "s = {x for x in range(3)}\ns.add(5)\nprint(len(s))\n", "def count(n):#0000000\n    while 0:0\n    while total:\n        A00#0000000\n        total=yield\ndef consume(A):     count#00\n(consume)\n"} {
 		f.Add([]byte(seed))
 	}
 

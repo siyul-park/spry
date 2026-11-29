@@ -31,6 +31,7 @@ type unit struct {
 	sources []interp.Source
 	entry   *function
 	prog    *program.Program
+	helpers map[string]*vmtypes.Function // iterator helpers by name
 }
 
 // function is an ssa function with a body and its minivm function constant.
@@ -81,7 +82,7 @@ func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error) {
 	if p == nil || p.Entry == nil {
 		return nil, fmt.Errorf("%w: program has no entry", ErrGen)
 	}
-	u := &unit{pb: program.NewBuilder(), cfg: cfg, globals: map[*ssa.Global]int{}, imports: map[string]*importDef{}}
+	u := &unit{pb: program.NewBuilder(), cfg: cfg, globals: map[*ssa.Global]int{}, imports: map[string]*importDef{}, helpers: map[string]*vmtypes.Function{}}
 	if err := u.compile(p); err != nil {
 		return nil, err
 	}
@@ -202,6 +203,42 @@ func (u *unit) importOf(module, name string, sig builtins.Signature) *vmtypes.Fu
 	return d.shell
 }
 
+// iterHelper returns the function that reads the minivm iterator of type it:
+// done reports whether the walk is over, and take returns the key the walk is
+// at and moves it on. minivm's JIT and bytecode optimizer decline a function
+// that holds RESUME or CORO_VALUE, so user functions call these helpers
+// instead; minivm#380 adds RESUME-free iteration operations that remove the
+// calls.
+func (u *unit) iterHelper(it vmtypes.Type, take bool) *vmtypes.Function {
+	name, ret := "spry.iter.done."+it.String(), vmtypes.TypeI1()
+	if take {
+		name, ret = "spry.iter.take."+it.String(), vmtypes.TypeAny()
+	}
+	if fn, ok := u.helpers[name]; ok {
+		return fn
+	}
+	typ := &vmtypes.FunctionType{Params: []vmtypes.Type{it}, Returns: []vmtypes.Type{ret}}
+	fb := vmtypes.NewFunctionBuilder(typ)
+	fb.Emit(instr.LOCAL_GET, 0)
+	if take {
+		fb.Emit(instr.CORO_VALUE)
+		fb.Emit(instr.LOCAL_GET, 0)
+		fb.Emit(instr.REF_NULL)
+		fb.Emit(instr.RESUME)
+		fb.Emit(instr.DROP)
+	} else {
+		fb.Emit(instr.CORO_DONE)
+	}
+	fb.Emit(instr.RETURN)
+	built, err := fb.Build()
+	if err != nil {
+		panic(fmt.Errorf("%w: %s: %w", ErrGen, name, err))
+	}
+	fn := &vmtypes.Function{Name: name, Typ: typ, Code: built.Code, Locals: built.Locals}
+	u.helpers[name] = fn
+	return fn
+}
+
 func qualified(f *ssa.Function) string {
 	return f.Module.Name + "." + f.Name
 }
@@ -257,6 +294,8 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return vmtypes.NewArrayType(elem), nil
 		case ssa.KindTuple:
 			return tupleType(t)
+		case ssa.KindDict, ssa.KindSet:
+			return tableType(t)
 		}
 	}
 	return nil, fmt.Errorf("type %s is not supported yet", t)

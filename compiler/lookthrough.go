@@ -12,6 +12,7 @@ func (p *plan) lookThrough() {
 	total := map[*ssa.Instr]int{}
 	index := map[*ssa.Instr]int{} // uses as the index operand of a list or tuple
 	items := map[*ssa.Instr]int{} // uses as the sequence of an index by a constant
+	walks := map[*ssa.Instr]int{} // uses as what an iteration or list() reads
 	note := func(v ssa.Value, m map[*ssa.Instr]int) {
 		if d, ok := resolve(v).(*ssa.Instr); ok {
 			m[d]++
@@ -23,6 +24,9 @@ func (p *plan) lookThrough() {
 				note(a, total)
 				if (in.Op == ssa.OpIndex || in.Op == ssa.OpSetIndex) && i == 1 && arrayLike(staticType(in.Args[0])) {
 					note(a, index)
+				}
+				if i == 0 && (in.Op == ssa.OpIter || in.Op == ssa.OpCall && in.Callee != nil && in.Callee.Blocks == nil && in.Callee.Source == "list") {
+					note(a, walks)
 				}
 				if in.Op == ssa.OpIndex && i == 0 {
 					if _, ok := intConst(in.Args[1]); ok {
@@ -48,6 +52,12 @@ func (p *plan) lookThrough() {
 			case ssa.OpI322Int, ssa.OpI642Int:
 				if total[in] > 0 && total[in] == index[in] {
 					p.via[in] = resolve(in.Args[0])
+				}
+			case ssa.OpCall:
+				if _, ok := viewOf(in); ok && in.Callee.Blocks == nil && total[in] > 0 && total[in] == walks[in] {
+					if _, known := views[in.Callee.Source]; known {
+						p.views[in] = true
+					}
 				}
 			case ssa.OpUnpack:
 				if t := staticType(in.Args[0]); arrayLike(t) && total[in] > 0 && total[in] == items[in] {

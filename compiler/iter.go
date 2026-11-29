@@ -11,6 +11,10 @@ import (
 var sigChrFn = builtins.Signature{Params: []string{"i32"}, Result: "str"}
 
 func (l *lowerer) iter(in *ssa.Instr) {
+	if src, ok := viewOf(in.Args[0]); ok {
+		l.mapIter(in, src)
+		return
+	}
 	t := iterable(in)
 	if !iterOK(t) {
 		l.unsupported(in, "iteration over "+t.String())
@@ -43,6 +47,9 @@ func iterOK(t ssa.Type) bool {
 // slotType is the minivm type of the local that holds v.
 func slotType(v ssa.Value) vmtypes.Type {
 	if in, ok := v.(*ssa.Instr); ok && in.Op == ssa.OpIter {
+		if src, ok := viewOf(in.Args[0]); ok {
+			return iteratorType(src)
+		}
 		t := iterable(in)
 		switch {
 		case t.Kind == ssa.KindStr && !t.Nullable:
@@ -78,6 +85,10 @@ func (l *lowerer) next(in *ssa.Instr) {
 	if !ok || it.Op != ssa.OpIter {
 		l.unsupported(in, "next of "+staticType(in.Args[0]).String())
 	}
+	if src, ok := viewOf(it.Args[0]); ok {
+		l.mapNext(it, src)
+		return
+	}
 	pos, arr := l.p.idx[it], l.slotOf(it)
 	l.emit(instr.LOCAL_GET, uint64(pos))
 	l.emit(instr.I32_CONST, 1)
@@ -93,6 +104,10 @@ func (l *lowerer) current(in *ssa.Instr) {
 	it, ok := resolve(in.Args[0]).(*ssa.Instr)
 	if !ok || it.Op != ssa.OpIter {
 		l.unsupported(in, "current of "+staticType(in.Args[0]).String())
+	}
+	if src, ok := viewOf(it.Args[0]); ok {
+		l.mapCurrent(in, it, src)
+		return
 	}
 	l.emit(instr.LOCAL_GET, uint64(l.slotOf(it)))
 	l.emit(instr.LOCAL_GET, uint64(l.p.idx[it]))

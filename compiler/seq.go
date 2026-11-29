@@ -55,6 +55,8 @@ func (l *lowerer) index(in *ssa.Instr) {
 		l.push(c)
 		l.pushInt(in.Args[1])
 		l.hostCall("spry.str", "index", sigStrIndex)
+	case t.Kind == ssa.KindDict && isTable(t):
+		l.tableIndex(in, c, t)
 	case arrayLike(t):
 		ls := l.slotOf(c)
 		l.push(c)
@@ -85,6 +87,10 @@ func (l *lowerer) container(v ssa.Value) ssa.Value {
 
 func (l *lowerer) setIndex(in *ssa.Instr) {
 	t := staticType(in.Args[0])
+	if t.Kind == ssa.KindDict && isTable(t) {
+		l.tableSetIndex(in, t)
+		return
+	}
 	if !arrayLike(t) || t.Kind != ssa.KindList {
 		l.unsupported(in, "setindex of "+t.String())
 	}
@@ -117,6 +123,8 @@ func (l *lowerer) length(in *ssa.Instr) {
 	case t.Kind == ssa.KindStr && !t.Nullable:
 		l.push(in.Args[0])
 		l.hostCall("spry.str", "len", sigStrLen)
+	case isTable(t):
+		l.tableLen(in)
 	case arrayLike(t):
 		l.push(in.Args[0])
 		l.emit(instr.ARRAY_LEN)
@@ -260,6 +268,8 @@ func (l *lowerer) contains(in *ssa.Instr) {
 		l.push(in.Args[1])
 		l.push(in.Args[0])
 		l.hostCall("spry.str", "contains", sigStrIn)
+	case isTable(t):
+		l.tableContains(in, t)
 	case arrayLike(t):
 		l.push(in.Args[1])
 		l.push(in.Args[0])
@@ -341,6 +351,10 @@ func (l *lowerer) toSeq(in *ssa.Instr) {
 	}
 	a := in.Args[0]
 	t := staticType(a)
+	if src, ok := viewOf(a); ok && in.Callee.Source == "list" && src.view == viewKeys {
+		l.tableKeys(src)
+		return
+	}
 	switch {
 	case arrayLike(t):
 		l.push(a)

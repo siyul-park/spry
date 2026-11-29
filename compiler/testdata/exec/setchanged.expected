@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "setchanged.py", line 2, in <module>
+    for x in s:
+RuntimeError: Set changed size during iteration

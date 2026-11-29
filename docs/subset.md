@@ -107,6 +107,16 @@ foo.py:12:5: warning TYP200: <reason>: <message>
 
 Reasons are a closed set (docs/typing.md). An explicit `Any` annotation is an opt-out and is not reported. `-X spry.fallback=error` will upgrade these to errors and `warn` will print them; the option is pending and the default is silent but counted in `-X spry.dump=types`. Errors always use `error TYPnnn`, warnings `warning TYP200`.
 
+## Documented Divergences
+
+The backend (ADR 0013) differs from CPython in these places, which are not bugs:
+
+- `set` iterates and prints in insertion order, and `set.pop()` removes the first element, not CPython's hash order.
+- In a dict or set whose keys are `Any` or `int | float`, `1` and `1.0` are different keys (CPython: one key); `True` and `1` are one key, as in CPython, but the key is stored as the int, so iterating yields `1`, not `True`.
+- A float key `-0.0` is stored as `0.0` (`{-0.0: 1}` prints `{0.0: 1}`). A `nan` key is never found again, even through the same variable (CPython finds it by identity).
+- A dict or set that changes size during iteration raises `RuntimeError` at the next step as CPython does; a change that keeps the size (delete one key, add another) does not raise, and the walk may then show the new entry.
+- A `tuple` key (structural equality) is a `GEN` error until minivm#374 provides value-keyed maps.
+
 ## Related
 
 - docs/typing.md for inference and specialization limits

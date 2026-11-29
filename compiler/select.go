@@ -24,6 +24,7 @@ var (
 	sigNoneStr    = builtins.Signature{Result: "str"}
 	sigStrNone    = builtins.Signature{Params: []string{"str"}, Result: "none"}
 	sigStrStr     = builtins.Signature{Params: []string{"str"}, Result: "str"}
+	sigAnyStr     = builtins.Signature{Params: []string{"any"}, Result: "str"}
 	sigStrLen     = builtins.Signature{Params: []string{"str"}, Result: "int"}
 	f64Arith      = map[ssa.Op]instr.Opcode{ssa.OpAdd: instr.F64_ADD, ssa.OpSub: instr.F64_SUB, ssa.OpMul: instr.F64_MUL}
 	f64Compare    = map[ssa.Op]instr.Opcode{ssa.OpEq: instr.F64_EQ, ssa.OpNe: instr.F64_NE, ssa.OpLt: instr.F64_LT, ssa.OpLe: instr.F64_LE, ssa.OpGt: instr.F64_GT, ssa.OpGe: instr.F64_GE}
@@ -95,6 +96,10 @@ func (l *lowerer) value(in *ssa.Instr) {
 		}
 	case ssa.OpNewList, ssa.OpNewTuple:
 		l.newItems(in)
+	case ssa.OpNewDict, ssa.OpNewSet:
+		l.newTable(in)
+	case ssa.OpDelIndex:
+		l.delIndex(in)
 	case ssa.OpIndex:
 		l.index(in)
 	case ssa.OpSetIndex:
@@ -264,11 +269,14 @@ func (l *lowerer) toStr(v ssa.Value) {
 		l.hostCall("spry.bool", "str", sigBoolStr)
 	case ssa.KindNone:
 		l.hostCall("spry.none", "str", sigNoneStr)
-	case ssa.KindList, ssa.KindTuple:
+	case ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet:
 		if t := staticType(v); t.Nullable {
 			gen("%s: str() of %s is not supported yet", qualified(l.f), t)
 		}
 		l.reprContainer(v)
+	case ssa.KindAny:
+		l.push(v)
+		l.hostCall("spry.repr", "any", sigAnyStr)
 	default:
 		gen("%s: str() of %s is not supported yet", qualified(l.f), staticType(v))
 	}

@@ -167,11 +167,11 @@ func TestCompile(t *testing.T) {
 
 	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
-			{"dict", "x = {1: 2}\nprint(x[1])\n", "dict<int,int>"},
+			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
 			{"exception", "raise ValueError('x')\n", "not supported yet"},
 			{"closure", "def f(a):\n    def g():\n        return a\n    return g()\n\nprint(f(1))\n", "closures"},
 			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
-			{"iter loop", "for k in {1: 2}:\n    print(k)\n", "dict<int,int>"},
+			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
@@ -204,6 +204,30 @@ func TestCompile(t *testing.T) {
 		require.Contains(t, body, "i32.and")
 		require.Less(t, strings.Index(body, "i64.add_ovf_s"), strings.Index(body, "call"), "the host call is after the fast path")
 		require.Equal(t, 1, strings.Count(body, "call"), "one host call: the slow path")
+	})
+
+	t.Run("zero cost: a dict counting loop is map operations with host calls only on cold paths", func(t *testing.T) {
+		src := "def f(ws: list[str]) -> dict[str, int]:\n    d: dict[str, int] = {}\n    for w in ws:\n        if w in d:\n            d[w] += 1\n        else:\n            d[w] = 1\n    return d\n\nprint(len(f(['a'])))\n"
+		body := funcBody(listing(t, "m.py", src, 2), "__main__.f")
+
+		for _, op := range []string{"map.new", "map.lookup", "map.set"} {
+			require.Contains(t, body, op)
+		}
+		require.Equal(t, 2, strings.Count(body, "call"), "two host calls: the KeyError and the int add slow path")
+		require.NotContains(t, body, "map.iter")
+	})
+
+	t.Run("zero cost: a dict iteration keeps coroutine operations out of the user function", func(t *testing.T) {
+		src := "def f(d: dict[str, int], s: set[int]) -> int:\n    n = 0\n    for k in d:\n        n += len(d)\n    for k, v in d.items():\n        n += v\n    for x in s:\n        n += x\n    return n\n\nprint(f({'a': 1}, {1}))\n"
+		out := listing(t, "m.py", src, 2)
+		body := funcBody(out, "__main__.f")
+
+		for _, op := range []string{"map.iter", "map.len"} {
+			require.Contains(t, body, op)
+		}
+		for _, op := range []string{"resume", "coro.value", "coro.done"} {
+			require.NotContains(t, body, op, "minivm's JIT and optimizer decline a function with it")
+		}
 	})
 
 	t.Run("zero cost: a constant operand needs one type test", func(t *testing.T) {

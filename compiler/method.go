@@ -83,6 +83,9 @@ func strm(name string, sig builtins.Signature, use ...int) hostMethod {
 
 // method lowers the call of an extern that has a host function.
 func (l *lowerer) method(in *ssa.Instr) {
+	if l.tableMethod(in) {
+		return
+	}
 	m, ok := methods[in.Callee.Source]
 	if !ok {
 		l.unsupported(in, "builtin "+in.Callee.Name)

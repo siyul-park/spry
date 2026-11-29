@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "seterr.py", line 2, in <module>
+    s.remove(2)
+KeyError: 2

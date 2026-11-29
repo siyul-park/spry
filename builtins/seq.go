@@ -495,6 +495,12 @@ func valuesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 		sb, ok := vb.(types.String)
 		return ok && sa == sb, nil
 	}
+	if _, ok := va.(*types.Map); ok {
+		if _, ok := vb.(*types.Map); !ok {
+			return false, nil
+		}
+		return tablesEqual(vm, a, b)
+	}
 	wa, oka := wordsOf(va)
 	wb, okb := wordsOf(vb)
 	if !oka || !okb || wa.n != wb.n {

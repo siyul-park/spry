@@ -22,6 +22,7 @@ type plan struct {
 
 	via     map[*ssa.Instr]ssa.Value  // int conversions only used as container indices → the narrowed value
 	virtual map[*ssa.Instr]bool       // unpack whose items are read straight from the sequence
+	views   map[*ssa.Instr]bool       // dict.keys, values and items calls that only an iteration or list() reads
 	cursor  map[*ssa.Instr]*ssa.Param // iter → the i32 position it advances
 	idx     map[*ssa.Instr]int        // iter → the slot of that position
 }
@@ -45,10 +46,16 @@ var readsOnce = map[ssa.Op]bool{
 	ssa.OpStoreGlobal: true, ssa.OpRet: true, ssa.OpBr: true, ssa.OpJump: true,
 }
 
+// foldedArg maps the Source of the externs whose tuple of variadic arguments
+// is lowered from its items to the position of that tuple.
+var foldedArg = map[string]int{
+	"print": 0, "set.union": 1, "set.intersection": 1, "set.difference": 1, "set.update": 1,
+}
+
 func schedule(f *ssa.Function) *plan {
 	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
 		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{},
-		via: map[*ssa.Instr]ssa.Value{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
+		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
 	p.fold()
 	p.lookThrough()
 	for _, b := range f.Blocks {
@@ -95,10 +102,14 @@ func (p *plan) fold() {
 	}
 	for _, b := range p.f.Blocks {
 		for _, in := range b.Instrs {
-			if in.Op != ssa.OpCall || in.Callee == nil || in.Callee.Blocks != nil || in.Callee.Source != "print" || len(in.Args) == 0 {
+			if in.Op != ssa.OpCall || in.Callee == nil || in.Callee.Blocks != nil || len(in.Args) == 0 {
 				continue
 			}
-			if t, ok := resolve(in.Args[0]).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple && count[t] == 1 {
+			at, ok := foldedArg[in.Callee.Source]
+			if !ok || at >= len(in.Args) {
+				continue
+			}
+			if t, ok := resolve(in.Args[at]).(*ssa.Instr); ok && t.Op == ssa.OpNewTuple && count[t] == 1 {
 				p.folded[t] = in
 			}
 		}
@@ -308,7 +319,7 @@ func (p *plan) inputs(in *ssa.Instr) []ssa.Value {
 	var out []ssa.Value
 	for i, a := range in.Args {
 		a = resolve(a)
-		if t, ok := a.(*ssa.Instr); ok && i == 0 && p.folded[t] == in {
+		if t, ok := a.(*ssa.Instr); ok && p.folded[t] == in {
 			for _, e := range t.Args {
 				out = append(out, resolve(e))
 			}
@@ -326,6 +337,9 @@ func (p *plan) inputs(in *ssa.Instr) []ssa.Value {
 			out = append(out, resolve(a))
 		}
 	}
+	if t, ok := tableOfWalk(in); ok {
+		out = append(out, t)
+	}
 	return out
 }
 
@@ -341,6 +355,9 @@ func (p *plan) operand(a ssa.Value, i int, in *ssa.Instr) ssa.Value {
 		return v
 	}
 	if p.virtual[t] && i == 0 && in.Op == ssa.OpIndex {
+		return resolve(t.Args[0])
+	}
+	if p.views[t] && i == 0 {
 		return resolve(t.Args[0])
 	}
 	return a
@@ -372,5 +389,5 @@ func (p *plan) stored(v ssa.Value) bool {
 func (p *plan) elided(in *ssa.Instr) bool {
 	_, folded := p.folded[in]
 	_, via := p.via[in]
-	return in.Op == ssa.OpBox || folded || via
+	return in.Op == ssa.OpBox || folded || via || p.views[in]
 }

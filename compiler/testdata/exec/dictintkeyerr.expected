@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "dictintkeyerr.py", line 2, in <module>
+    x = d[2]
+KeyError: 2

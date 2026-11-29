@@ -1,0 +1,4 @@
+3 bool str big2 True True False
+2 2 2
+{True: 6, False: 2}
+exit: 0

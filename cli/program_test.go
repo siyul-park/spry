@@ -138,7 +138,7 @@ func TestExecute(t *testing.T) {
 		require.True(t, strings.HasSuffix(stderr.String(), "ZeroDivisionError: division by zero\n"))
 	})
 	t.Run("an unsupported construct is a GEN diagnostic", func(t *testing.T) {
-		code, stdout, stderr := exec(t, "", "-c", "x = {1: 2}")
+		code, stdout, stderr := exec(t, "", "-c", "x = {(1, 2): 3}")
 		require.Equal(t, cli.ExitFailure, code)
 		require.Empty(t, stdout)
 		require.True(t, strings.HasPrefix(stderr, "<string>: error GEN: "), stderr)

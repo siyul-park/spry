@@ -1,0 +1,5 @@
+exit: 1
+Traceback (most recent call last):
+  File "dictchanged.py", line 2, in <module>
+    for k in d:
+RuntimeError: dictionary changed size during iteration

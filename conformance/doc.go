@@ -7,5 +7,7 @@
 //	# spry-divergence: <reason>
 //
 // Input: a directory tree and an interpreter command. Output: per-case
-// pass/fail results. Allowed spry imports: internal/cpython (test tooling only).
+// pass/fail results and a per-category summary (cmd/status). Allowed spry
+// imports: cli (RunSpry runs a case in process) and internal/cpython (test
+// tooling only).
 package conformance

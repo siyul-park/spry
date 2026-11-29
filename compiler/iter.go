@@ -11,8 +11,11 @@ import (
 var sigChrFn = builtins.Signature{Params: []string{"i32"}, Result: "str"}
 
 func (l *lowerer) iter(in *ssa.Instr) {
-	if src, ok := viewOf(in.Args[0]); ok {
-		l.mapIter(in, src)
+	if _, ok := viewOf(in.Args[0]); ok {
+		if l.p.handle[in] {
+			l.unsupported(in, "an iterator over a dict view that leaves the function")
+		}
+		l.mapIter(in, viewSrc(in))
 		return
 	}
 	t := iterable(in)
@@ -38,6 +41,14 @@ func (l *lowerer) iter(in *ssa.Instr) {
 	default:
 		l.push(in.Args[0])
 	}
+	if l.p.handle[in] {
+		l.callConst(l.u.iterWrapper(walkType(in), iterable(in).Kind == ssa.KindStr))
+	}
+}
+
+func viewSrc(in *ssa.Instr) tableSrc {
+	src, _ := viewOf(in.Args[0])
+	return src
 }
 
 func iterOK(t ssa.Type) bool {
@@ -50,18 +61,25 @@ func slotType(v ssa.Value) vmtypes.Type {
 		if src, ok := viewOf(in.Args[0]); ok {
 			return iteratorType(src)
 		}
-		t := iterable(in)
-		switch {
-		case t.Kind == ssa.KindStr && !t.Nullable:
-			return vmtypes.NewArrayType(vmtypes.TypeI32())
-		case arrayLike(t):
-			return mustVMType(t)
-		case uniform(t):
-			return mustVMType(ssa.Type{Kind: ssa.KindList, Elems: t.Elems[:1]})
-		}
-		gen("iter over %s is not supported yet", t)
+		return walkType(in)
 	}
 	return mustVMType(ssa.TypeOf(v))
+}
+
+// walkType is the type of the array an iteration over a list, a tuple or a
+// str walks.
+func walkType(in *ssa.Instr) vmtypes.Type {
+	t := iterable(in)
+	switch {
+	case t.Kind == ssa.KindStr && !t.Nullable:
+		return vmtypes.NewArrayType(vmtypes.TypeI32())
+	case arrayLike(t):
+		return mustVMType(t)
+	case uniform(t):
+		return mustVMType(ssa.Type{Kind: ssa.KindList, Elems: t.Elems[:1]})
+	}
+	gen("iter over %s is not supported yet", t)
+	return nil
 }
 
 // uniform reports whether t is a fixed tuple whose items all have one type,
@@ -82,6 +100,12 @@ func uniform(t ssa.Type) bool {
 // again each time as Python does for a list that grows.
 func (l *lowerer) next(in *ssa.Instr) {
 	it, ok := resolve(in.Args[0]).(*ssa.Instr)
+	if l.isHandle(in.Args[0]) {
+		l.push(in.Args[0])
+		l.emit(instr.REF_NULL)
+		l.callConst(l.u.genResume())
+		return
+	}
 	if !ok || it.Op != ssa.OpIter {
 		l.unsupported(in, "next of "+staticType(in.Args[0]).String())
 	}
@@ -101,6 +125,10 @@ func (l *lowerer) next(in *ssa.Instr) {
 
 // current reads the item at the position.
 func (l *lowerer) current(in *ssa.Instr) {
+	if staticType(in.Args[0]).Kind == ssa.KindGen || l.isHandle(in.Args[0]) {
+		l.genCurrent(in)
+		return
+	}
 	it, ok := resolve(in.Args[0]).(*ssa.Instr)
 	if !ok || it.Op != ssa.OpIter {
 		l.unsupported(in, "current of "+staticType(in.Args[0]).String())
@@ -126,4 +154,14 @@ func (l *lowerer) current(in *ssa.Instr) {
 // iterable is the type of what an iter instruction walks.
 func iterable(in *ssa.Instr) ssa.Type {
 	return staticType(in.Args[0])
+}
+
+// isHandle reports whether the iterator v is a coroutine handle: an iterator
+// that leaves the function that made it, or that a call or a parameter gave.
+func (l *lowerer) isHandle(v ssa.Value) bool {
+	if staticType(v).Kind != ssa.KindIter {
+		return false
+	}
+	it, ok := resolve(v).(*ssa.Instr)
+	return !ok || it.Op != ssa.OpIter || l.p.handle[it]
 }

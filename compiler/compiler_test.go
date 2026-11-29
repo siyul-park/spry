@@ -302,7 +302,7 @@ func TestCompile(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
 			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
 			{"exception", "raise ValueError('x')\n", "not supported yet"},
-			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
+			{"generator passed to a host function", "def g():\n    yield 1\n\nprint(any(x > 0 for x in g()))\n", "host function cannot resume"},
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
 			{"repr of a list of instances", "class C:\n    pass\n\nprint([C()])\n", "__repr__"},
@@ -539,6 +539,49 @@ func TestCompileClosures(t *testing.T) {
 			require.Empty(t, stderr)
 			require.Zero(t, code)
 		}
+	})
+}
+
+func TestCompileGenerators(t *testing.T) {
+	src := readFile(t, "generators.py")
+
+	t.Run("a generator function is a coroutine function that starts suspended", func(t *testing.T) {
+		count := funcBody(listing(t, "generators.py", src, 2), "__main__.count")
+
+		require.Regexp(t, `^\d+:\tref\.null\n\d+:\tyield\n\d+:\tdrop\n`, count, "the lazy start: the call runs no source")
+		require.Equal(t, 2, strings.Count(count, "\tyield\n"), "the start and the source yield")
+		require.Contains(t, count, "return")
+	})
+
+	t.Run("zero cost: user functions never hold a coroutine operation, only the shared helpers", func(t *testing.T) {
+		for _, level := range []int{0, 2} {
+			out := listing(t, "generators.py", src, level)
+			for _, fn := range []string{"__main__.total", "__main__.first", "__main__.squares"} {
+				body := funcBody(out, fn)
+				require.NotEmpty(t, body, fn)
+				for _, op := range []string{"resume", "coro.value", "coro.done", "yield"} {
+					require.NotContains(t, body, op, "%s at O%d: minivm's JIT and optimizer decline a function with it", fn, level)
+				}
+			}
+			resume, value := funcBody(out, "spry.gen.resume"), funcBody(out, "spry.gen.value")
+			require.Contains(t, resume, "coro.done")
+			require.Contains(t, resume, "resume")
+			require.Contains(t, value, "coro.value")
+		}
+	})
+
+	t.Run("a consumer loop is a call of the resume helper with None and a call of the value helper", func(t *testing.T) {
+		body := funcBody(listing(t, "generators.py", src, 2), "__main__.total")
+
+		require.Equal(t, 4, strings.Count(body, "\tcall\n"), "makegen, resume, value and the slow path of the add")
+		require.Contains(t, body, "ref.null")
+	})
+
+	t.Run("the helpers are shared by every generator of the program", func(t *testing.T) {
+		out := listing(t, "generators.py", src, 2)
+
+		require.Equal(t, 1, strings.Count(out, `name "spry.gen.resume"`))
+		require.Equal(t, 1, strings.Count(out, `name "spry.gen.value"`))
 	})
 }
 

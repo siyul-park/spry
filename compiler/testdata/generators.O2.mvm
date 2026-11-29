@@ -1,0 +1,448 @@
+; func __main__.<module>
+.code
+; generators.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0214
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; generators.py:27
+0035:	i64.const 0x0000000000000005
+0044:	const.get 0x0002
+0047:	call
+0048:	local.set 0x01
+0050:	i64.const 0x0000000000000003
+0059:	const.get 0x0003
+0062:	call
+0063:	local.set 0x02
+0065:	i64.const 0x0000000000000000
+0074:	const.get 0x0003
+0077:	call
+0078:	local.set 0x03
+0080:	local.get 0x01
+0082:	const.get 0x0004
+0085:	call
+0086:	const.get 0x0005
+0089:	string.concat
+0090:	local.get 0x02
+0092:	const.get 0x0004
+0095:	call
+0096:	string.concat
+0097:	const.get 0x0005
+0100:	string.concat
+0101:	local.get 0x03
+0103:	const.get 0x0004
+0106:	call
+0107:	string.concat
+0108:	const.get 0x0006
+0111:	string.concat
+0112:	const.get 0x0007
+0115:	call
+; generators.py:28
+0116:	i64.const 0x0000000000000001
+0125:	i64.const 0x0000000000000002
+0134:	i64.const 0x0000000000000003
+0143:	i32.const 0x00000003
+0148:	array.new 0x0000
+0151:	local.set 0x04
+0153:	local.get 0x04
+0155:	const.get 0x0008
+0158:	call
+0159:	local.set 0x03
+L0161:
+0161:	local.get 0x03
+0163:	ref.null
+0164:	const.get 0x0009
+0167:	call
+0168:	local.set 0x00
+0170:	local.get 0x00
+0172:	i32.eqz
+0173:	br_if L0211
+0176:	local.get 0x03
+0178:	const.get 0x000A
+0181:	call
+0182:	local.set 0x02
+0184:	local.get 0x02
+0186:	global.set 0x0003
+; generators.py:29
+0189:	global.get 0x0003
+0192:	local.set 0x02
+0194:	local.get 0x02
+0196:	const.get 0x0004
+0199:	call
+0200:	const.get 0x0006
+0203:	string.concat
+0204:	const.get 0x0007
+0207:	call
+0208:	br L0161
+L0211:
+0211:	br L0214
+L0214:
+0214:	nop
+.locals
+0000:	i1
+0001:	any
+0002:	any
+0003:	any
+0004:	[]any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	any
+.constants
+0000:	string "__main__"
+0001:	string "generators.py"
+0002:	func(any) any
+	name "__main__.total"
+	position ip=0 source=33
+	position ip=8 source=34
+	position ip=19 source=35
+	position ip=28 source=36
+	position ip=34 source=37
+	position ip=42 source=38
+	position ip=73 source=39
+	position ip=80 source=41
+	position ip=83 source=38
+	any
+	any
+	i1
+	any
+	; generators.py:14
+	0000:	local.get 0x00
+	0002:	const.get 0x000C
+	0005:	call
+	0006:	local.set 0x01
+	0008:	i64.const 0x0000000000000000
+	0017:	local.set 0x02
+	L0019:
+	0019:	local.get 0x01
+	0021:	ref.null
+	0022:	const.get 0x0009
+	0025:	call
+	0026:	local.set 0x03
+	0028:	local.get 0x03
+	0030:	i32.eqz
+	0031:	br_if L0080
+	0034:	local.get 0x01
+	0036:	const.get 0x000A
+	0039:	call
+	0040:	local.set 0x04
+	; generators.py:15
+	0042:	local.get 0x02
+	0044:	ref.test 0x0001
+	0047:	local.get 0x04
+	0049:	ref.test 0x0001
+	0052:	i32.and
+	0053:	i32.eqz
+	0054:	br_if L0084
+	0057:	local.get 0x02
+	0059:	ref.cast 0x0001
+	0062:	local.get 0x04
+	0064:	ref.cast 0x0001
+	0067:	i64.add_ovf_s
+	0068:	br_if L0083
+	L0071:
+	0071:	local.set 0x04
+	0073:	local.get 0x04
+	0075:	local.set 0x02
+	0077:	br L0019
+	; generators.py:16
+	L0080:
+	0080:	local.get 0x02
+	0082:	return
+	; generators.py:15
+	L0083:
+	0083:	drop
+	L0084:
+	0084:	local.get 0x02
+	0086:	local.get 0x04
+	0088:	const.get 0x000D
+	0091:	call
+	0092:	br L0071
+0003:	func(any) any
+	name "__main__.first"
+	position ip=0 source=45
+	position ip=8 source=46
+	position ip=15 source=47
+	position ip=22 source=50
+	position ip=29 source=51
+	position ip=35 source=48
+	position ip=43 source=53
+	any
+	i1
+	i32
+	; generators.py:24
+	0000:	local.get 0x00
+	0002:	const.get 0x000C
+	0005:	call
+	0006:	local.tee 0x01
+	0008:	ref.null
+	0009:	const.get 0x0009
+	0012:	call
+	0013:	local.tee 0x02
+	0015:	const.get 0x0011
+	0018:	i32.ne
+	0019:	br_if L0035
+	0022:	i32.const 0xFFFFFFFF
+	0027:	local.tee 0x03
+	; generators.py:0
+	0029:	i32.to_i64_s
+	0030:	local.set 0x01
+	0032:	br L0043
+	; generators.py:24
+	L0035:
+	0035:	local.get 0x01
+	0037:	const.get 0x000A
+	0040:	call
+	0041:	local.set 0x01
+	L0043:
+	0043:	local.get 0x01
+	0045:	return
+0004:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0005:	string " "
+0006:	string "\n"
+0007:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0008:	func([]any) any
+	name "__main__.squares"
+	position ip=0 source=42
+	position ip=8 source=43
+	position ip=16 source=44
+	any
+	; generators.py:20
+	0000:	local.get 0x00
+	0002:	const.get 0x000E
+	0005:	call
+	0006:	local.tee 0x01
+	0008:	local.get 0x00
+	0010:	const.get 0x000F
+	0013:	call
+	0014:	local.tee 0x01
+	0016:	return
+0009:	func(any, any) i1
+	name "spry.gen.resume"
+	0000:	local.get 0x00
+	0002:	coro.done
+	0003:	br_if L0014
+	0006:	local.get 0x00
+	0008:	local.get 0x01
+	0010:	resume
+	0011:	coro.done
+	0012:	i32.eqz
+	0013:	return
+	L0014:
+	0014:	i32.const 0x00000001
+	0019:	i32.eqz
+	0020:	return
+0010:	func(any) any
+	name "spry.gen.value"
+	0000:	local.get 0x00
+	0002:	coro.value
+	0003:	return
+0011:	func(any) any
+	name "spry.int.clamp62"
+	0000:	unreachable
+0012:	func(any) any
+	name "__main__.count"
+	position ip=0 source=23
+	position ip=75 source=24
+	position ip=86 source=26
+	position ip=91 source=25
+	position ip=95 source=27
+	position ip=99 source=28
+	position ip=103 source=30
+	position ip=115 source=29
+	position ip=120 source=32
+	position ip=123 source=23
+	i64
+	i64
+	any
+	i64
+	; generators.py:0
+	0000:	ref.null
+	0001:	yield
+	0002:	drop
+	0003:	local.get 0x00
+	0005:	ref.test 0x0001
+	0008:	i32.eqz
+	0009:	br_if L0123
+	0012:	local.get 0x00
+	0014:	ref.cast 0x0001
+	0017:	local.set 0x04
+	0019:	i64.const 0x4000000000000000
+	0028:	local.get 0x04
+	0030:	local.get 0x04
+	0032:	i64.const 0x4000000000000000
+	0041:	i64.gt_s
+	0042:	select
+	0043:	local.set 0x04
+	0045:	i64.const 0xC000000000000000
+	0054:	local.get 0x04
+	0056:	local.get 0x04
+	0058:	i64.const 0xC000000000000000
+	0067:	i64.lt_s
+	0068:	select
+	0069:	local.set 0x04
+	0071:	local.get 0x04
+	L0073:
+	0073:	local.set 0x01
+	; generators.py:6
+	0075:	i64.const 0x0000000000000000
+	0084:	local.set 0x02
+	L0086:
+	0086:	local.get 0x02
+	0088:	local.get 0x01
+	0090:	i64.lt_s
+	0091:	i32.eqz
+	0092:	br_if L0120
+	; generators.py:0
+	0095:	local.get 0x02
+	0097:	local.set 0x03
+	; generators.py:7
+	0099:	local.get 0x03
+	0101:	yield
+	0102:	drop
+	; generators.py:8
+	0103:	local.get 0x02
+	0105:	i64.const 0x0000000000000001
+	0114:	i64.add
+	0115:	local.set 0x02
+	0117:	br L0086
+	; generators.py:9
+	L0120:
+	0120:	local.get 0x00
+	0122:	return
+	; generators.py:0
+	L0123:
+	0123:	local.get 0x00
+	0125:	const.get 0x000B
+	0128:	call
+	0129:	ref.cast 0x0001
+	0132:	br L0073
+0013:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0014:	func([]any) any
+	name "spry.iter.array.[]any"
+	i32
+	0000:	ref.null
+	0001:	yield
+	0002:	drop
+	L0003:
+	0003:	local.get 0x01
+	0005:	local.get 0x00
+	0007:	array.len
+	0008:	i32.lt_s
+	0009:	i32.eqz
+	0010:	br_if L0033
+	0013:	local.get 0x00
+	0015:	local.get 0x01
+	0017:	array.get
+	0018:	yield
+	0019:	drop
+	0020:	local.get 0x01
+	0022:	i32.const 0x00000001
+	0027:	i32.add
+	0028:	local.set 0x01
+	0030:	br L0003
+	L0033:
+	0033:	ref.null
+	0034:	return
+0015:	func(any, []any) any
+	name "__main__.squares.<genexpr>"
+	position ip=0 source=54
+	position ip=3 source=56
+	position ip=10 source=55
+	position ip=14 source=57
+	position ip=22 source=58
+	position ip=53 source=59
+	position ip=57 source=60
+	position ip=60 source=61
+	position ip=62 source=58
+	any
+	; generators.py:20
+	0000:	ref.null
+	0001:	yield
+	0002:	drop
+	L0003:
+	0003:	local.get 0x00
+	0005:	ref.null
+	0006:	const.get 0x0009
+	0009:	call
+	0010:	i32.eqz
+	0011:	br_if L0060
+	0014:	local.get 0x00
+	0016:	const.get 0x000A
+	0019:	call
+	0020:	local.set 0x02
+	0022:	local.get 0x02
+	0024:	ref.test 0x0001
+	0027:	local.get 0x02
+	0029:	ref.test 0x0001
+	0032:	i32.and
+	0033:	i32.eqz
+	0034:	br_if L0063
+	0037:	local.get 0x02
+	0039:	ref.cast 0x0001
+	0042:	local.get 0x02
+	0044:	ref.cast 0x0001
+	0047:	i64.mul_ovf_s
+	0048:	br_if L0062
+	L0051:
+	0051:	local.set 0x02
+	0053:	local.get 0x02
+	0055:	yield
+	0056:	drop
+	0057:	br L0003
+	L0060:
+	0060:	ref.null
+	0061:	return
+	L0062:
+	0062:	drop
+	L0063:
+	0063:	local.get 0x02
+	0065:	local.get 0x02
+	0067:	const.get 0x0010
+	0070:	call
+	0071:	br L0051
+0016:	func(any, any) any
+	name "spry.int.mul"
+	0000:	unreachable
+0017:	i1 false
+.types
+0000:	[]any
+0001:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=50 source=8
+0008:	ip=65 source=9
+0009:	ip=80 source=10
+0010:	ip=116 source=11
+0011:	ip=153 source=12
+0012:	ip=161 source=14
+0013:	ip=170 source=15
+0014:	ip=176 source=16
+0015:	ip=184 source=17
+0016:	ip=189 source=18
+0017:	ip=194 source=19
+0018:	ip=208 source=20
+0019:	ip=211 source=22

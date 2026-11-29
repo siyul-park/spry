@@ -30,7 +30,7 @@ func (l *lowerer) raise(in *ssa.Instr) bool {
 }
 
 // rawRaise reports the class and message that the raise in raises, when it
-// raises the NameError of a free variable built in place.
+// raises the NameError of a free variable or the StopIteration of next() built in place.
 func rawRaise(in *ssa.Instr) (class, msg string, ok bool) {
 	if in.Op != ssa.OpRaise || in.Except != nil || len(in.Args) != 1 {
 		return "", "", false
@@ -53,7 +53,11 @@ func rawRaise(in *ssa.Instr) (class, msg string, ok bool) {
 		}
 		msg = string(s)
 	}
-	if call.Callee.Source != "NameError" || !strings.HasPrefix(msg, "cannot access free variable") {
+	switch {
+	case call.Callee.Source == "NameError" && strings.HasPrefix(msg, "cannot access free variable"):
+	case call.Callee.Source == "StopIteration" && len(call.Args) == 0:
+		// next() of a generator that has no item left.
+	default:
 		return "", "", false
 	}
 	return call.Callee.Source, msg, true

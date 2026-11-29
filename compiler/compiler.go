@@ -130,9 +130,6 @@ func (u *unit) compile(p *ssa.Program) (err error) {
 	}
 	for _, f := range order {
 		{
-			if f.Generator {
-				gen("function %s: generators are not supported yet", qualified(f))
-			}
 			fn := &function{f: f, index: len(u.funcs), shell: &vmtypes.Function{Name: qualified(f)}}
 			typ, err := signatureOf(f)
 			if err != nil {
@@ -216,31 +213,40 @@ func (u *unit) importOf(module, name string, sig builtins.Signature) *vmtypes.Fu
 
 // iterHelper returns the function that reads the minivm iterator of type it:
 // done reports whether the walk is over, and take returns the key the walk is
-// at and moves it on. minivm's JIT and bytecode optimizer decline a function
-// that holds RESUME or CORO_VALUE, so user functions call these helpers
-// instead; minivm#380 adds RESUME-free iteration operations that remove the
-// calls.
+// at and moves it on.
 func (u *unit) iterHelper(it vmtypes.Type, take bool) *vmtypes.Function {
 	name, ret := "spry.iter.done."+it.String(), vmtypes.TypeI1()
 	if take {
 		name, ret = "spry.iter.take."+it.String(), vmtypes.TypeAny()
 	}
+	typ := &vmtypes.FunctionType{Params: []vmtypes.Type{it}, Returns: []vmtypes.Type{ret}}
+	return u.helper(name, typ, func(fb *vmtypes.FunctionBuilder) {
+		fb.Emit(instr.LOCAL_GET, 0)
+		if take {
+			fb.Emit(instr.CORO_VALUE)
+			fb.Emit(instr.LOCAL_GET, 0)
+			fb.Emit(instr.REF_NULL)
+			fb.Emit(instr.RESUME)
+			fb.Emit(instr.DROP)
+		} else {
+			fb.Emit(instr.CORO_DONE)
+		}
+		fb.Emit(instr.RETURN)
+	})
+}
+
+// helper returns the shared function called name, building it with body the
+// first time. minivm's JIT and bytecode optimizer decline a function that
+// holds YIELD, RESUME or CORO_VALUE, so user functions reach every coroutine
+// operation through helpers like these, which are the only functions that
+// hold one; minivm#380 adds RESUME-free iteration operations that remove the
+// calls.
+func (u *unit) helper(name string, typ *vmtypes.FunctionType, body func(fb *vmtypes.FunctionBuilder)) *vmtypes.Function {
 	if fn, ok := u.helpers[name]; ok {
 		return fn
 	}
-	typ := &vmtypes.FunctionType{Params: []vmtypes.Type{it}, Returns: []vmtypes.Type{ret}}
 	fb := vmtypes.NewFunctionBuilder(typ)
-	fb.Emit(instr.LOCAL_GET, 0)
-	if take {
-		fb.Emit(instr.CORO_VALUE)
-		fb.Emit(instr.LOCAL_GET, 0)
-		fb.Emit(instr.REF_NULL)
-		fb.Emit(instr.RESUME)
-		fb.Emit(instr.DROP)
-	} else {
-		fb.Emit(instr.CORO_DONE)
-	}
-	fb.Emit(instr.RETURN)
+	body(fb)
 	built, err := fb.Build()
 	if err != nil {
 		panic(fmt.Errorf("%w: %s: %w", ErrGen, name, err))
@@ -263,7 +269,10 @@ func signatureOf(f *ssa.Function) (*vmtypes.FunctionType, error) {
 		}
 		typ.Params = append(typ.Params, t)
 	}
-	if hasValue(f.Result) {
+	if f.Generator {
+		// Calling a coroutine function returns its handle, whatever it returns.
+		typ.Returns = []vmtypes.Type{vmtypes.TypeAny()}
+	} else if hasValue(f.Result) {
 		t, err := vmType(f.Result)
 		if err != nil {
 			return nil, err
@@ -320,6 +329,8 @@ func vmType(t ssa.Type) (vmtypes.Type, error) {
 			return funcType(t)
 		case ssa.KindCell:
 			return cellType(t.Elems[0])
+		case ssa.KindGen, ssa.KindIter:
+			return vmtypes.TypeAny(), nil // the handle of a coroutine
 		}
 	}
 	return nil, fmt.Errorf("type %s is not supported yet", t)

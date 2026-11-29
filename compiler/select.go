@@ -121,8 +121,12 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.next(in)
 	case ssa.OpCurrent:
 		l.current(in)
-	case ssa.OpCall:
+	case ssa.OpCall, ssa.OpMakeGen:
 		l.call(in)
+	case ssa.OpYield:
+		l.yield(in)
+	case ssa.OpResume:
+		l.resume(in)
 	case ssa.OpMakeClosure:
 		l.makeClosure(in)
 	case ssa.OpCallClosure:

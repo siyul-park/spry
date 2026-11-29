@@ -91,6 +91,9 @@ func (l *lowerer) lower() {
 		l.labels[i] = l.fb.Label()
 	}
 	l.slow = slowBlocks(f)
+	if f.Generator {
+		l.genPrologue()
+	}
 	for bi, b := range f.Blocks {
 		l.fb.Bind(l.labels[bi])
 		l.starts[bi] = len(l.srcs)
@@ -184,6 +187,10 @@ func (l *lowerer) stmt(in *ssa.Instr, bi int) {
 	l.begin(in)
 	switch in.Op {
 	case ssa.OpRet:
+		if l.f.Generator {
+			l.genReturn(in)
+			return
+		}
 		if len(in.Args) == 1 {
 			l.push(in.Args[0])
 		}

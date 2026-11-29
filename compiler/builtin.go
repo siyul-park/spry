@@ -20,6 +20,11 @@ func (l *lowerer) extern(in *ssa.Instr) {
 	if callee.Module.Name != "builtins" {
 		l.unsupported(in, "call of "+qualified(callee))
 	}
+	for _, a := range in.Args {
+		if k := staticType(a).Kind; k == ssa.KindGen || k == ssa.KindIter {
+			l.unsupported(in, "a generator or iterator passed to "+callee.Name+": a host function cannot resume a coroutine")
+		}
+	}
 	switch callee.Source {
 	case "print":
 		l.print(in)
@@ -35,6 +40,8 @@ func (l *lowerer) extern(in *ssa.Instr) {
 		l.abs(in)
 	case "list", "tuple":
 		l.toSeq(in)
+	case "range":
+		l.rangeIter(in)
 	default:
 		l.method(in)
 	}

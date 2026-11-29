@@ -26,6 +26,7 @@ type plan struct {
 	views   map[*ssa.Instr]bool       // dict.keys, values and items calls that only an iteration or list() reads
 	cursor  map[*ssa.Instr]*ssa.Param // iter → the i32 position it advances
 	idx     map[*ssa.Instr]int        // iter → the slot of that position
+	handle  map[*ssa.Instr]bool       // iter that is read outside next and current: a coroutine handle, not a pair of locals
 }
 
 // sinkable ops cannot raise and have no side effects, so emitting them at the
@@ -57,7 +58,7 @@ var foldedArg = map[string]int{
 func schedule(f *ssa.Function) *plan {
 	p := &plan{f: f, folded: map[*ssa.Instr]*ssa.Instr{}, sunk: map[*ssa.Instr]bool{},
 		uses: map[ssa.Value]int{}, user: map[ssa.Value]*ssa.Instr{}, slots: map[ssa.Value]int{},
-		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, raised: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}}
+		via: map[*ssa.Instr]ssa.Value{}, views: map[*ssa.Instr]bool{}, raised: map[*ssa.Instr]bool{}, virtual: map[*ssa.Instr]bool{}, cursor: map[*ssa.Instr]*ssa.Param{}, idx: map[*ssa.Instr]int{}, handle: map[*ssa.Instr]bool{}}
 	p.fold()
 	p.rawRaises()
 	p.lookThrough()
@@ -66,9 +67,12 @@ func schedule(f *ssa.Function) *plan {
 			if p.elided(in) {
 				continue
 			}
-			for _, v := range p.inputs(in) {
+			for i, v := range p.inputs(in) {
 				p.uses[v]++
 				p.user[v] = in
+				if it, ok := v.(*ssa.Instr); ok && it.Op == ssa.OpIter && !(i == 0 && (in.Op == ssa.OpNext || in.Op == ssa.OpCurrent)) {
+					p.handle[it] = true
+				}
 			}
 		}
 	}
@@ -277,7 +281,7 @@ func (p *plan) allocate() {
 		}
 	}
 	for _, s := range slices.Clone(spans) {
-		if in, ok := s.v.(*ssa.Instr); ok && in.Op == ssa.OpIter && s.hi >= 0 {
+		if in, ok := s.v.(*ssa.Instr); ok && in.Op == ssa.OpIter && s.hi >= 0 && !p.handle[in] {
 			d := &ssa.Param{Typ: ssa.Type{Kind: ssa.KindI32}}
 			p.cursor[in] = d
 			spans = append(spans, &span{v: d, lo: s.lo, hi: s.hi})
@@ -305,7 +309,7 @@ func (p *plan) allocate() {
 			}
 		}
 		active = rest
-		t := slotType(s.v)
+		t := p.slotType(s.v)
 		key := t.String()
 		slot := -1
 		if fl := free[key]; len(fl) > 0 {
@@ -325,6 +329,15 @@ func (p *plan) allocate() {
 		}
 		active = append(active, live{s.hi, slot, key})
 	}
+}
+
+// slotType is the minivm type of the local that holds v: an iterator that
+// leaves the function is a coroutine handle.
+func (p *plan) slotType(v ssa.Value) vmtypes.Type {
+	if in, ok := v.(*ssa.Instr); ok && p.handle[in] {
+		return vmtypes.TypeAny()
+	}
+	return slotType(v)
 }
 
 // reads is inputs with each sunk value replaced by what it reads.

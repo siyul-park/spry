@@ -68,6 +68,7 @@ func NewRuntime(stdout io.Writer) *Runtime {
 	r.registerStrMethods()
 	r.registerFormat()
 	r.registerDict()
+	r.registerObject()
 	return r
 }
 

@@ -1,0 +1,9 @@
+2 ['t1', 't2']
+['ax1', '[b]', 'cx3']
+[b] 3
+b [b]
+True True
+6 2 False
+a
+b
+exit: 0

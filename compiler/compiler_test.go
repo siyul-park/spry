@@ -306,6 +306,8 @@ func TestCompile(t *testing.T) {
 			{"generator", "def g():\n    yield 1\n\nfor x in g():\n    print(x)\n", "generators"},
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
+			{"repr of a list of instances", "class C:\n    pass\n\nprint([C()])\n", "__repr__"},
+			{"instances with __eq__ as keys", "class V:\n    def __eq__(self, o: 'V') -> bool:\n        return True\n\nx = {V(): 1}\nprint(len(x))\n", "hashed table"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
 
@@ -434,6 +436,62 @@ func TestCompile(t *testing.T) {
 		require.Equal(t, 2, strings.Count(body, "select"), "two saturating selects, in the preheader")
 		require.Contains(t, body, "i64.lt_s", "the index compares as i64")
 		require.Equal(t, 1, strings.Count(body, "call"), "the bigint stop is clamped by the host")
+	})
+}
+
+func TestCompileClasses(t *testing.T) {
+	src := readFile(t, "classes.py")
+
+	t.Run("a virtual call is a jump table on the class ID of the receiver", func(t *testing.T) {
+		body := funcBody(listing(t, "classes.py", src, 2), "__main__.virtual")
+
+		require.Contains(t, body, "struct.get")
+		require.Contains(t, body, "br_table")
+		require.Equal(t, 3, strings.Count(body, "\tcall\n"), "one static call per implementation")
+		require.NotContains(t, body, "ref.")
+	})
+
+	t.Run("a receiver with one possible implementation is a static call", func(t *testing.T) {
+		out := listing(t, "classes.py", src, 2)
+
+		exact, fresh := funcBody(out, "__main__.exact"), funcBody(out, "__main__.fresh")
+
+		for fn, body := range map[string]string{"exact": exact, "fresh": fresh} {
+			require.NotContains(t, body, "br_table", fn)
+			require.NotContains(t, body, "struct.get", fn)
+		}
+		require.Equal(t, 1, strings.Count(exact, "\tcall\n"), "the one implementation of a leaf")
+		require.Equal(t, 2, strings.Count(fresh, "\tcall\n"), "the constructor and the area of the allocated class")
+	})
+
+	t.Run("isinstance is a range test of the class ID", func(t *testing.T) {
+		body := funcBody(listing(t, "classes.py", src, 2), "__main__.kind")
+
+		require.Contains(t, body, "i32.lt_u")
+		require.Contains(t, body, "ref.test")
+	})
+
+	t.Run("class IDs are preorder numbers of the tree of first bases", func(t *testing.T) {
+		p, err := compiler.Compile(build(t, "classes.py", src))
+		require.NoError(t, err)
+
+		var names []string
+		for _, c := range p.Classes {
+			names = append(names, c.Name)
+			require.Equal(t, len(names)-1, c.ID)
+		}
+		require.Equal(t, []string{"Shape", "Square", "Rect", "Leaf"}, names)
+		require.Equal(t, []int{2}, p.Classes[3].Bases)
+		require.Equal(t, "__main__", p.Classes[3].Module)
+		require.Equal(t, []builtins.Field{{Name: "n", Type: "int"}}, p.Classes[3].Fields)
+	})
+
+	t.Run("an instance is a struct with the class ID in field 0", func(t *testing.T) {
+		out := asm0(t, "class C:\n    def __init__(self) -> None:\n        self.x = 1\n\nc = C()\nprint(c.x)\n")
+
+		require.Contains(t, out, "struct.new_default")
+		require.Contains(t, out, "struct {i32; any}")
+		require.Regexp(t, `i32\.const 0x00000000\n\d+:\ti32\.const 0x00000000\n\d+:\tstruct\.set`, out)
 	})
 }
 

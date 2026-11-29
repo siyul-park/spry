@@ -1,0 +1,8 @@
+1
+2
+True
+exit: 1
+Traceback (most recent call last):
+  File "attrnone.py", line 13, in <module>
+    print(m.v)
+AttributeError: 'NoneType' object has no attribute 'v'

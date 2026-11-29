@@ -1,0 +1,429 @@
+; func __main__.<module>
+.code
+; classes.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0375
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; classes.py:40
+0035:	struct.new_default 0x0000
+0038:	dup
+0039:	i32.const 0x00000000
+0044:	i32.const 0x00000001
+0049:	struct.set
+0050:	local.set 0x01
+0052:	local.get 0x01
+0054:	local.set 0x02
+0056:	local.get 0x02
+0058:	i64.const 0x0000000000000002
+0067:	const.get 0x0002
+0070:	call
+0071:	local.get 0x01
+0073:	local.set 0x02
+0075:	local.get 0x02
+0077:	const.get 0x0003
+0080:	call
+0081:	local.set 0x03
+0083:	struct.new_default 0x0000
+0086:	dup
+0087:	i32.const 0x00000000
+0092:	i32.const 0x00000003
+0097:	struct.set
+0098:	local.set 0x02
+0100:	local.get 0x02
+0102:	local.set 0x01
+0104:	local.get 0x01
+0106:	i64.const 0x0000000000000004
+0115:	const.get 0x0002
+0118:	call
+0119:	local.get 0x02
+0121:	const.get 0x0004
+0124:	call
+0125:	local.set 0x04
+0127:	local.get 0x03
+0129:	ref.test 0x0001
+0132:	local.get 0x04
+0134:	ref.test 0x0001
+0137:	i32.and
+0138:	i32.eqz
+0139:	br_if L0352
+0142:	local.get 0x03
+0144:	ref.cast 0x0001
+0147:	local.get 0x04
+0149:	ref.cast 0x0001
+0152:	i64.add_ovf_s
+0153:	br_if L0351
+L0156:
+0156:	local.set 0x04
+0158:	const.get 0x0005
+0161:	call
+0162:	local.set 0x03
+0164:	local.get 0x04
+0166:	ref.test 0x0001
+0169:	local.get 0x03
+0171:	ref.test 0x0001
+0174:	i32.and
+0175:	i32.eqz
+0176:	br_if L0364
+0179:	local.get 0x04
+0181:	ref.cast 0x0001
+0184:	local.get 0x03
+0186:	ref.cast 0x0001
+0189:	i64.add_ovf_s
+0190:	br_if L0363
+L0193:
+0193:	local.set 0x03
+0195:	local.get 0x03
+0197:	const.get 0x0006
+0200:	call
+0201:	const.get 0x0007
+0204:	string.concat
+0205:	const.get 0x0008
+0208:	call
+; classes.py:41
+0209:	struct.new_default 0x0000
+0212:	dup
+0213:	i32.const 0x00000000
+0218:	i32.const 0x00000003
+0223:	struct.set
+0224:	local.set 0x01
+0226:	local.get 0x01
+0228:	local.set 0x02
+0230:	local.get 0x02
+0232:	i64.const 0x0000000000000001
+0241:	const.get 0x0002
+0244:	call
+0245:	local.get 0x01
+0247:	const.get 0x0009
+0250:	call
+0251:	local.set 0x00
+0253:	struct.new_default 0x0000
+0256:	dup
+0257:	i32.const 0x00000000
+0262:	i32.const 0x00000001
+0267:	struct.set
+0268:	local.set 0x02
+0270:	local.get 0x02
+0272:	local.set 0x01
+0274:	local.get 0x01
+0276:	i64.const 0x0000000000000001
+0285:	const.get 0x0002
+0288:	call
+0289:	local.get 0x02
+0291:	const.get 0x0009
+0294:	call
+0295:	local.set 0x05
+0297:	i64.const 0x0000000000000005
+0306:	const.get 0x0009
+0309:	call
+0310:	local.set 0x06
+0312:	local.get 0x00
+0314:	const.get 0x000A
+0317:	call
+0318:	const.get 0x000B
+0321:	string.concat
+0322:	local.get 0x05
+0324:	const.get 0x000A
+0327:	call
+0328:	string.concat
+0329:	const.get 0x000B
+0332:	string.concat
+0333:	local.get 0x06
+0335:	const.get 0x000A
+0338:	call
+0339:	string.concat
+0340:	const.get 0x0007
+0343:	string.concat
+0344:	const.get 0x0008
+0347:	call
+0348:	br L0375
+; classes.py:40
+L0351:
+0351:	drop
+L0352:
+0352:	local.get 0x03
+0354:	local.get 0x04
+0356:	const.get 0x000C
+0359:	call
+0360:	br L0156
+L0363:
+0363:	drop
+L0364:
+0364:	local.get 0x04
+0366:	local.get 0x03
+0368:	const.get 0x000C
+0371:	call
+0372:	br L0193
+L0375:
+0375:	nop
+.locals
+0000:	i1
+0001:	struct {i32; any}
+0002:	struct {i32; any}
+0003:	any
+0004:	any
+0005:	i1
+0006:	i1
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "classes.py"
+0002:	func(struct {i32; any}, any)
+	name "__main__.Shape.__init__"
+	position ip=0 source=31
+	position ip=10 source=32
+	; classes.py:3
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000001
+	0007:	local.get 0x01
+	0009:	struct.set
+	0010:	return
+0003:	func(struct {i32; any}) any
+	name "__main__.virtual"
+	position ip=0 source=41
+	position ip=46 source=42
+	any
+	; classes.py:24
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000000
+	0007:	struct.get
+	0008:	br_table 0x04 L0020 L0029 L0038 L0038 L0020
+	L0020:
+	0020:	local.get 0x00
+	0022:	const.get 0x000E
+	0025:	call
+	0026:	br L0044
+	L0029:
+	0029:	local.get 0x00
+	0031:	const.get 0x000F
+	0034:	call
+	0035:	br L0044
+	L0038:
+	0038:	local.get 0x00
+	0040:	const.get 0x0010
+	0043:	call
+	L0044:
+	0044:	local.tee 0x01
+	0046:	return
+0004:	func(struct {i32; any}) any
+	name "__main__.exact"
+	position ip=0 source=43
+	position ip=4 source=44
+	position ip=12 source=45
+	struct {i32; any}
+	any
+	; classes.py:28
+	0000:	local.get 0x00
+	0002:	local.set 0x01
+	0004:	local.get 0x01
+	0006:	const.get 0x0010
+	0009:	call
+	0010:	local.tee 0x02
+	0012:	return
+0005:	func() any
+	name "__main__.fresh"
+	position ip=0 source=46
+	position ip=17 source=47
+	position ip=21 source=48
+	position ip=36 source=49
+	position ip=40 source=50
+	position ip=48 source=51
+	struct {i32; any}
+	struct {i32; any}
+	any
+	; classes.py:32
+	0000:	struct.new_default 0x0000
+	0003:	dup
+	0004:	i32.const 0x00000000
+	0009:	i32.const 0x00000001
+	0014:	struct.set
+	0015:	local.set 0x00
+	0017:	local.get 0x00
+	0019:	local.set 0x01
+	0021:	local.get 0x01
+	0023:	i64.const 0x0000000000000003
+	0032:	const.get 0x0002
+	0035:	call
+	0036:	local.get 0x00
+	0038:	local.set 0x01
+	; classes.py:33
+	0040:	local.get 0x01
+	0042:	const.get 0x000F
+	0045:	call
+	0046:	local.set 0x02
+	0048:	local.get 0x02
+	0050:	return
+0006:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0007:	string "\n"
+0008:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0009:	func(any) i1
+	name "__main__.kind"
+	position ip=0 source=52
+	position ip=43 source=53
+	i1
+	; classes.py:37
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0035
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	i32.const 0x00000000
+	0019:	struct.get
+	0020:	i32.const 0x00000002
+	0025:	i32.sub
+	0026:	i32.const 0x00000002
+	0031:	i32.lt_u
+	0032:	br L0041
+	L0035:
+	0035:	i32.const 0x00000001
+	0040:	i32.eqz
+	L0041:
+	0041:	local.set 0x01
+	0043:	local.get 0x01
+	0045:	return
+0010:	func(i1) string
+	name "spry.bool.str"
+	0000:	unreachable
+0011:	string " "
+0012:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0013:	func(any, any) any
+	name "spry.int.mul"
+	0000:	unreachable
+0014:	func(struct {i32; any}) any
+	name "__main__.Shape.area"
+	position ip=0 source=33
+	; classes.py:6
+	0000:	i64.const 0x0000000000000000
+	0009:	return
+0015:	func(struct {i32; any}) any
+	name "__main__.Square.area"
+	position ip=0 source=34
+	position ip=10 source=35
+	position ip=20 source=36
+	position ip=51 source=37
+	position ip=54 source=36
+	any
+	any
+	; classes.py:11
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000001
+	0007:	struct.get
+	0008:	local.set 0x01
+	0010:	local.get 0x00
+	0012:	i32.const 0x00000001
+	0017:	struct.get
+	0018:	local.set 0x02
+	0020:	local.get 0x01
+	0022:	ref.test 0x0001
+	0025:	local.get 0x02
+	0027:	ref.test 0x0001
+	0030:	i32.and
+	0031:	i32.eqz
+	0032:	br_if L0055
+	0035:	local.get 0x01
+	0037:	ref.cast 0x0001
+	0040:	local.get 0x02
+	0042:	ref.cast 0x0001
+	0045:	i64.mul_ovf_s
+	0046:	br_if L0054
+	L0049:
+	0049:	local.set 0x02
+	0051:	local.get 0x02
+	0053:	return
+	L0054:
+	0054:	drop
+	L0055:
+	0055:	local.get 0x01
+	0057:	local.get 0x02
+	0059:	const.get 0x000D
+	0062:	call
+	0063:	br L0049
+0016:	func(struct {i32; any}) any
+	name "__main__.Rect.area"
+	position ip=0 source=38
+	position ip=10 source=39
+	position ip=39 source=40
+	position ip=42 source=39
+	any
+	; classes.py:16
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000001
+	0007:	struct.get
+	0008:	local.set 0x01
+	0010:	local.get 0x01
+	0012:	ref.test 0x0001
+	0015:	i32.eqz
+	0016:	br_if L0043
+	0019:	local.get 0x01
+	0021:	ref.cast 0x0001
+	0024:	i64.const 0x0000000000000002
+	0033:	i64.mul_ovf_s
+	0034:	br_if L0042
+	L0037:
+	0037:	local.set 0x01
+	0039:	local.get 0x01
+	0041:	return
+	L0042:
+	0042:	drop
+	L0043:
+	0043:	local.get 0x01
+	0045:	i64.const 0x0000000000000002
+	0054:	const.get 0x000D
+	0057:	call
+	0058:	br L0037
+.types
+0000:	struct {i32; any}
+0001:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=52 source=8
+0008:	ip=56 source=9
+0009:	ip=71 source=10
+0010:	ip=75 source=11
+0011:	ip=83 source=12
+0012:	ip=100 source=13
+0013:	ip=104 source=14
+0014:	ip=119 source=15
+0015:	ip=127 source=16
+0016:	ip=158 source=17
+0017:	ip=164 source=18
+0018:	ip=195 source=19
+0019:	ip=209 source=20
+0020:	ip=226 source=21
+0021:	ip=230 source=22
+0022:	ip=245 source=23
+0023:	ip=253 source=24
+0024:	ip=270 source=25
+0025:	ip=274 source=26
+0026:	ip=289 source=27
+0027:	ip=297 source=28
+0028:	ip=312 source=29
+0029:	ip=348 source=30
+0030:	ip=351 source=16
+0031:	ip=363 source=18

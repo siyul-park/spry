@@ -328,6 +328,9 @@ func (l *lowerer) slotOf(v ssa.Value) int {
 
 // reprContainer leaves repr(v) of a list or tuple on the stack.
 func (l *lowerer) reprContainer(v ssa.Value) {
+	if t := staticType(v); holdsClass(t) {
+		gen("%s: repr of %s is not supported yet (the host cannot call the __repr__ of an instance)", qualified(l.f), t)
+	}
 	l.push(v)
 	l.constGet(vmString(staticType(v).String()))
 	l.hostCall("spry.repr", "value", sigRepr)
@@ -389,6 +392,10 @@ func (l *lowerer) unbox(in *ssa.Instr) {
 	case ssa.KindInt, ssa.KindAny, ssa.KindList, ssa.KindTuple:
 	case ssa.KindF64, ssa.KindI1, ssa.KindStr:
 		l.emit(instr.REF_CAST, uint64(l.u.pb.Type(mustVMType(in.Typ))))
+	case ssa.KindClass:
+		if !in.Typ.Nullable {
+			l.emit(instr.REF_CAST, l.typeIdx(mustVMType(in.Typ)))
+		}
 	default:
 		l.unsupported(in, "unbox to "+in.Typ.String())
 	}
@@ -398,6 +405,9 @@ func (l *lowerer) unbox(in *ssa.Instr) {
 // except for a fixed tuple viewed as a variadic one: its struct fields are
 // gathered into an array.
 func (l *lowerer) cast(in *ssa.Instr) {
+	if l.castEmpty(in) {
+		return
+	}
 	from := staticType(in.Args[0])
 	if from.Kind != ssa.KindTuple || from.Variadic || !in.Typ.Variadic || in.Typ.Kind != ssa.KindTuple {
 		l.push(in.Args[0])
@@ -412,6 +422,27 @@ func (l *lowerer) cast(in *ssa.Instr) {
 	l.emit(instr.ARRAY_NEW, l.typeIdx(mustVMType(in.Typ)))
 }
 
+// castEmpty lowers the cast of an empty list, dict or set literal, whose
+// elements the checker left as None, to the container type it is used as: the
+// new container has the target's minivm type, so that a REF_CAST to that type
+// (the load of a class field) accepts it.
+func (l *lowerer) castEmpty(in *ssa.Instr) bool {
+	lit, ok := resolve(in.Args[0]).(*ssa.Instr)
+	if !ok || len(lit.Args) != 0 || in.Typ.Nullable || in.Typ.Kind != lit.Typ.Kind {
+		return false
+	}
+	switch lit.Op {
+	case ssa.OpNewList:
+		l.emit(instr.I32_CONST, 0)
+		l.emit(instr.ARRAY_NEW, l.typeIdx(mustVMType(in.Typ)))
+	case ssa.OpNewDict, ssa.OpNewSet:
+		l.emptyTable(in.Typ)
+	default:
+		return false
+	}
+	return true
+}
+
 // typeIdx declares t in the program's type table and returns its index.
 func (l *lowerer) typeIdx(t vmtypes.Type) uint64 {
 	idx := l.u.pb.Type(t)
@@ -419,4 +450,17 @@ func (l *lowerer) typeIdx(t vmtypes.Type) uint64 {
 		gen("%s: type table overflow", qualified(l.f))
 	}
 	return uint64(idx)
+}
+
+// holdsClass reports whether t, or an item or key type inside it, is a class.
+func holdsClass(t ssa.Type) bool {
+	if t.Kind == ssa.KindClass {
+		return true
+	}
+	for _, e := range t.Elems {
+		if holdsClass(e) {
+			return true
+		}
+	}
+	return false
 }

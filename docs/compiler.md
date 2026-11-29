@@ -12,13 +12,13 @@ var ErrGen error // an unsupported construct, or output minivm rejects
 
 The result is an `interp.Program` (ADR 0013): a minivm program built with `program.Builder` and `vmtypes.FunctionBuilder`, its source map (ADR 0014), class descriptors, imports and exports (ADR 0016). `program.Verify` runs on the output; a failure is a `GEN` error (wrapping `ErrGen`) with a dump of the program. SSA-level optimization is `optimize`; after emission the compiler runs minivm's bytecode optimizer at `WithLevel`, which keeps source IDs (ADR 0013, ADR 0014). `-X spry.opt` sets both levels. Opcode names are minivm's ([instruction set](https://github.com/siyul-park/minivm/blob/main/docs/instruction-set.md)).
 
-Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` words, narrowed `i32`/`i64`, `f64`, `str`, `none`), control flow, static calls, globals, the source map and the host calls of `print`, `str`, `repr`, `int`, `float`, `abs` and `len`, lists, tuples, `str`, dicts and sets (below, Containers), and iteration over them. Everything else fails with an error wrapping `ErrGen` that names the operation or type: dicts and sets with tuple keys (the hashed table waits for minivm#374), `list(d.values())` and the other uses of a dict view that are not an iteration, classes, closures, generators, exceptions (`raise`, exception edges, `landingpad`), iteration over anything but a list, a tuple, a `str`, a dict, a set and `d.keys()`/`values()`/`items()` (`for x in range(...)` is a counted loop and compiles; a step known only at run time raises `ValueError` and so fails until exceptions are lowered), `dyn*`, `format` with a spec, and `WithInstrument`. Sections below say which parts are planned. The rest of this document is the design the implementation follows.
+Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` words, narrowed `i32`/`i64`, `f64`, `str`, `none`), control flow, static calls, globals, the source map and the host calls of `print`, `str`, `repr`, `int`, `float`, `abs` and `len`, lists, tuples, `str`, dicts and sets (below, Containers), and iteration over them, and classes (below, Calls and Classes: instances, fields, methods with virtual dispatch, `isinstance`, class methods, `None` attribute errors). Everything else fails with an error wrapping `ErrGen` that names the operation or type: dicts and sets with tuple keys (the hashed table waits for minivm#374), `list(d.values())` and the other uses of a dict view that are not an iteration, `repr` of a container that holds instances, instances of a class that defines `__eq__` or `__hash__` as keys or items of a container (`dyn*`, the hashed table), closures, generators, exceptions (`raise`, exception edges, `landingpad`), iteration over anything but a list, a tuple, a `str`, a dict, a set and `d.keys()`/`values()`/`items()` (`for x in range(...)` is a counted loop and compiles; a step known only at run time raises `ValueError` and so fails until exceptions are lowered), `dyn*`, `format` with a spec, and `WithInstrument`. Sections below say which parts are planned. The rest of this document is the design the implementation follows.
 
 ## Pipeline
 
 ```text
 ssa.Program (optimized)
-  → classes (planned), imports, exports (planned), function constants
+  → classes (ids, descriptors), imports, exports (planned), function constants
   → per function: liveness, local allocation, block order, stack scheduling
   → instruction selection, with the source map recorded per instruction
   → FunctionBuilder (labels, Try ranges (planned), source IDs) → program.Builder
@@ -28,7 +28,7 @@ ssa.Program (optimized)
 
 The entry function of the program (`Init` of `__main__`) is the top-level code of the minivm program, not a function constant: it is `interp.Func` 0 with `Const` -1, so Python shows no trampoline frame and the recursion limit counts the module frame once. Its `ret` is a jump to the end of the code (the top-level code cannot `RETURN`). Every other function with a body is one function constant named `module.name` (with the `#k` of a specialization), which is also the identity the compiler uses to find its constant index after minivm's optimizer renumbers the pool.
 
-Files: `compiler.go` (entry, options, program assembly, type mapping), `lower.go` (per-function emission: blocks, edges, constants), `sched.go` (use counts, stack scheduling, liveness and local allocation), `select.go` (instruction selection for `f64`, `str`, `i1`, calls, globals), `int.go` (int words), `narrow.go` (narrowed integers and their conversions), `builtin.go` (the Python builtins), `source.go` (source IDs and the position table).
+Files: `compiler.go` (entry, options, program assembly, type mapping), `lower.go` (per-function emission: blocks, edges, constants), `sched.go` (use counts, stack scheduling, liveness and local allocation), `select.go` (instruction selection for `f64`, `str`, `i1`, calls, globals), `int.go` (int words), `narrow.go` (narrowed integers and their conversions), `class.go` (classes), `builtin.go` (the Python builtins), `source.go` (source IDs and the position table).
 
 ## Type Mapping
 
@@ -113,7 +113,7 @@ The `REF_CAST` is there for minivm's verifier: it types a local of type `any` as
 | `int2f64`, `f642int` | `I64_TO_F64_S`; host function with truncation checks |
 | `box`, `unbox`, `cast` | none (an `any` slot holds the word), `REF_TEST` + `REF_CAST` with a `TypeError` raise, `REF_CAST` |
 | `alloc @C`, `loadfield`, `storefield` | `STRUCT_NEW_DEFAULT` + class id, `STRUCT_GET`, `STRUCT_SET` |
-| `nonnull` | `REF_IS_NULL` + `BR_IF` to an `AttributeError` raise |
+| `nonnull` | `REF_IS_NULL` + `BR_IF` to a cold block that calls `spry.object.noattr(name)`, which raises `AttributeError: 'NoneType' object has no attribute 'name'`; then `REF_CAST` to the class struct |
 | `newlist`, `index`, `setindex`, `len`, `append`, `slice` | `ARRAY_NEW`, negative-index normalization + `ARRAY_GET`/`ARRAY_SET`, `ARRAY_LEN`, `ARRAY_APPEND`, `ARRAY_SLICE` |
 | `newtuple`, `unpack` | `STRUCT_NEW`, `STRUCT_GET` with a length check for sequences |
 | `newdict`, dict `index`, `setindex`, `delindex`, `len` | `MAP_NEW`, `MAP_LOOKUP` + `KeyError` raise on a miss, `MAP_SET`, `MAP_DELETE`, `MAP_LEN`; hashed-table helpers for structural keys |
@@ -122,15 +122,15 @@ The `REF_CAST` is there for minivm's verifier: it types a local of type `any` as
 | `call @f` | `CONST_GET f; CALL`. `RETURN_CALL` is not used: a Python tail call keeps its frame in tracebacks and counts toward `RecursionError` |
 | `call` of an extern | the typed host function chosen from the operand types (Builtins, below): `CONST_GET` of the import placeholder; `CALL` |
 | `callclosure` | `CALL` on the closure ref |
-| `callmethod` | exact receiver: static `CALL`; otherwise method table of the receiver's class id |
+| `callmethod` | one possible implementation (exact receiver, or every class in the receiver's cone resolves the slot to one function): static `CONST_GET`; `CALL`. Otherwise the receiver's class id (`STRUCT_GET` 0) feeds a `BR_TABLE` to one block per implementation, each `CONST_GET`; `CALL` |
 | `makeclosure` | captured values, `CONST_GET f`, `CLOSURE_NEW`; inside, `UPVAL_GET`/`UPVAL_SET` |
 | `newcell`, `loadcell`, `storecell` | `REF_NEW`, `REF_GET`, `REF_SET` |
 | `loadglobal`, `storeglobal`, `delglobal` | `GLOBAL_GET`, `GLOBAL_SET`; bound flags for `NameError` |
 | `iter`, `next`, `current` | per iterable kind: index loop state for lists, strings and tuples, `MAP_ITER` for dicts and sets, the shared resume helper for generators, `builtins` iterators otherwise |
 | `makegen`, `yield`, `resume` | `CALL` of the coroutine function, `YIELD`, the shared resume helper (`RESUME`, `CORO_DONE`, `CORO_VALUE`) |
 | `raise`, `reraise`, `landingpad` | `ERROR_NEW` around the instance + `THROW`; `THROW` of the caught `Error`; handler entry + landingpad helper (below) |
-| `isinstance %v, @C` | class id from field 0, compared with the class and subclass id range or ancestor table |
-| `typeof`, `classobj` | class object table indexed by class id |
+| `isinstance %v, @C` | class id from field 0 tested against the id ranges of the classes that derive from `C` (`id - lo` unsigned below the range length; one range for single inheritance); a value of unknown type is first matched by `REF_TEST` against the struct type of each class under `C` |
+| `classobj @C` | the class object `type<@C>` is the class id, an `i32` constant; `typeof` is not lowered yet |
 | `format %v, ''` | the `str` conversion of the operand type; a constant is converted at compile time |
 | `dyn*` | `builtins` host functions (planned) |
 | `unreachable` | `UNREACHABLE` |
@@ -140,7 +140,11 @@ Operations without a direct opcode (hashing, `repr`, bigint, formatting, sorting
 ## Calls and Classes
 
 - Every SSA function with a body is one function constant. Externs are import placeholders (ADR 0013, ADR 0016).
-- A class is a minivm struct with the class id in field 0 and the fields in the order `ssa.Class.Fields` gives (prefix layout is valid because the checker admits one field-carrying base chain, docs/subset.md). Method tables are constant arrays of function refs indexed by method slot, one per class, reached from a constant table indexed by class id.
+- A class is a minivm struct with the class id in field 0 and the fields in the order `ssa.Class.Fields` gives (prefix layout is valid because the checker admits one field-carrying base chain, docs/subset.md), so a base-typed value holds an instance of any subclass (`REF_CAST` to a base struct accepts an extension of it). Scalar fields (`i1`, `f64`, `str`, `int` words, `any`) have their own type; a field of a class, container or nullable type is an `any` slot (struct types never name each other) and is read back with a `REF_CAST` to its type. A nullable class `C?` is an `any` slot; `nonnull` casts it to the struct.
+- Class ids are the preorder numbers of the tree of first bases (every class of `Program.Classes`, builtin ones included, appears in `interp.Program.Classes` at its id with module, bases and fields), so the classes that derive from `C` have one contiguous run of ids and `isinstance` is a range test; a class reached through a later base adds a run.
+- A method slot is dispatched by the analysis of the whole program: the classes that can be the receiver are the class and its subclasses, and a slot that resolves to one function in all of them is a static call. Otherwise it is a `BR_TABLE` on the class id (see the table). Every implementation of a slot has the parameters of the first (ADR 0013), so the blocks of one table share the call signature.
+- `alloc @C` is `STRUCT_NEW_DEFAULT` with the struct of `C` and a `STRUCT_SET` of the class id; the constructor is the `__init__` call the builder emits after it. An instance is a key of a dict or set by identity (`any` keys, `REF_EQ`-like map identity); a class with `__eq__`/`__hash__` takes the `dyn*` path and is a `GEN` error until the hashed table exists.
+- Exceptions: a user exception class is an ordinary class struct; `interp` reads the `message`, `cause`, `context` and `code` fields by name in `Class.Fields` (docs/interp.md), so the `raise` lowering of a later step only has to give the builtin exception classes those fields.
 - Default and keyword arguments are resolved by the builder; `dyncall` goes through `builtins`.
 
 ## Generators

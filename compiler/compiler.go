@@ -32,6 +32,8 @@ type unit struct {
 	entry   *function
 	prog    *program.Program
 	helpers map[string]*vmtypes.Function // iterator helpers by name
+	classes *classTable
+	modules []string
 }
 
 // function is an ssa function with a body and its minivm function constant.
@@ -92,6 +94,15 @@ func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error) {
 func (u *unit) compile(p *ssa.Program) (err error) {
 	defer recoverGen(&err)
 	u.byFunc = map[*ssa.Function]*function{}
+	u.classes = newClassTable(p.Classes)
+	for _, c := range p.Classes {
+		if _, err := classStruct(c); err != nil {
+			panic(fmt.Errorf("%w: %w", ErrGen, err))
+		}
+	}
+	for _, m := range p.Modules {
+		u.modules = append(u.modules, m.Name)
+	}
 	if p.Entry.Blocks == nil {
 		gen("the entry has no body")
 	}
@@ -183,7 +194,7 @@ func (u *unit) link() (*interp.Program, error) {
 	for _, d := range u.order {
 		imports = append(imports, interp.Import{Const: consts[d.shell.Name], Module: d.module, Name: d.name, Type: d.sig})
 	}
-	return interp.NewProgram(u.prog, funcs, u.sources, nil, imports, nil)
+	return interp.NewProgram(u.prog, funcs, u.sources, u.classes.descriptors(u.modules), imports, nil)
 }
 
 // importOf returns the placeholder constant of the host function module.name.
@@ -272,6 +283,15 @@ func mustVMType(t ssa.Type) vmtypes.Type {
 
 // vmType maps an IR type to the minivm type of the slot that holds it.
 func vmType(t ssa.Type) (vmtypes.Type, error) {
+	if t.Kind == ssa.KindTypeOf && !t.Nullable {
+		return vmtypes.TypeI32(), nil // the class object is the class ID
+	}
+	if t.Kind == ssa.KindClass && t.Class != nil {
+		if t.Nullable {
+			return vmtypes.TypeAny(), nil
+		}
+		return classStruct(t.Class)
+	}
 	if !t.Nullable {
 		switch t.Kind {
 		case ssa.KindI1:

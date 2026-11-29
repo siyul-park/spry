@@ -1,4 +1,4 @@
 exit: 1
 --- stdout
 --- stderr
-<string>: error GEN: type @ModuleNotFoundError is not supported yet
+<string>: error GEN: __main__.<module>: call (builtin ModuleNotFoundError) is not supported yet

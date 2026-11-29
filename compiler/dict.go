@@ -413,7 +413,7 @@ func (l *lowerer) fromAny(t ssa.Type) {
 		return
 	}
 	switch t.Kind {
-	case ssa.KindF64, ssa.KindI1, ssa.KindStr:
+	case ssa.KindF64, ssa.KindI1, ssa.KindStr, ssa.KindClass:
 		l.emit(instr.REF_CAST, l.typeIdx(mustVMType(t)))
 	}
 }
@@ -452,6 +452,11 @@ func (l *lowerer) pushKey(in *ssa.Instr, t ssa.Type, k ssa.Value) {
 			l.push(k)
 			return
 		}
+	case ssa.KindClass:
+		if got.Kind == ssa.KindClass && !got.Nullable {
+			l.push(k)
+			return
+		}
 	case ssa.KindInt, ssa.KindAny, ssa.KindNone:
 		switch got.Kind {
 		case ssa.KindI1:
@@ -461,7 +466,7 @@ func (l *lowerer) pushKey(in *ssa.Instr, t ssa.Type, k ssa.Value) {
 		case ssa.KindInt, ssa.KindI32, ssa.KindI64:
 			l.pushInt(k)
 			return
-		case ssa.KindAny, ssa.KindF64, ssa.KindStr:
+		case ssa.KindAny, ssa.KindF64, ssa.KindStr, ssa.KindClass:
 			if want.Kind != ssa.KindInt && !got.Nullable {
 				l.push(k)
 				return
@@ -543,6 +548,8 @@ func keyType(k ssa.Type) (vmtypes.Type, error) {
 		return vmtypes.TypeAny(), nil
 	case ssa.KindI1, ssa.KindF64, ssa.KindStr:
 		return vmType(k)
+	case ssa.KindClass:
+		return vmtypes.TypeAny(), nil // instances are keys by identity
 	case ssa.KindTuple:
 		return nil, fmt.Errorf("key type %s needs the hashed table (minivm#374)", k)
 	}

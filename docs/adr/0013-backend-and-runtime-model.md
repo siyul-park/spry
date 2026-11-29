@@ -62,7 +62,7 @@ The embedding API never exposes minivm types. Immutable values are copied throug
 ### Zero-cost contract
 
 - `i1`, `i32`, `i64` (narrowed int, ADR 0015), `f64` and `str` stay unboxed in locals, parameters, fields and arrays; only `any` and unnarrowed `int` use words.
-- Static calls are `CONST_GET; CALL`, tail self and mutual calls `RETURN_CALL`; exact-type receivers are devirtualized; virtual dispatch reads a method table indexed by class id.
+- Static calls are `CONST_GET; CALL`, tail self and mutual calls `RETURN_CALL`; a call whose receiver can only be one implementation (an exact receiver, or a class whose subclasses all inherit the method) is devirtualized; virtual dispatch is a `BR_TABLE` on the class id of the receiver to blocks that call the implementation, a method table made of code, so each callee stays a function constant (minivm's optimizer moves a function that only a constant array names out of the constant pool, where `interp.Func` cannot find it).
 - Values used once by the next instruction stay on the operand stack; locals are allocated by liveness; a compare feeding a branch becomes `BR_IF`.
 - Generators are minivm coroutine functions; consumers resume them through one shared helper, so `RESUME` (which the JIT declines) stays out of user functions.
 - Hot host functions (`len`, int slow path, `str` and container helpers, typed `print`) are written directly against minivm's host-function interface; the codec is used where a reflective call is cheap enough.

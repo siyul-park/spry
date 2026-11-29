@@ -116,6 +116,8 @@ The backend (ADR 0013) differs from CPython in these places, which are not bugs:
 - A float key `-0.0` is stored as `0.0` (`{-0.0: 1}` prints `{0.0: 1}`). A `nan` key is never found again, even through the same variable (CPython finds it by identity).
 - A dict or set that changes size during iteration raises `RuntimeError` at the next step as CPython does; a change that keeps the size (delete one key, add another) does not raise, and the walk may then show the new entry.
 - A `tuple` key (structural equality) is a `GEN` error until minivm#374 provides value-keyed maps.
+- The default `repr` of an instance without `__str__` or `__repr__` is `<module.C object at 0x7f0000000000>`: CPython prints the address of the object, spry one constant address, so programs and tests must not print it.
+- An instance is a key of a dict or set by identity. A class that defines `__eq__` or `__hash__` as the type of keys or items is a `GEN` error (the hashed table, ADR 0013). `repr` of a list, tuple, dict or set that holds instances is a `GEN` error: the host cannot call `__repr__`.
 
 ## Related
 

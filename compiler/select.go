@@ -122,6 +122,22 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.current(in)
 	case ssa.OpCall:
 		l.call(in)
+	case ssa.OpAlloc:
+		l.alloc(in)
+	case ssa.OpLoadField:
+		l.loadField(in)
+	case ssa.OpStoreField:
+		l.storeField(in)
+	case ssa.OpNonNull:
+		l.nonNull(in)
+	case ssa.OpCallMethod:
+		l.callMethod(in)
+	case ssa.OpIsInstance:
+		l.isInstance(in)
+	case ssa.OpClassObj:
+		l.emit(instr.I32_CONST, uint64(l.classIDOf(in.Class)))
+	case ssa.OpDynCall, ssa.OpDynGetAttr, ssa.OpDynSetAttr, ssa.OpDynBinOp:
+		l.unsupported(in, "dynamic dispatch: items or keys of a class that defines __eq__ or __hash__ need the hashed table, ADR 0013")
 	case ssa.OpLoadGlobal:
 		l.emit(instr.GLOBAL_GET, uint64(l.u.globals[in.Global]))
 	case ssa.OpStoreGlobal:
@@ -168,12 +184,20 @@ func (l *lowerer) compare(in *ssa.Instr) {
 		l.operands(in, strCompare[in.Op])
 	case ssa.KindI1:
 		l.operands(in, boolCompare[in.Op])
+	case ssa.KindClass:
+		if in.Op != ssa.OpEq && in.Op != ssa.OpNe {
+			l.unsupported(in, "ordering of "+staticType(in.Args[0]).String())
+		}
+		l.refCompare(in)
 	default:
 		l.unsupported(in, "operands of type "+staticType(in.Args[0]).String())
 	}
 }
 
 func (l *lowerer) identity(in *ssa.Instr) {
+	if l.refIdentity(in) {
+		return
+	}
 	if staticType(in.Args[0]).Kind != ssa.KindI1 {
 		l.unsupported(in, "identity of "+staticType(in.Args[0]).String())
 	}
@@ -269,6 +293,11 @@ func (l *lowerer) toStr(v ssa.Value) {
 		l.hostCall("spry.bool", "str", sigBoolStr)
 	case ssa.KindNone:
 		l.hostCall("spry.none", "str", sigNoneStr)
+	case ssa.KindClass:
+		if t := staticType(v); t.Nullable {
+			gen("%s: str() of %s is not supported yet", qualified(l.f), t)
+		}
+		l.defaultRepr(v)
 	case ssa.KindList, ssa.KindTuple, ssa.KindDict, ssa.KindSet:
 		if t := staticType(v); t.Nullable {
 			gen("%s: str() of %s is not supported yet", qualified(l.f), t)

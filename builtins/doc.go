@@ -29,6 +29,7 @@
 //	spry.float  str truediv floordiv mod pow toint
 //	spry.bool   str
 //	spry.none   str
+//	spry.object noattr repr
 //
 // An int is an int word (ADR 0004): an i64 word, or a ref to a Bigint. A host
 // function reads one with Int and returns one from NewInt, which returns an

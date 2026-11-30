@@ -117,7 +117,7 @@ func TestXOptions(t *testing.T) {
 		{"empty stage", []string{"-X", "spry.dump=", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
 		{"unknown stage", []string{"-X", "spry.dump=nope", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
 		{"opt level out of range", []string{"-X", "spry.opt=4", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
-		{"other spry option", []string{"-X", "spry.fallback=warn", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
+		{"other spry option", []string{"-X", "spry.verify", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
 		{"cpython option", []string{"-X", "dev", "-c", "pass"}, "", cli.ExitUsage, "spry: option -X is not supported yet\n"},
 		{"missing value", []string{"-X"}, "", cli.ExitUsage, "Argument expected for the -X option\n" + usage},
 	}
@@ -154,6 +154,49 @@ func TestXOptions(t *testing.T) {
 		require.Equal(t, cli.ExitOK, code)
 		require.Equal(t, "Module(\n   body=[\n      Pass()])\n", stderr.String())
 	})
+}
+
+func TestXOptionsFallback(t *testing.T) {
+	const fallback = "def f(x: int | str):\n    return x + x\nprint(f(1))\n"
+	const warning = "<string>:2:12: warning TYP200: union: an operand is a union\n"
+	const failure = "<string>:2:12: error TYP200: union: an operand is a union\n"
+	tests := []struct {
+		name   string
+		args   []string
+		code   int
+		stdout string
+		stderr string
+	}{
+		{"default is silent", []string{"-c", fallback}, cli.ExitOK, "2\n", ""},
+		{"warn on success", []string{"-X", "spry.fallback=warn", "-c", fallback}, cli.ExitOK, "2\n", warning},
+		{"warn with nothing to report", []string{"-X", "spry.fallback=warn", "-c", "print(1)"}, cli.ExitOK, "1\n", ""},
+		{"warn after the types dump", []string{"-X", "spry.fallback=warn", "-X", "spry.dump=types", "-X", "spry.dump.exit", "-c", fallback}, cli.ExitOK, "",
+			"module __main__\n  var __name__: str\n  var __file__: str\n  def f\n    spec (x: int | str) -> typing.Any\nfallbacks 1\n  2:12 union: an operand is a union\n" + warning},
+		{"warn merged with a type error", []string{"-X", "spry.fallback=warn", "-c", "def f(x: int | str):\n    return x + x\nprint(f(1))\ny: int = 'a'\nz: int = 'b'\n"}, cli.ExitFailure, "",
+			warning + "<string>:4:1: error TYP140: value of type str is not assignable to int\n<string>:5:1: error TYP140: value of type str is not assignable to int\n"},
+		{"warn merged before an earlier type error", []string{"-X", "spry.fallback=warn", "-c", "y: int = 'a'\ndef f(x: int | str):\n    return x + x\nprint(f(1))\n"}, cli.ExitFailure, "",
+			"<string>:1:1: error TYP140: value of type str is not assignable to int\n<string>:3:12: warning TYP200: union: an operand is a union\n"},
+		{"error with fallbacks", []string{"-X", "spry.fallback=error", "-c", fallback}, cli.ExitFailure, "", failure},
+		{"error fails before spry.dump.exit", []string{"-X", "spry.fallback=error", "-X", "spry.dump=types", "-X", "spry.dump.exit", "-c", fallback}, cli.ExitFailure, "",
+			"module __main__\n  var __name__: str\n  var __file__: str\n  def f\n    spec (x: int | str) -> typing.Any\nfallbacks 1\n  2:12 union: an operand is a union\n" + failure},
+		{"warn is dropped by a compile-stage SyntaxError", []string{"-X", "spry.fallback=warn", "-c", "def f(x: int | str):\n    return x + x\nprint(f(1))\nnonlocal q\n"}, cli.ExitFailure, "",
+			"  File \"<string>\", line 4\nSyntaxError: nonlocal declaration not allowed at module level\n"},
+		{"error with none runs", []string{"-X", "spry.fallback=error", "-c", "print(1)"}, cli.ExitOK, "1\n", ""},
+		{"error merged with a type error", []string{"-X", "spry.fallback=error", "-c", "y: int = 'a'\ndef f(x: int | str):\n    return x + x\nprint(f(1))\n"}, cli.ExitFailure, "",
+			"<string>:1:1: error TYP140: value of type str is not assignable to int\n<string>:3:12: error TYP200: union: an operand is a union\n"},
+		{"the last spry.fallback wins", []string{"-X", "spry.fallback=error", "-X", "spry.fallback=warn", "-c", fallback}, cli.ExitOK, "2\n", warning},
+		{"the last spry.fallback wins over warn", []string{"-X", "spry.fallback=warn", "-X", "spry.fallback=error", "-c", fallback}, cli.ExitFailure, "", failure},
+		{"unsupported value", []string{"-X", "spry.fallback=maybe", "-c", "pass"}, cli.ExitUsage, "", "spry: option -X is not supported yet\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := cli.Run(context.Background(), cli.Process{Args: tt.args, Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Dir: t.TempDir()})
+			require.Equal(t, tt.code, code)
+			require.Equal(t, tt.stdout, stdout.String())
+			require.Equal(t, tt.stderr, stderr.String())
+		})
+	}
 }
 
 // dump runs spry on a file with the given spry.dump stages and returns what

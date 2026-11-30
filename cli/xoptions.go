@@ -27,6 +27,10 @@ const (
 	optionDumpExit = "spry.dump.exit"
 	optionOpt      = "spry.opt"
 	optionJIT      = "spry.jit"
+	optionFallback = "spry.fallback"
+
+	fallbackWarn  = "warn"
+	fallbackError = "error"
 
 	// defaultOptLevel is the level of -X spry.opt when none is given.
 	defaultOptLevel = 2
@@ -49,7 +53,8 @@ func XOptions() *cobra.Command {
 }
 
 // Accepts reports whether spry implements the option value: spry.dump with
-// the stages it can print, spry.dump.exit and spry.opt with a level 0..3.
+// the stages it can print, spry.dump.exit, spry.opt with a level 0..3,
+// spry.jit with an integer threshold and spry.fallback with warn or error.
 func (x *xoptions) Accepts(value string) bool {
 	if value == optionDumpExit {
 		return true
@@ -61,6 +66,9 @@ func (x *xoptions) Accepts(value string) bool {
 	if n, ok := strings.CutPrefix(value, optionJIT+"="); ok {
 		_, err := strconv.Atoi(n)
 		return err == nil
+	}
+	if policy, ok := strings.CutPrefix(value, optionFallback+"="); ok {
+		return policy == fallbackWarn || policy == fallbackError
 	}
 	list, ok := strings.CutPrefix(value, optionDump+"=")
 	if !ok {
@@ -147,12 +155,18 @@ func (x *xoptions) jitThreshold() int {
 	return interp.DefaultThreshold
 }
 
-// parseOptLevel parses one digit 0..3.
-func parseOptLevel(text string) (int, bool) {
-	if len(text) != 1 || text[0] < '0' || text[0] > '0'+maxOptLevel {
-		return 0, false
+// fallbackPolicy is the argument of the last spry.fallback option (warn or
+// error), or "" when there is none.
+func (x *xoptions) fallbackPolicy() string {
+	if x == nil {
+		return ""
 	}
-	return int(text[0] - '0'), true
+	for i := len(x.values) - 1; i >= 0; i-- {
+		if policy, ok := strings.CutPrefix(x.values[i], optionFallback+"="); ok {
+			return policy
+		}
+	}
+	return ""
 }
 
 // exits reports whether spry.dump.exit was given.
@@ -166,6 +180,14 @@ func (x *xoptions) exits() bool {
 		}
 	}
 	return false
+}
+
+// parseOptLevel parses one digit 0..3.
+func parseOptLevel(text string) (int, bool) {
+	if len(text) != 1 || text[0] < '0' || text[0] > '0'+maxOptLevel {
+		return 0, false
+	}
+	return int(text[0] - '0'), true
 }
 
 // xoptionsOf returns the -X values of the root that cmd is composed under, or

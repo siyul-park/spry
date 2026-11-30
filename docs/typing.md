@@ -120,7 +120,7 @@ Each site where an operation is dispatched at run time on an `Any` operand is a 
 | `dynamic-item` | An item that cannot be shaped statically (variable tuple index, wrong unpacking count, starred set/tuple item, `**` in a dict display) |
 | `any-value` | An operand is an `Any` that an earlier site or a library signature produced |
 
-One fallback is reported per site; a specific reason replaces `any-value`. Format (docs/subset.md): `file:line:col: warning TYP200: ...`. Fallbacks are counted in `-X spry.dump=types` (`fallbacks N`). The `-X spry.fallback=warn|error` policy is still pending: the option is not accepted yet (docs/cli.md).
+One fallback is reported per site; a specific reason replaces `any-value`. Format (docs/subset.md): `file:line:col: warning TYP200: ...`. Fallbacks are counted in `-X spry.dump=types` (`fallbacks N`). `-X spry.fallback=warn|error` prints them as `warning TYP200` or fails the run with `error TYP200` (docs/cli.md); the default is silent.
 
 ## Testing
 

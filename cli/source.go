@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -60,8 +59,13 @@ func compile(cmd *cobra.Command, name string, src []byte, argv []string) error {
 	if x.dumps(dumpTypes) && checked != nil && info != nil {
 		_, _ = io.WriteString(stderr, types.Dump(checked, info))
 	}
+	policy := x.fallbackPolicy()
+	diags := fallbackDiagnostics(policy, info)
 	if err != nil {
-		return typeFailure(name, src, err)
+		return typeFailure(name, src, err, diags)
+	}
+	if failure := fallbackFailure(stderr, policy, diags); failure != nil {
+		return failure
 	}
 	if x.exits() && last == dumpTypes {
 		return nil
@@ -101,7 +105,7 @@ func programDir(cmd *cobra.Command, name string) (string, error) {
 // typeFailure reports the failure of types.Check: a compile-stage SyntaxError
 // of the main module as CPython prints it, or each type diagnostic on its own
 // line as types.Error renders it, without the "spry: " prefix.
-func typeFailure(name string, src []byte, err error) error {
+func typeFailure(name string, src []byte, err error, diags []diagnostic) error {
 	var syntax scanner.ErrorList
 	if errors.As(err, &syntax) {
 		// The error comes from the compiler, not the parser: CPython reports
@@ -116,11 +120,11 @@ func typeFailure(name string, src []byte, err error) error {
 	if !errors.As(err, &list) {
 		return err
 	}
-	var out strings.Builder
+	merged := make([]diagnostic, 0, len(list)+len(diags))
 	for _, e := range list {
-		out.WriteString(e.Error() + "\n")
+		merged = append(merged, diagnostic{pos: e.Pos, text: e.Error()})
 	}
-	return &syntaxError{text: out.String()}
+	return &syntaxError{text: renderDiagnostics(append(merged, diags...))}
 }
 
 // syntaxFailure turns a parse failure into the SyntaxError report CPython

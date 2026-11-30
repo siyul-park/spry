@@ -105,7 +105,7 @@ A construct marked Restricted that cannot be proven statically becomes `Any` and
 foo.py:12:5: warning TYP200: <reason>: <message>
 ```
 
-Reasons are a closed set (docs/typing.md). An explicit `Any` annotation is an opt-out and is not reported. `-X spry.fallback=error` will upgrade these to errors and `warn` will print them; the option is pending and the default is silent but counted in `-X spry.dump=types`. Errors always use `error TYPnnn`, warnings `warning TYP200`.
+Reasons are a closed set (docs/typing.md). An explicit `Any` annotation is an opt-out and is not reported. `-X spry.fallback=error` upgrades these to errors and `warn` prints them (docs/cli.md); the default is silent but counted in `-X spry.dump=types`. Errors always use `error TYPnnn`, warnings `warning TYP200`.
 
 ## Documented Divergences
 

@@ -35,6 +35,7 @@ type solver struct {
 	setters   map[*Func]*Func
 	prelude   *source
 	decos     map[*Func]*global
+	cands     []*spec
 }
 
 // fn is a function with a body of the program, or the body of a module.
@@ -99,6 +100,9 @@ func (c *solver) run() {
 		s := c.newSpec(fn, nil, "")
 		c.inits = append(c.inits, s)
 		c.enqueue(s)
+	}
+	if c.p.exports {
+		c.exportCandidates()
 	}
 	c.drain()
 	c.finish()
@@ -232,6 +236,14 @@ func (c *solver) finish() {
 	for _, s := range c.inits {
 		mark(s)
 	}
+	var exports []Export
+	for _, s := range c.cands {
+		if exportable(s) {
+			mark(s)
+			exports = append(exports, Export{Func: s.Func, Spec: s.Spec})
+		}
+	}
+	c.info.Exports = exports
 	var fns []*fn
 	for _, fn := range c.fns {
 		fns = append(fns, fn)
@@ -296,6 +308,27 @@ func (c *solver) finish() {
 	c.scrub()
 }
 
+// exportCandidates lists the module-level functions of the main module that
+// qualify by their declaration, and makes their declared specializations.
+func (c *solver) exportCandidates() {
+	main := c.p.order[0].mod
+	names := main.scope.Names()
+	sort.Strings(names)
+	for _, name := range names {
+		f, ok := main.scope.Lookup(name).(*Func)
+		if !ok || f.module != main || f.name != name || f.scope == nil {
+			continue
+		}
+		fn := c.funcOf(f)
+		if fn == nil || fn.opaque || fn.gen || len(fn.def.DecoratorList) > 0 || !exportableParams(f.sig) || fn.ret == nil && !boundaryResult(f.sig.result) {
+			continue
+		}
+		args := make([]Type, f.sig.tparams.Len())
+		s := c.specFor(fn, nil, args, nil, nil)
+		c.cands = append(c.cands, s)
+	}
+}
+
 func dedupe(list ErrorList) ErrorList {
 	var out ErrorList
 	seen := map[string]bool{}
@@ -307,6 +340,44 @@ func dedupe(list ErrorList) ErrorList {
 		}
 	}
 	return out
+}
+
+// exportableParams reports whether every parameter of sig is positional and
+// has an annotation that crosses the boundary.
+func exportableParams(sig *Signature) bool {
+	if sig == nil {
+		return false
+	}
+	for _, tp := range sig.tparams.slice() {
+		if !tp.implicit {
+			return false
+		}
+	}
+	for _, p := range sig.params.slice() {
+		if p.paramKind > PositionalOrKeyword || !isBoundaryType(p.typ) {
+			return false
+		}
+	}
+	return true
+}
+
+// exportable reports whether a candidate has a result that crosses the
+// boundary, before the specs are published.
+func exportable(s *spec) bool {
+	r := s.fn.sig.result
+	if s.fn.ret != nil {
+		r = finalType(s.result)
+	}
+	return boundaryResult(r)
+}
+
+func boundaryResult(r Type) bool {
+	return isBoundaryType(r) || isBuiltin(Unalias(Default(r)), "NoneType")
+}
+
+func isBoundaryType(t Type) bool {
+	t = Unalias(Default(t))
+	return isBuiltin(t, "int") || isBuiltin(t, "float") || isBuiltin(t, "bool") || isBuiltin(t, "str")
 }
 
 // publish completes the exported part of s.

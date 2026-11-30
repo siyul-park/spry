@@ -483,6 +483,113 @@ func TestSite(t *testing.T) {
 	require.Equal(t, stmt.End(), site.End())
 }
 
+func TestWithExports(t *testing.T) {
+	names := func(c *checked) []string {
+		var out []string
+		for _, e := range c.info.Exports {
+			out = append(out, e.Func.FullName())
+		}
+		return out
+	}
+
+	t.Run("exports an uncalled annotated function", func(t *testing.T) {
+		c := mustCheck(t, "def f(x: int) -> int:\n    return x + 1\n", types.WithExports())
+
+		require.Equal(t, []string{"f"}, names(c))
+		e := c.info.Exports[0]
+		require.Contains(t, c.info.Specs[e.Func], e.Spec)
+		require.Equal(t, "int", e.Spec.Signature.Result().String())
+	})
+
+	t.Run("builds nothing without the option", func(t *testing.T) {
+		c := mustCheck(t, "def f(x: int) -> int:\n    return x + 1\n")
+
+		require.Nil(t, c.info.Exports)
+		require.Empty(t, c.info.Specs[c.mod.Scope().Lookup("f").(*types.Func)])
+	})
+
+	t.Run("infers a static result", func(t *testing.T) {
+		c := mustCheck(t, "def f(x: float, y: bool, s: str):\n    return x * 2.0\n", types.WithExports())
+
+		require.Equal(t, []string{"f"}, names(c))
+		require.Equal(t, "float", c.info.Exports[0].Spec.Signature.Result().String())
+	})
+
+	t.Run("exports a function with defaults and a None result", func(t *testing.T) {
+		c := mustCheck(t, "def f(x: int, y: int = 2) -> None:\n    pass\n", types.WithExports())
+
+		require.Equal(t, []string{"f"}, names(c))
+	})
+
+	t.Run("shares the specialization of a call", func(t *testing.T) {
+		c := mustCheck(t, "def f(x: int) -> int:\n    return x\nprint(f(1))\n", types.WithExports())
+
+		require.Equal(t, []string{"f"}, names(c))
+		require.Len(t, c.info.Specs[c.info.Exports[0].Func], 1)
+	})
+
+	t.Run("a declined function does not change inference", func(t *testing.T) {
+		src := "X = 1\ndef f(a: int) -> list[int]:\n    global X\n    X = \"s\"\n    return []\nprint(X + 1)\n"
+
+		c := mustCheck(t, src, types.WithExports())
+
+		require.Empty(t, names(c))
+		require.Equal(t, "int", c.mod.Scope().Lookup("X").Type().String())
+	})
+
+	t.Run("declines what a host cannot call", func(t *testing.T) {
+		c := mustCheck(t, `
+def deco(f):
+    return f
+
+def unannotated(x) -> int:
+    return 1
+
+def partly(x: int, y) -> int:
+    return 1
+
+def varargs(*xs: int) -> int:
+    return 1
+
+def kwargs(**kw: int) -> int:
+    return 1
+
+def keyword(x: int, *, y: int) -> int:
+    return 1
+
+def lists(x: list[int]) -> int:
+    return 1
+
+def listresult(x: int) -> list[int]:
+    return [x]
+
+def generic[T](x: T) -> T:
+    return x
+
+def gen(x: int):
+    yield x
+
+def inferred_any(x: int):
+    return [x]
+
+@deco
+def decorated(x: int) -> int:
+    return x
+
+class C:
+    def method(self, x: int) -> int:
+        return x
+
+def outer(x: int) -> int:
+    def inner(y: int) -> int:
+        return y
+    return inner(x)
+`, types.WithExports())
+
+		require.Equal(t, []string{"outer"}, names(c))
+	})
+}
+
 // TestCheck runs the checks of Check: symbol tables, compile-stage syntax
 // errors, the loader, annotation evaluation and the CPython corpus.
 func TestCheck(t *testing.T) {

@@ -26,6 +26,7 @@ type program struct {
 	decl     *declarer
 	errs     ErrorList
 	stubs    bool
+	exports  bool
 }
 
 // root is one sys.path entry.

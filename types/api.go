@@ -23,6 +23,8 @@ type Info struct {
 	Scopes     map[ast.Node]*Scope
 	Specs      map[*Func][]*Spec
 	Fallbacks  []Fallback
+	// Exports lists, with WithExports, the functions a host can call by name.
+	Exports []Export
 	// Defined holds the loads of a name that are not always bound: a name
 	// that is possibly bound or never bound when it is read.
 	Defined map[*ast.Name]Definedness
@@ -148,6 +150,14 @@ type Fallback struct {
 	Msg      string
 }
 
+// Export is a function of the main module that WithExports makes callable by
+// name: the function with its declared specialization, the one that its
+// annotations alone determine.
+type Export struct {
+	Func *Func
+	Spec *Spec
+}
+
 // Import is the outcome of one import site. A site that cannot import is not
 // an error of the program: Python raises at run time, and so does the code
 // generated for it.
@@ -167,7 +177,8 @@ type ImportKind uint8
 type Option func(*config)
 
 type config struct {
-	roots []root
+	roots   []root
+	exports bool
 }
 
 type typeMode uint8
@@ -223,6 +234,20 @@ func WithFS(fsys fs.FS, dir string) Option {
 	return func(c *config) { c.roots = append(c.roots, root{fsys: fsys, dir: dir}) }
 }
 
+// WithExports asks Check to build the declared specialization of every
+// module-level function of the main module that a host can call by name, so
+// that it exists even when the program never calls it, and to list each in
+// Info.Exports. A function is exported when it is a plain def (not a method,
+// not nested, not decorated, not a generator), every parameter is annotated,
+// positional (no *args, **kwargs or keyword-only parameter) and typed int,
+// float, bool or str, and its result, annotated or inferred, is one of those
+// or None. Parameters with defaults are allowed; a caller still passes every
+// argument. Without the option nothing is built for an uncalled function and
+// Info.Exports is nil.
+func WithExports() Option {
+	return func(c *config) { c.exports = true }
+}
+
 // Check loads every module reachable from file, the module named filename,
 // and establishes its scopes and declarations. A compile-stage SyntaxError of
 // the main module is returned first, as a scanner.ErrorList that holds the
@@ -235,6 +260,7 @@ func Check(fset *token.FileSet, filename string, file *ast.Module, opts ...Optio
 	}
 	info := newInfo()
 	p := newProgram(fset, info, cfg.roots)
+	p.exports = cfg.exports
 	main, err := p.addMain(filename, file)
 	if err != nil {
 		return main.mod, info, err

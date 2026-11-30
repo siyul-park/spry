@@ -39,6 +39,19 @@ func TestNewInt(t *testing.T) {
 		require.Equal(t, types.I64(math.MaxInt64), v)
 	})
 
+	t.Run("an int64 is the word NewInt makes of it", func(t *testing.T) {
+		vm := newVM(t)
+
+		for _, x := range []int64{0, -1, 1 << 47, -1 << 48, math.MaxInt64, math.MinInt64} {
+			w, err := rt.NewInt64(vm, x)
+			require.NoError(t, err)
+			got, err := builtins.Int(vm, w)
+			require.NoError(t, err)
+			require.Equal(t, x, got.Int64())
+			require.Equal(t, w.Kind(), intWord(t, rt, vm, got.String()).Kind())
+		}
+	})
+
 	t.Run("equal bigints are one object", func(t *testing.T) {
 		vm := newVM(t)
 		a := intWord(t, rt, vm, "18446744073709551616")

@@ -1047,3 +1047,87 @@ func hotLoop(tb testing.TB, code *program.Program, name string, whole bool) opco
 	}
 	return out
 }
+
+func TestCompileExports(t *testing.T) {
+	const src = `
+def total(n: int, step: int) -> int:
+    s = 0
+    for i in range(n):
+        s += i * step
+    return s
+
+def ratio(x: float, flag: bool, name: str) -> float:
+    return x
+
+def hidden(xs: list[int]) -> int:
+    return 0
+
+def used(x: int) -> int:
+    return x
+
+print(used(1))
+`
+	compile := func(t *testing.T, opts []types.Option, level int) *interp.Program {
+		t.Helper()
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, "m.py", strings.NewReader(src))
+		require.NoError(t, err)
+		mod, info, err := types.Check(fset, "m.py", file, opts...)
+		require.NoError(t, err)
+		prog, err := ssa.Build(fset, mod, info)
+		require.NoError(t, err)
+		require.NoError(t, optimize.Run(prog, level, optimize.WithVerify()))
+		p, err := compiler.Compile(prog, compiler.WithLevel(level))
+		require.NoError(t, err)
+		return p
+	}
+
+	for _, level := range []int{0, 1, 2, 3} {
+		t.Run("exports the declared signature that survives minivm at level "+strconv.Itoa(level), func(t *testing.T) {
+			p := compile(t, []types.Option{types.WithExports()}, level)
+
+			var got []string
+			for _, e := range p.Exports {
+				got = append(got, e.Module+"."+e.Name+" "+e.Type.String())
+				require.Equal(t, e.Name, p.Funcs[funcIndex(t, p, e.Const)].QualName)
+			}
+			require.Equal(t, []string{
+				"__main__.total func(int,int) -> int",
+				"__main__.ratio func(f64,i1,str) -> f64",
+				"__main__.used func(int) -> int",
+			}, got)
+		})
+	}
+
+	t.Run("emits no export without the option", func(t *testing.T) {
+		p := compile(t, nil, 2)
+
+		require.Empty(t, p.Exports)
+		require.NotContains(t, printedProgram(t, p), "total")
+	})
+
+	t.Run("leaves the code of the program unchanged", func(t *testing.T) {
+		with := compile(t, []types.Option{types.WithExports()}, 2)
+		without := compile(t, nil, 2)
+
+		require.Equal(t, funcBody(printedProgram(t, without), "__main__.used"), funcBody(printedProgram(t, with), "__main__.used"))
+	})
+}
+
+func funcIndex(t *testing.T, p *interp.Program, c int) int {
+	t.Helper()
+	for i, f := range p.Funcs {
+		if f.Const == c {
+			return i
+		}
+	}
+	require.FailNow(t, "no function for the constant")
+	return -1
+}
+
+func printedProgram(t *testing.T, p *interp.Program) string {
+	t.Helper()
+	var out bytes.Buffer
+	require.NoError(t, p.Print(&out))
+	return out.String()
+}

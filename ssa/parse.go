@@ -726,6 +726,7 @@ func (p *parser) header(f *Function) (err error) {
 		}
 		f.Source = string(b)
 	}
+	f.Export = p.accept("!export")
 	if p.accept("!pos") {
 		if f.Pos, err = p.position(); err != nil {
 			return err

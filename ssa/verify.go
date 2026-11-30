@@ -52,6 +52,7 @@ const (
 	codeConst              // constants
 	codeField              // field access
 	codeNarrow             // narrowed integers
+	codeExport             // exported functions
 )
 
 const (
@@ -131,9 +132,37 @@ func (v *verifier) function(f *Function) {
 	case f.Yield.Kind != KindInvalid || f.Send.Kind != KindInvalid:
 		v.report(codeGen, "only a generator has yield and send types")
 	}
+	if f.Export && !isBoundary(f) {
+		v.report(codeExport, "an exported function has a body, no captures, and only int, f64, i1 and str parameters and a result of those or none")
+	}
 	if len(f.Blocks) > 0 {
 		v.body(f, names)
 	}
+}
+
+// isBoundary reports whether f has the shape of an export: a body, no
+// captures, and parameters and a result that cross the host boundary.
+func isBoundary(f *Function) bool {
+	if len(f.Blocks) == 0 || len(f.Captures) > 0 || f.Generator || !scalarKind(f.Result) && f.Result.Kind != KindNone {
+		return false
+	}
+	for _, p := range f.Params {
+		if !scalarKind(p.Typ) {
+			return false
+		}
+	}
+	return !f.Result.Nullable
+}
+
+func scalarKind(t Type) bool {
+	if t.Nullable {
+		return false
+	}
+	switch t.Kind {
+	case KindInt, KindF64, KindI1, KindStr:
+		return true
+	}
+	return false
 }
 
 func (v *verifier) body(f *Function, names map[string]bool) {

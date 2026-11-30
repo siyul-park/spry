@@ -101,6 +101,11 @@ func (r *Runtime) SetFuncNames(names map[int]string) {
 	r.funcNames = names
 }
 
+// NewInt64 is NewInt for a value that fits int64, without a big.Int.
+func (r *Runtime) NewInt64(vm *interp.Interpreter, x int64) (types.Boxed, error) {
+	return wordOf(vm, x)
+}
+
 // NewInt returns the int word of x with one reference owned by the caller. A
 // value that fits int64 is an i64 word, inline or a heap I64; any other value
 // is the hash-consed Bigint.

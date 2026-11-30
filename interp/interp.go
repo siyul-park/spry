@@ -22,6 +22,11 @@ type Interpreter struct {
 	rt      *builtins.Runtime
 	funcs   map[int]int // heap address of a function → index in Program.Funcs
 	lines   map[string][]string
+	exports map[string]*export
+	// ran is set once Run has finished; calling is set during a Call, whose
+	// root frame is not Python's.
+	ran, calling bool
+	blank        int // heap address of the empty string that clears a str argument
 }
 
 // Option configures an Interpreter.
@@ -124,6 +129,9 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 	if err := link(code, p.Imports, rt); err != nil {
 		return nil, err
 	}
+	if err := i.bindExports(code); err != nil {
+		return nil, err
+	}
 	vmOpts := []vminterp.Option{vminterp.WithFrame(RecursionLimit), vminterp.WithStack(stackSlots), vminterp.WithThreshold(cfg.jit)}
 	if cfg.prof != nil {
 		vmOpts = append(vmOpts, vminterp.WithProfiler(cfg.prof))
@@ -162,6 +170,7 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 func (i *Interpreter) Run(ctx context.Context) error {
 	err := i.vm.Run(ctx)
 	if err == nil {
+		i.ran = true
 		return nil
 	}
 	return i.translate(ctx, err)

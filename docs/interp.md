@@ -2,7 +2,7 @@
 
 Package: `interp` (imports `builtins`, `token` and minivm). It is spry's runtime: the program artifact the compiler produces, linking, execution, exceptions and tracebacks, values seen from Go, and monitoring. It plays the roles of CPython's code objects, `Py_RunMain`, `PyErr_Print`, `traceback` and `sys.monitoring`. Files that also import minivm's `interp` alias it `vminterp`.
 
-Status: P3 (docs/roadmap.md). Implemented: Program, Interpreter (`New`, `Run`, `Close`) and Errors. Planned: `Call`, `WithModule`, `WithMonitor`, handles, `NewHostModule` and monitoring (the sections below say which). Decisions: ADR 0013 (model), ADR 0014 (source map), ADR 0016 (module ABI), ADR 0017 (monitoring).
+Status: P3 (docs/roadmap.md). Implemented: Program, Interpreter (`New`, `Run`, `Call`, `Close`) and Errors. Planned: `WithModule`, `WithMonitor`, handles, `NewHostModule` and monitoring (the sections below say which). Decisions: ADR 0013 (model), ADR 0014 (source map), ADR 0016 (module ABI), ADR 0017 (monitoring).
 
 ## Program
 
@@ -69,14 +69,32 @@ func WithModule(m *Module) Option   // planned: import provider (ADR 0016)
 func WithMonitor(m Monitor) Option  // planned: PEP 669 events (ADR 0017)
 
 func (i *Interpreter) Run(ctx context.Context) error
-func (i *Interpreter) Call(ctx context.Context, name string, args ...any) (any, error) // planned
+func (i *Interpreter) Call(ctx context.Context, name string, args ...any) (any, error)
 func (i *Interpreter) Close() error
 ```
 
 - `New` clones the minivm program, replaces the placeholder constant of each import with the host function that the `builtins` runtime provides for `module.name` (a later step adds `WithModule` providers after it), sets minivm's frame limit to `RecursionLimit` (1000, CPython's default; the top-level code is a frame) and its operand stack to 2^18 slots, creates the minivm interpreter, and maps the heap address of each function constant (`Const(i).Ref()`; address 0 is the top-level code) to its `Funcs` entry. A missing or mistyped import is `ErrLink` naming `module.name`; a nil program is `ErrProgram`. The `Program` is not modified, so several interpreters may share one. Defaults: stdin empty, stdout and stderr discard, no fuel limit, source text read from disk. `WithStdout` is the writer of `print`; `WithStderr` receives the text of `sys.exit("message")`. `WithArgs` and `WithEnv` are recorded for `sys` and `os` (not read yet).
 - `Run` executes the top-level code and returns nil, `*Exit` or `*Exception`. Other errors (fuel exhausted, context cancelled, heap limit) are returned wrapped (`interp: run: ...`), with their minivm sentinel (`ErrFuelExhausted`, `ErrHeapExhausted`, the context's error) preserved for `errors.Is`. `Run` translates on the Go side (ADR 0013), from the error minivm returns when the exception escapes (below). The compiler may add the trampoline later without changing `Run`'s results.
-- `Call` calls an export by `module.qualname` with Go values (below) and returns the result. It must not be called while `Run` is active on another goroutine; an `Interpreter` is owned by one goroutine, like minivm's.
+- `Call` calls an export by `module.qualname` (`__main__.f`) with Go values (below) and returns the result; see Calls below. It must not be called while `Run` is active on another goroutine; an `Interpreter` is owned by one goroutine, like minivm's.
 - `Close` releases the minivm interpreter (and, once handles exist, all handles not yet released). It is idempotent.
+
+## Calls
+
+```go
+var ErrNotRun, ErrNoExport error
+```
+
+`Call` runs the guest function of an `Export` (ADR 0016) as the root of a minivm run, outside `Run`. The program must have been compiled from a checker run with `types.WithExports`.
+
+- **Before `Run`.** A `Call` before a `Run` that returned nil is an error wrapping `ErrNotRun`: the top-level code defines the globals an export may read, as CPython's import does. A `Run` that ended in `*Exit` or `*Exception` does not count. An unknown name, or a function that is not exported, wraps `ErrNoExport` and names the function.
+- **Arguments.** Every parameter is passed: `Call` does not apply defaults, so omitting a parameter that has one raises the missing-argument `TypeError` below. That is a `# spry-divergence`: CPython fills the default in, and says `takes from 1 to 2 positional arguments` where `Call` says `takes 2`. `int` takes any Go integer type or a `*big.Int`, `float` any Go float or integer (an integer too large for a float is `OverflowError: int too large to convert to float`), `bool` a `bool` and `str` a `string`. Anything else, or a wrong count, is an `*Exception` of class `TypeError` with CPython's text for the count (`f() takes 2 positional arguments but 3 were given`, `f() takes 1 positional argument but 2 were given`; too few: `f() missing 1 required positional argument: 'x'`, `f() missing 2 required positional arguments: 'a' and 'b'`, `f() missing 3 required positional arguments: 'a', 'b', and 'c'`, naming the parameters from the first one not given) and `f() argument 2: expected int, got str` for a type (`float`, `bool`, `str`, `bytes`, `NoneType`, `tuple`, or the Go type for a value with no Python type). `bool` is not accepted for `int`. `Export.Params` carries the parameter names.
+- **Results.** `int64` or `*big.Int` (a fresh value), `float64`, `bool`, `string`, `nil` for `None`.
+- **Failures.** A Python exception that escapes is the `*Exception` of `Run`, with its traceback (the frames of the function and what it called); `SystemExit` is `*Exit`; fuel, heap and context errors are wrapped as for `Run`. The interpreter can be called again after any of them.
+- **Not yet.** An export whose parameters or result are `list`, `dict`, `set`, `bytes`, tuples or instances is not exported (ADR 0016); handles arrive with them. `bytes` is also not lowered by the compiler yet.
+
+The arguments reach the function as words in globals that a one-call shim function reads: minivm's codec would box a small int as a heap cell, where an int word is an inline `i64`, so the shim is the only call the codec makes, and it passes no parameters. After the call the reference arguments are replaced (an int by the word 0, a str by a shared empty string), so a finished call retains none. Calling needs minivm's reflection-based function decoding (`Interpreter.Unmarshal` into a Go func); the public `Invoke` of minivm#405 would remove the shim and the globals.
+
+The shim is one more frame, so a `Call` allows 998 Python frames where `Run` allows the `<module>` frame and 999 more. A `Call` made while a Python function runs (from a host function, such as the writer of `WithStdout`) nests on the same interpreter.
 
 ## Errors
 
@@ -148,7 +166,7 @@ Go code never sees minivm types (ADR 0013).
 
 | Python | Go |
 |---|---|
-| `int` | `int64` when it fits, else `*big.Int`; arguments may be any Go integer type |
+| `int` | `int64` when it fits, else `*big.Int`; arguments may be any Go integer type (`Call`) |
 | `float` | `float64` |
 | `bool` | `bool` |
 | `str` | `string` |

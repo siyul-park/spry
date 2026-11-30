@@ -81,11 +81,23 @@ func Build(fset *token.FileSet, main *types.Module, info *types.Info) (*Program,
 		}
 	}
 	b.completeMethods()
+	b.markExports()
 	b.prog.Entry = b.mods[main].Init
 	if err := Verify(b.prog); err != nil {
 		return b.prog, err
 	}
 	return b.prog, nil
+}
+
+// markExports marks the functions of info.Exports whose lowered signature
+// crosses the boundary. A function whose types lowered to anything else is
+// not exported.
+func (b *builder) markExports() {
+	for _, e := range b.info.Exports {
+		if fn := b.funcs[e.Spec]; fn != nil && isBoundary(fn) {
+			fn.Export = true
+		}
+	}
 }
 
 // userModules lists main and what it imports that has a body, each module

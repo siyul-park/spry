@@ -3,6 +3,7 @@ package compiler
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/siyul-park/minivm/instr"
@@ -30,6 +31,7 @@ type unit struct {
 	order   []*importDef
 	sources []interp.Source
 	entry   *function
+	exports []*function
 	prog    *program.Program
 	helpers map[string]*vmtypes.Function // iterator helpers by name
 	classes *classTable
@@ -149,11 +151,17 @@ func (u *unit) compile(p *ssa.Program) (err error) {
 			fn.shell.Typ = typ
 			u.funcs = append(u.funcs, fn)
 			u.byFunc[f] = fn
+			if f.Export {
+				u.exports = append(u.exports, fn)
+			}
 		}
 	}
 	u.entry = u.funcs[0]
 	for _, fn := range u.funcs {
 		newLowerer(u, fn).lower()
+	}
+	for _, fn := range u.exports {
+		u.pb.Const(fn.shell) // no call site adds a function that nothing calls
 	}
 	code, err := u.pb.Build()
 	if err != nil {
@@ -171,6 +179,7 @@ func (u *unit) link() (*interp.Program, error) {
 		if _, err := optimize.New(optimize.Level(u.cfg.level)).Optimize(u.prog); err != nil {
 			return nil, fmt.Errorf("%w: optimize: %w", ErrGen, err)
 		}
+		u.restore()
 	}
 	if err := program.Verify(u.prog); err != nil {
 		return nil, fmt.Errorf("%w: verify: %w\n%s", ErrGen, err, u.prog)
@@ -216,7 +225,29 @@ func (u *unit) link() (*interp.Program, error) {
 		}
 		imports = append(imports, interp.Import{Const: c, Module: d.module, Name: d.name, Type: d.sig})
 	}
-	return interp.NewProgram(u.prog, funcs, u.sources, u.classes.descriptors(u.modules), imports, nil)
+	var exports []interp.Export
+	for _, fn := range u.exports {
+		c, ok := consts[fn.shell.Name]
+		if !ok {
+			return nil, fmt.Errorf("%w: export %s is missing from the program", ErrGen, qualified(fn.f))
+		}
+		exports = append(exports, interp.Export{Const: c, Module: fn.f.Module.Name, Name: fn.f.Source, Params: exportParams(fn.f), Type: exportSignature(fn.f)})
+	}
+	return interp.NewProgram(u.prog, funcs, u.sources, u.classes.descriptors(u.modules), imports, exports)
+}
+
+// restore appends the export functions that the optimizer dropped. Its
+// compaction removes a function constant that no code names and has no option
+// to keep one (minivm#404), but it counts what every function of the pool
+// refers to, so an export's own constants are kept and renumbered and the
+// function is valid as it was. Builder.Const keeps the shell as the pool entry
+// and the optimizer rewrites it in place, so the shell is the function.
+func (u *unit) restore() {
+	for _, fn := range u.exports {
+		if !slices.ContainsFunc(u.prog.Constants, func(c vmtypes.Value) bool { return c == vmtypes.Value(fn.shell) }) {
+			u.prog.Constants = append(u.prog.Constants, fn.shell)
+		}
+	}
 }
 
 // importOf returns the placeholder constant of the host function module.name.
@@ -279,6 +310,27 @@ func (u *unit) helper(name string, typ *vmtypes.FunctionType, body func(fb *vmty
 	fn := &vmtypes.Function{Name: name, Typ: typ, Code: built.Code, Locals: built.Locals}
 	u.helpers[name] = fn
 	return fn
+}
+
+// exportParams names the parameters of an export as Python does.
+func exportParams(f *ssa.Function) []string {
+	names := make([]string, len(f.Params))
+	for i, p := range f.Params {
+		names[i] = p.Var
+		if names[i] == "" {
+			names[i] = p.Name
+		}
+	}
+	return names
+}
+
+// exportSignature is the signature of an export at the host boundary.
+func exportSignature(f *ssa.Function) builtins.Signature {
+	sig := builtins.Signature{Result: f.Result.String()}
+	for _, p := range f.Params {
+		sig.Params = append(sig.Params, p.Typ.String())
+	}
+	return sig
 }
 
 func signatureOf(f *ssa.Function) (*vmtypes.FunctionType, error) {

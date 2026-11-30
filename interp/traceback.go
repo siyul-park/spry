@@ -18,6 +18,9 @@ func (i *Interpreter) traceback(frames []types.Frame) []Frame {
 		if !ok {
 			continue
 		}
+		if i.calling && k == len(frames)-1 {
+			continue // the root frame of a Call holds no Python code
+		}
 		ip := frames[k].IP
 		if k > 0 {
 			ip--

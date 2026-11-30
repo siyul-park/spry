@@ -116,6 +116,8 @@ func TestVerify(t *testing.T) {
 			{"yield outside a generator", "  ret %x", "  %5 = yield 1 : none\n  ret %x", "SSA011"},
 			{"constant of the wrong type", "add %r, %1", "add %r, 'x':int", "SSA015"},
 			{"loadfield on a nullable class", "loadfield %o.x", "loadfield %n.x", "SSA016"},
+			{"export with an object parameter", "-> int {\nb0:\n  %0 = call", "-> int !export {\nb0:\n  %0 = call", "SSA018"},
+			{"export of a generator", "send none {\nb0:\n  %0 = yield", "send none !export {\nb0:\n  %0 = yield", "SSA018"},
 		}
 		for _, c := range cases {
 			src := strings.Replace(valid, c.old, c.new, 1)

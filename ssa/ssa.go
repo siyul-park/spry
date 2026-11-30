@@ -73,7 +73,11 @@ type Function struct {
 	// Collects is set on a function that a call may give fewer or more
 	// arguments than it has parameters: it has a default, *args, **kwargs or a
 	// keyword-only parameter.
-	Collects  bool
+	Collects bool
+	// Export marks a function that a host calls by name as Module.Source: its
+	// parameters are int, f64, i1 or str, and so is its result, or none. No
+	// pass removes it or changes its signature.
+	Export    bool
 	Generator bool
 	Yield     Type
 	Send      Type

@@ -18,7 +18,7 @@ Status: P3 (docs/roadmap.md), in progress. Implemented: scalar SSA (`i1`, `int` 
 
 ```text
 ssa.Program (optimized)
-  → classes (ids, descriptors), imports, exports (planned), function constants
+  → classes (ids, descriptors), imports, exports (functions of `ssa.Function.Export`), function constants
   → per function: liveness, local allocation, block order, stack scheduling
   → instruction selection, with the source map recorded per instruction
   → FunctionBuilder (labels, Try ranges (planned), source IDs) → program.Builder
@@ -153,6 +153,10 @@ Operations without a direct opcode (hashing, `repr`, bigint, formatting, sorting
 - `alloc @C` is `STRUCT_NEW_DEFAULT` with the struct of `C` and a `STRUCT_SET` of the class id; the constructor is the `__init__` call the builder emits after it. An instance is a key of a dict or set by identity (`any` keys, `REF_EQ`-like map identity); a class with `__eq__`/`__hash__` takes the `dyn*` path and is a `GEN` error until the hashed table exists.
 - Exceptions: a user exception class is a class struct that starts with the `BaseException` fields (Exceptions below); `interp` reads them by name in `Class.Fields` (docs/interp.md).
 - Default and keyword arguments are resolved by the builder; a `dyncall` is the dynamic call of Dynamic operations below, which applies no defaults.
+
+## Exports
+
+A function with `ssa.Function.Export` (`types.WithExports`, ADR 0016) becomes an `interp.Export{Const, Module, Name, Type}`: `Module` is its module name (`__main__`), `Name` its qualified name and `Params` the Python names of the parameters (for the errors of `interp.Call`) and `Type` the `builtins.Signature` of its IR parameters and result (`int`, `f64`, `i1`, `str`, and `none` for the result), which is the signature at the boundary and the type of its constant. The compiler adds the constant of each export to the pool, since no call site does for a function nothing calls. minivm's `CompactPass` drops a function constant that no code names, whatever the program wants to call by name, and has no option to keep one. After the optimizer the compiler puts the export constants back at the end of the pool (a workaround until minivm#404 adds optimizer roots; a program with no exports does nothing here): compaction counts what every function of the pool refers to, so an export's own constants are kept and renumbered, and the restored function is valid as is. A program without exports compiles as before.
 
 ## Dynamic operations
 

@@ -81,6 +81,9 @@ func (pr *printer) function(f *Function) {
 	if f.Source != "" {
 		head += " source " + quote(f.Source)
 	}
+	if f.Export {
+		head += " !export"
+	}
 	if pr.pos && f.Pos != (token.Position{}) {
 		head += " !pos " + positionText(f.Pos)
 	}

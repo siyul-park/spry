@@ -478,6 +478,27 @@ print(order_of([3.0, 1.0, 2.0], False))
 		require.NotContains(t, printed(t, q), "!nonneg")
 	})
 
+	t.Run("keeps an exported function and its int signature at every level", func(t *testing.T) {
+		src := "def total(n: int, step: int) -> int:\n    s = 0\n    for i in range(n):\n        s += i * step\n    return s\n"
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, "m.py", strings.NewReader(src))
+		require.NoError(t, err)
+		mod, info, err := types.Check(fset, "m.py", file, types.WithExports())
+		require.NoError(t, err)
+		for _, level := range []int{optimize.O0, optimize.O1, optimize.O2, optimize.O3} {
+			p, err := ssa.Build(fset, mod, info)
+			require.NoError(t, err)
+
+			require.NoError(t, optimize.Run(p, level, optimize.WithVerify()))
+
+			f := funcNamed(t, p, "total")
+			require.True(t, f.Export, "level %d", level)
+			require.Equal(t, "int", f.Params[0].Typ.String())
+			require.Equal(t, "int", f.Params[1].Typ.String())
+			require.Equal(t, "int", f.Result.String())
+		}
+	})
+
 	t.Run("rejects a level outside O0 to O3", func(t *testing.T) {
 		p := build(t, "m.py", "x = 1\n")
 

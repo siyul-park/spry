@@ -57,7 +57,7 @@ func TestNewProgram(t *testing.T) {
 			code:    program.New(nil, program.WithConstants(add())),
 			funcs:   []interp.Func{main, {Const: 0, QualName: "add"}},
 			imports: []interp.Import{{Const: 0, Module: "spry.int", Name: "add", Type: sigIntInt}},
-			exports: []interp.Export{{Const: 0, Module: "__main__", Name: "add", Type: sigIntInt}},
+			exports: []interp.Export{{Const: 0, Module: "__main__", Name: "add", Params: []string{"a", "b"}, Type: sigIntInt}},
 			ok:      true,
 		},
 		{
@@ -84,6 +84,11 @@ func TestNewProgram(t *testing.T) {
 			name:    "export of another function type",
 			code:    program.New(nil, program.WithConstants(add())),
 			exports: []interp.Export{{Const: 0, Module: "__main__", Name: "add", Type: sigStr}},
+		},
+		{
+			name:    "export with a name missing for a parameter",
+			code:    program.New(nil, program.WithConstants(add())),
+			exports: []interp.Export{{Const: 0, Module: "__main__", Name: "add", Params: []string{"a"}, Type: sigIntInt}},
 		},
 		{
 			name:    "import of a constant out of the pool",

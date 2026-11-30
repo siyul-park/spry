@@ -65,10 +65,12 @@ type Import struct {
 	Type         builtins.Signature
 }
 
-// Export is a function constant callable by Module and Name.
+// Export is a function constant callable by Module and Name. Params names the
+// parameters, one per parameter of Type, for the errors of a call.
 type Export struct {
 	Const        int
 	Module, Name string
+	Params       []string
 	Type         builtins.Signature
 }
 
@@ -166,6 +168,9 @@ func (p *Program) validate() error {
 	for _, exp := range p.Exports {
 		if err := p.validateBinding("export", exp.Const, exp.Module, exp.Name, exp.Type); err != nil {
 			return err
+		}
+		if len(exp.Params) != len(exp.Type.Params) {
+			return fmt.Errorf("%w: export %s.%s: %d parameter names for %d parameters", ErrProgram, exp.Module, exp.Name, len(exp.Params), len(exp.Type.Params))
 		}
 	}
 	return nil

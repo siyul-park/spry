@@ -144,6 +144,26 @@ func TestBuild(t *testing.T) {
 		}
 	})
 
+	t.Run("marks the exported functions", func(t *testing.T) {
+		b := buildSource(t, "m.py", "def f(x: int) -> int:\n    return x + 1\n\ndef g(x: list[int]) -> int:\n    return 1\n\ndef h(x: int) -> int:\n    return x\n\nh(1)\n", types.WithExports())
+
+		exported := map[string]bool{}
+		for _, fn := range b.prog.Modules[0].Functions {
+			exported[fn.Name] = fn.Export
+		}
+		require.Equal(t, map[string]bool{"<module>": false, "f": true, "h": true}, exported)
+		require.Contains(t, printed(t, b.prog), "func @f(%x: int) -> int source \"f\" !export {")
+		q, err := ssa.Parse(strings.NewReader(printed(t, b.prog, ssa.WithPositions())))
+		require.NoError(t, err)
+		require.Equal(t, b.prog, q)
+	})
+
+	t.Run("marks nothing without the option", func(t *testing.T) {
+		b := buildSource(t, "m.py", "def h(x: int) -> int:\n    return x\n\nh(1)\n")
+
+		require.NotContains(t, printed(t, b.prog), "!export")
+	})
+
 	t.Run("reads back an empty tuple type", func(t *testing.T) {
 		b := buildSource(t, "m.py", "()\n")
 
@@ -161,12 +181,12 @@ func printed(t *testing.T, p *ssa.Program, opts ...ssa.PrintOption) string {
 	return out.String()
 }
 
-func buildSource(t *testing.T, name, src string) built {
+func buildSource(t *testing.T, name, src string, opts ...types.Option) built {
 	t.Helper()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, name, strings.NewReader(src))
 	require.NoError(t, err)
-	mod, info, err := types.Check(fset, name, file, types.WithFS(os.DirFS("testdata"), "/app"))
+	mod, info, err := types.Check(fset, name, file, append([]types.Option{types.WithFS(os.DirFS("testdata"), "/app")}, opts...)...)
 	require.NoError(t, err)
 	prog, err := ssa.Build(fset, mod, info)
 	require.NoError(t, err)

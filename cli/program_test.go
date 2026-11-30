@@ -151,6 +151,15 @@ func TestExecute(t *testing.T) {
 			require.Equal(t, "42\n", stdout, level)
 		}
 	})
+	t.Run("spry.jit sets the JIT threshold", func(t *testing.T) {
+		for _, n := range []string{"-1", "0", "1"} {
+			code, stdout, stderr := exec(t, "", "-X", "spry.jit="+n, "-c", "print(6 * 7)")
+			require.Equal(t, cli.ExitOK, code, stderr)
+			require.Equal(t, "42\n", stdout, n)
+		}
+		code, _, stderr := exec(t, "", "-X", "spry.jit=fast", "-c", "print(1)")
+		require.Equal(t, cli.ExitUsage, code, stderr)
+	})
 	t.Run("spry.opt runs the SSA optimizer: level 0 keeps int words, level 1 narrows a range loop", func(t *testing.T) {
 		const src = "def f():\n    x = 0\n    for i in range(10):\n        x = i * 2\n    return x\n\nprint(f())\n"
 		_, _, o0 := exec(t, "", "-X", "spry.opt=0", "-X", "spry.dump=asm", "-X", "spry.dump.exit", "-c", src)

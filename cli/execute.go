@@ -57,6 +57,7 @@ func execute(cmd *cobra.Command, name string, prog *ssa.Program, argv []string, 
 		interp.WithStderr(cmd.ErrOrStderr()),
 		interp.WithArgs(argv),
 		interp.WithEnv(p.Env),
+		interp.WithThreshold(x.jitThreshold()),
 	}
 	if p.Stdin != nil {
 		opts = append(opts, interp.WithStdin(p.Stdin))

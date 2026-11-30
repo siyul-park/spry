@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -23,6 +24,7 @@ const (
 	optionDump     = "spry.dump"
 	optionDumpExit = "spry.dump.exit"
 	optionOpt      = "spry.opt"
+	optionJIT      = "spry.jit"
 
 	// defaultOptLevel is the level of -X spry.opt when none is given.
 	defaultOptLevel = 2
@@ -53,6 +55,10 @@ func (x *xoptions) Accepts(value string) bool {
 	if level, ok := strings.CutPrefix(value, optionOpt+"="); ok {
 		_, ok := parseOptLevel(level)
 		return ok
+	}
+	if n, ok := strings.CutPrefix(value, optionJIT+"="); ok {
+		_, err := strconv.Atoi(n)
+		return err == nil
 	}
 	list, ok := strings.CutPrefix(value, optionDump+"=")
 	if !ok {
@@ -121,6 +127,22 @@ func (x *xoptions) optLevel() int {
 		}
 	}
 	return defaultOptLevel
+}
+
+// jitThreshold is the argument of the last spry.jit option, which is minivm's
+// threshold (0 automatic, n > 0 compile after n calls or back edges, n < 0
+// the threaded interpreter), or 0 when there is none.
+func (x *xoptions) jitThreshold() int {
+	if x == nil {
+		return 0
+	}
+	for i := len(x.values) - 1; i >= 0; i-- {
+		if text, ok := strings.CutPrefix(x.values[i], optionJIT+"="); ok {
+			n, _ := strconv.Atoi(text)
+			return n
+		}
+	}
+	return 0
 }
 
 // parseOptLevel parses one digit 0..3.

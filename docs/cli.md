@@ -105,7 +105,7 @@ The wording of a message belongs to the stage that produced it (docs/frontend.md
 | `-u` | pending | Unbuffered stdout/stderr |
 | `-v` | pending | Verbose imports (`-vv` more) |
 | `-W arg` | pending | Warning filter (`action:message:category:module:lineno`) |
-| `-X opt` | partial | Implementation option (below). Only `spry.dump=tokens\|ast\|types\|ssa\|asm`, `spry.dump.exit` and `spry.opt=0..3` are accepted; any other `-X` value prints `spry: option -X is not supported yet` and exits 2 |
+| `-X opt` | partial | Implementation option (below). Only `spry.dump=tokens\|ast\|types\|ssa\|asm`, `spry.dump.exit`, `spry.opt=0..3` and `spry.jit=N` are accepted; any other `-X` value prints `spry: option -X is not supported yet` and exits 2 |
 | `-x` | pending | Skip first source line |
 | `--check-hash-based-pycs mode` | pending | `default`, `always`, `never` |
 
@@ -127,6 +127,7 @@ CPython options will be accepted and stored in `sys._xoptions` later. Today `-X`
 | `spry.dump` | `tokens`, `ast`, `types`, `ssa`, `asm` (comma list) | all supported | Print the stage output to stderr, then continue. The last `spry.dump` wins; stages print in pipeline order (tokens, ast, types, ssa, asm) whatever the order in the list |
 | `spry.dump.exit` | (flag) | supported | Stop after the last stage that was dumped (after parse when none was) and exit 0 instead of continuing. A syntax or type error still exits 1 |
 | `spry.opt` | `0`..`3` | supported | Optimization level of spry's SSA optimizer `optimize` and of minivm's bytecode optimizer after emission (default 2; `intrange` from 1, ADR 0015; `speculate` from 2, ADR 0018; ADR 0013). Level 0 skips both, so every `int` is an int word. The last `spry.opt` wins; level 0 keeps locals and labels for the `asm` dump, which shows the program after optimization |
+| `spry.jit` | integer | supported | minivm's JIT threshold (`interp.WithThreshold`): `0` is automatic (the default), `N > 0` compiles a function after N calls and a loop after N back edges, `N < 0` runs the threaded interpreter only. For reproducing JIT behavior from the command line. The last `spry.jit` wins |
 | `spry.fallback` | `warn`, `error` | pending | Report or forbid `Any` fallbacks (docs/typing.md) |
 | `spry.emit` | path | pending | Write the minivm text program and its `.map` (source map, classes, imports, exports) to the path (P5, ADR 0014) |
 | `spry.verify` | (flag) | pending | Run `ssa.Verify` after every optimization pass |

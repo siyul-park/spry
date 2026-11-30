@@ -19,14 +19,19 @@ const (
 // is the disjunction of its classes, short-circuited.
 func (f *fbuild) isinstance(e *ast.Call) Value {
 	v := f.expr(e.Args[0])
+	f.classArgs++
 	f.expr(e.Args[1])
+	f.classArgs--
 	at := f.typeOf(e.Args[0])
 	classes, known := isinstanceClasses(f.typeOf(e.Args[1]))
 	if !known {
 		// The classes are not known statically: the test is made at run time
 		// and never folded.
 		fn := f.b.helper("isinstance", []Type{tyAny, tyAny}, tyI1)
-		return f.callFn(fn, []Value{f.conv(v, tyAny), f.conv(f.expr(e.Args[1]), tyAny)})
+		f.classArgs++
+		cls := f.expr(e.Args[1])
+		f.classArgs--
+		return f.callFn(fn, []Value{f.conv(v, tyAny), f.conv(cls, tyAny)})
 	}
 	var open []types.Type
 	for _, c := range classes {

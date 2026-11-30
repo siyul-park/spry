@@ -23,6 +23,23 @@ func (i *Interpreter) bindExceptions(rt *builtins.Runtime) {
 	rt.Register("spry.exc", "make", sigMake, i.makeException)
 	rt.Register("spry.exc", "record", sigRecord, i.recordRaise)
 	rt.SetInstanceText(i.instanceText)
+	rt.SetClassTexts(func(id int) string {
+		if id >= 0 && id < len(i.program.Classes) {
+			return i.program.Classes[id].Module
+		}
+		return ""
+	}, func(id int) bool {
+		return id >= 0 && id < len(i.program.Classes) && i.program.Classes[id].Text
+	})
+	rt.SetClassEq(func(id int) bool {
+		return id >= 0 && id < len(i.program.Classes) && i.program.Classes[id].Eq
+	})
+	rt.SetClassNames(func(id int) string {
+		if id >= 0 && id < len(i.program.Classes) {
+			return i.program.Classes[id].Name
+		}
+		return "object"
+	})
 }
 
 // makeException is the exception instance an Error stands for when it did not

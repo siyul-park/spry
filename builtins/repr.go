@@ -15,6 +15,10 @@ type shape struct {
 	nullable bool
 }
 
+// NotImplementedName is the name of the function constant that stands for the
+// singleton NotImplemented (the compiler emits it, the host recognizes it).
+const NotImplementedName = "spry.NotImplemented"
+
 const modRepr = "spry.repr"
 
 var anyShape = &shape{kind: "any"}
@@ -153,6 +157,9 @@ func (r *Runtime) reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, er
 	if w.Kind() != types.KindRef {
 		return "", ErrOperand
 	}
+	if w.Ref() == 0 {
+		return "None", nil
+	}
 	v, err := vm.Load(w.Ref())
 	if err != nil {
 		return "", err
@@ -163,15 +170,20 @@ func (r *Runtime) reprDynamic(vm *interp.Interpreter, w types.Boxed) (string, er
 	case types.I64, *Bigint:
 		return r.reprShape(vm, w, &shape{kind: "int"})
 	case *types.Struct:
-		if r.instanceText != nil {
-			if s, ok := r.instanceText(vm, v, true); ok {
-				return s, nil
+		if isInstance(v) {
+			id := v.Field(0).I32()
+			if r.classText != nil && r.classText(int(id)) {
+				return "", &Raise{"RuntimeError", "the __str__ or __repr__ of an instance inside a container of unknown type is not supported yet"}
 			}
+			return r.objectRepr(vm, w, id, true)
 		}
 		return r.reprItems(vm, w, "(", ")", anyShape, true)
 	case *types.Map:
 		return r.reprTable(vm, w, &shape{kind: "dict"})
 	case *types.Function:
+		if v.Name == NotImplementedName {
+			return "NotImplemented", nil
+		}
 		return r.funcText(w.Ref()), nil
 	case *types.Closure:
 		return r.funcText(int(v.Fn)), nil

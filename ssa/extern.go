@@ -134,6 +134,8 @@ func (b *builder) lower(t types.Type) Type {
 		return b.lowerUnion(t)
 	case *types.FuncValue:
 		return b.lowerClosure(t)
+	case *types.Signature:
+		return b.lowerSignature(t)
 	case *types.Meta:
 		if n, ok := types.Unalias(t.Elem()).(*types.Named); ok && isUserClass(n) {
 			return Type{Kind: KindTypeOf, Class: b.classOf(n)}
@@ -144,6 +146,26 @@ func (b *builder) lower(t types.Type) Type {
 		}
 	}
 	return tyAny
+}
+
+// lowerSignature is the function type of a Callable with a known list of
+// positional parameters: a call through it is a call of a typed function ref.
+// A generic, gradual, variadic or keyword signature has no such form and is
+// any, and so is the call.
+func (b *builder) lowerSignature(s *types.Signature) Type {
+	if s.TypeParams().Len() > 0 {
+		return tyAny
+	}
+	ps := s.Params()
+	elems := make([]Type, 0, ps.Len()+1)
+	for i := range ps.Len() {
+		p := ps.At(i)
+		if k := p.ParamKind(); k != types.PositionalOnly && k != types.PositionalOrKeyword {
+			return tyAny
+		}
+		elems = append(elems, b.lower(p.Type()))
+	}
+	return Type{Kind: KindFunc, Elems: append(elems, b.lower(s.Result()))}
 }
 
 func (b *builder) lowerNamed(t *types.Named) Type {
@@ -226,6 +248,9 @@ func (b *builder) lowerUnion(t *types.Union) Type {
 			continue
 		}
 		other := b.lower(t.Term(1 - i))
+		if other.Kind == KindFunc {
+			return tyAny // an optional function value is a word that may be null
+		}
 		if other.Kind.info().ref && !other.Nullable {
 			other.Nullable = true
 			return other

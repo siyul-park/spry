@@ -102,6 +102,8 @@ An annotation is an upper bound. Assignments, call arguments, returns, parameter
 
 `Any` lowers to the boxed `any` at the IR (docs/ssa.md); `T` to `any` is `box`, back is `unbox` and raises `TypeError` on mismatch. Operations on `any` are the `dyn*` instructions, which preserve full Python semantics. A fallback never changes results, only speed.
 
+A site that is dispatched at run time on an `Any` operand, or on an operator that a dynamic site names (`__add__`, `__eq__`, a dynamic attribute), or a conversion of an `Any` to text (`print`, `str`, `repr`, an f-string: `__str__`, `__repr__`), or an explicit `Any` receiver, or a builtin read as a value (`len`, `abs`, `str`, ...: their dunders), makes the checker build the generalized specialization (all parameters `Any`) of the methods of that name in every class (`escape`), because the dispatch calls them with `any` operands (docs/compiler.md, Dynamic operations). A call of a value of a `Callable[[A], R]` type, or of a function type read from a signature, is `CallClosure` with the declared result.
+
 Each site where an operation is dispatched at run time on an `Any` operand is a `Fallback{Pos, End, Reason, Msg}` and diagnostic `TYP200`. The set of reasons is closed:
 
 | Reason | Meaning |

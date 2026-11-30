@@ -552,6 +552,13 @@ func (p *parser) constant() (*Const, error) {
 		p.i++
 		t, err := p.typ()
 		c.Typ = t
+		if err == nil && c.Undef && p.i < len(p.s) && p.s[p.i] == '!' {
+			p.i++
+			var b []byte
+			if b, err = p.quoted(false); err == nil {
+				c.Why = string(b)
+			}
+		}
 		return c, err
 	}
 	if c.Undef {
@@ -724,6 +731,7 @@ func (p *parser) header(f *Function) (err error) {
 			return err
 		}
 	}
+	f.Collects = p.accept("!collects")
 	return nil
 }
 
@@ -855,6 +863,7 @@ func (p *parser) classDecl(extern bool) error {
 			return err
 		}
 	}
+	c.Eq = p.accept("!eq")
 	if err := p.expect("{"); err != nil {
 		return err
 	}

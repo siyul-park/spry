@@ -136,6 +136,11 @@ func (i *Interpreter) trapClass(err error, frames []types.Frame) (class, message
 	if errors.As(err, &rt) && rt.Err != nil {
 		err = rt.Err
 	}
+	if errors.Is(err, builtins.ErrOperand) {
+		// a host function met a value of the wrong type: a value that a
+		// declared type did not admit, which Python reports as a TypeError
+		return "TypeError", "unsupported operand type"
+	}
 	return "RuntimeError", err.Error()
 }
 

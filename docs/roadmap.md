@@ -99,6 +99,12 @@ Performance backlog (not scheduled):
 - B3: the spry JIT tier is slower than the threaded tier on small kernels.
 - B4: no CSE or hoisting of repeated loads, and no loop-invariant unboxing.
 - A3: int lists are `[]any`; typed int prelude variants depend on B2.
+- B5: CSE/GVN of `unbox`, and `box(unbox x)` to `x` (`indirect-recursive-fib` does 9 `REF_TEST`/`REF_CAST` per frame where the hand-written .mvm does none).
+- B6: a call through the specialized self recurses through the generic entry.
+- B7: `struct.new` with all fields instead of `new_default` plus sets.
+- B8: identical specializations are emitted twice (`g#0`, `g#1`).
+- B9: the reflected-operand-first rule of dynamic binary operators uses the static types, so it misses a runtime subclass of an equal static type.
+- B10: prelude frames of the dynamic helpers show in some tracebacks.
 
 ## P5 Compatibility Widening
 

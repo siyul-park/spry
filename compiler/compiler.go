@@ -34,6 +34,14 @@ type unit struct {
 	helpers map[string]*vmtypes.Function // iterator helpers by name
 	classes *classTable
 	modules []string
+	ssa     *ssa.Program
+	// values are the function types of the function values, by arity
+	// (dyncall.go), and valueParams the declared types of their parameters.
+	values      map[int][]*vmtypes.FunctionType
+	valueParams map[string][]ssa.Type
+	// collects is set when a function that fills in or collects arguments is
+	// a value of the program (funcValues).
+	collects bool
 }
 
 // function is an ssa function with a body and its minivm function constant.
@@ -94,6 +102,8 @@ func Compile(p *ssa.Program, opts ...Option) (*interp.Program, error) {
 func (u *unit) compile(p *ssa.Program) (err error) {
 	defer recoverGen(&err)
 	u.byFunc = map[*ssa.Function]*function{}
+	u.ssa = p
+	refuseClassObjects(p)
 	classes := withExceptionClasses(p)
 	u.classes = newClassTable(classes)
 	for _, c := range classes {
@@ -271,10 +281,6 @@ func (u *unit) helper(name string, typ *vmtypes.FunctionType, body func(fb *vmty
 	return fn
 }
 
-func qualified(f *ssa.Function) string {
-	return f.Module.Name + "." + f.Name
-}
-
 func signatureOf(f *ssa.Function) (*vmtypes.FunctionType, error) {
 	typ := &vmtypes.FunctionType{}
 	for _, p := range f.Params {
@@ -305,8 +311,86 @@ func mustVMType(t ssa.Type) vmtypes.Type {
 	return vt
 }
 
+// hasValue reports whether a value of type t occupies a stack slot: none is
+// the unit and has no representation.
+func hasValue(t ssa.Type) bool {
+	return t.Kind != ssa.KindNone && t.Kind != ssa.KindInvalid
+}
+
+// intConst reports the value of an int constant that fits int64.
+func intConst(v ssa.Value) (int64, bool) {
+	c, ok := resolve(v).(*ssa.Const)
+	if !ok {
+		return 0, false
+	}
+	n, ok := c.Value.(ast.Int)
+	if !ok || n.N == nil || !n.N.IsInt64() {
+		return 0, false
+	}
+	return n.N.Int64(), true
+}
+
+func isBigConst(v ssa.Value) bool {
+	c, ok := resolve(v).(*ssa.Const)
+	if !ok {
+		return false
+	}
+	n, ok := c.Value.(ast.Int)
+	return ok && n.N != nil && !n.N.IsInt64()
+}
+
+// refuseClassObjects stops at a class object stored in an any: the object is
+// the class ID, an i32 that an any slot cannot hold, so the value would read
+// as something else (ADR 0019).
+func refuseClassObjects(p *ssa.Program) {
+	for _, m := range p.Modules {
+		for _, f := range m.Functions {
+			for _, b := range f.Blocks {
+				for _, in := range b.Instrs {
+					if in.Op == ssa.OpBox && len(in.Args) == 1 && staticType(in.Args[0]).Kind == ssa.KindTypeOf {
+						gen("%s: a class object used as a value of unknown type is not supported yet", qualified(f))
+					}
+				}
+			}
+		}
+	}
+}
+
+func qualified(f *ssa.Function) string {
+	return f.Module.Name + "." + f.Name
+}
+
+// staticType is the type a value has for lowering: a constant by its literal
+// and a boxed value as what it boxes.
+func staticType(v ssa.Value) ssa.Type {
+	switch v := resolve(v).(type) {
+	case *ssa.Const:
+		switch v.Value.(type) {
+		case ast.Int:
+			if isNarrow(v.Typ.Kind) {
+				return v.Typ
+			}
+			return ssa.Type{Kind: ssa.KindInt}
+		case ast.Float:
+			return ssa.Type{Kind: ssa.KindF64}
+		case ast.Bool:
+			return ssa.Type{Kind: ssa.KindI1}
+		case ast.Str:
+			return ssa.Type{Kind: ssa.KindStr}
+		case ast.None:
+			return ssa.Type{Kind: ssa.KindNone}
+		}
+		return v.Typ
+	default:
+		return ssa.TypeOf(v)
+	}
+}
+
 // vmType maps an IR type to the minivm type of the slot that holds it.
 func vmType(t ssa.Type) (vmtypes.Type, error) {
+	if t.Kind == ssa.KindNone {
+		return vmtypes.TypeAny(), nil // None is the null word of an any slot
+	}
 	if t.Kind == ssa.KindTypeOf && !t.Nullable {
 		return vmtypes.TypeI32(), nil // the class object is the class ID
 	}
@@ -382,58 +466,4 @@ func itemType(t ssa.Type) (vmtypes.Type, error) {
 		return vmtypes.TypeAny(), nil
 	}
 	return vmType(t)
-}
-
-// hasValue reports whether a value of type t occupies a stack slot: none is
-// the unit and has no representation.
-func hasValue(t ssa.Type) bool {
-	return t.Kind != ssa.KindNone && t.Kind != ssa.KindInvalid
-}
-
-// staticType is the type a value has for lowering: a constant by its literal
-// and a boxed value as what it boxes.
-func staticType(v ssa.Value) ssa.Type {
-	switch v := resolve(v).(type) {
-	case *ssa.Const:
-		switch v.Value.(type) {
-		case ast.Int:
-			if isNarrow(v.Typ.Kind) {
-				return v.Typ
-			}
-			return ssa.Type{Kind: ssa.KindInt}
-		case ast.Float:
-			return ssa.Type{Kind: ssa.KindF64}
-		case ast.Bool:
-			return ssa.Type{Kind: ssa.KindI1}
-		case ast.Str:
-			return ssa.Type{Kind: ssa.KindStr}
-		case ast.None:
-			return ssa.Type{Kind: ssa.KindNone}
-		}
-		return v.Typ
-	default:
-		return ssa.TypeOf(v)
-	}
-}
-
-// intConst reports the value of an int constant that fits int64.
-func intConst(v ssa.Value) (int64, bool) {
-	c, ok := resolve(v).(*ssa.Const)
-	if !ok {
-		return 0, false
-	}
-	n, ok := c.Value.(ast.Int)
-	if !ok || n.N == nil || !n.N.IsInt64() {
-		return 0, false
-	}
-	return n.N.Int64(), true
-}
-
-func isBigConst(v ssa.Value) bool {
-	c, ok := resolve(v).(*ssa.Const)
-	if !ok {
-		return false
-	}
-	n, ok := c.Value.(ast.Int)
-	return ok && n.N != nil && !n.N.IsInt64()
 }

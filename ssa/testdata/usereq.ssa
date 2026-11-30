@@ -63,31 +63,27 @@ b0:
   %17 = alloc @__main__.Key : @__main__.Key
   %18 = call @Key.__init__(%17, 3) : none
   %19 = newset : set<@__main__.Key>
-  %20 = box %19 : any
+  %20 = select True, undef:any!"a set<@__main__.Key> as a value of unknown type is not supported yet: a set cannot be told from a dict there, nor a tuple from a list inside a container", undef:any!"a set<@__main__.Key> as a value of unknown type is not supported yet: a set cannot be told from a dict there, nor a tuple from a list inside a container" : any
   %21 = dyngetattr %20.add : any
   %22 = box %17 : any
   %23 = dyncall %21(%22) : any
-  %24 = box %19 : any
+  %24 = select True, undef:any!"a set<@__main__.Key> as a value of unknown type is not supported yet: a set cannot be told from a dict there, nor a tuple from a list inside a container", undef:any!"a set<@__main__.Key> as a value of unknown type is not supported yet: a set cannot be told from a dict there, nor a tuple from a list inside a container" : any
   %25 = dyngetattr %24.add : any
   %26 = box %k : any
   %27 = dyncall %25(%26) : any
   %28 = unbox %27 : none
   %29 = box %items : any
-  %30 = box %k : any
-  %31 = dynbinop %29.__contains__, %30 : any
-  %32 = unbox %31 : i1
-  %33 = box %items : any
-  %34 = dyngetattr %33.index : any
+  %30 = dyngetattr %29.index : any
+  %31 = box %k : any
+  %32 = dyncall %30(%31) : any
+  %33 = unbox %32 : int
+  %34 = box %4 : any
   %35 = box %k : any
-  %36 = dyncall %34(%35) : any
-  %37 = unbox %36 : int
-  %38 = box %4 : any
-  %39 = box %k : any
-  %40 = dynbinop %38.__getitem__, %39 : any
-  %41 = unbox %40 : str
-  %42 = len %19 : int
-  %43 = newtuple %41, %42, %32, %37 : tuple<str,int,i1,int>
-  ret %43
+  %36 = dynbinop %34.__getitem__, %35 : any
+  %37 = unbox %36 : str
+  %38 = len %19 : int
+  %39 = newtuple %37, %38, undef:i1!"a membership test in a container whose items define __eq__ is not supported yet", %33 : tuple<str,int,i1,int>
+  ret %39
 }
 
 module builtins

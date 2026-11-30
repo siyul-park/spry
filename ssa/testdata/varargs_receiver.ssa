@@ -4,30 +4,6 @@ class @__main__.Plain : @__main__.Base {
 class @__main__.Base {
 }
 
-extern class @TypeError : @Exception {
-  field args : tuple<any...> from @BaseException
-  field __cause__ : @BaseException? from @BaseException
-  field __context__ : @BaseException? from @BaseException
-  field __suppress_context__ : i1 from @BaseException
-  field __traceback__ : any from @BaseException
-}
-
-extern class @Exception : @BaseException {
-  field args : tuple<any...> from @BaseException
-  field __cause__ : @BaseException? from @BaseException
-  field __context__ : @BaseException? from @BaseException
-  field __suppress_context__ : i1 from @BaseException
-  field __traceback__ : any from @BaseException
-}
-
-extern class @BaseException {
-  field args : tuple<any...>
-  field __cause__ : @BaseException?
-  field __context__ : @BaseException?
-  field __suppress_context__ : i1
-  field __traceback__ : any
-}
-
 module __main__
 global @$init : i1
 global @__name__ : str
@@ -44,17 +20,14 @@ b2:
   storeglobal @$init, True
   storeglobal @__name__, '__main__'
   storeglobal @__file__, 'varargs_receiver.py'
-  %1 = call @builtins:TypeError('the call does not match a signature') : @TypeError
-  raise %1
+  %1 = alloc @__main__.Plain : @__main__.Plain
+  %2 = call @Plain.show(%1) : int
+  ret
 }
 
 func @Plain.show(%self: @__main__.Plain) -> int source "Plain.show" {
 b0:
   ret 2
 }
-
-module builtins
-
-extern func @TypeError(%msg: str) -> @TypeError source "TypeError"
 
 entry @__main__:<module>

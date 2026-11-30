@@ -80,6 +80,7 @@ func Build(fset *token.FileSet, main *types.Module, info *types.Info) (*Program,
 			}
 		}
 	}
+	b.completeMethods()
 	b.prog.Entry = b.mods[main].Init
 	if err := Verify(b.prog); err != nil {
 		return b.prog, err
@@ -142,6 +143,7 @@ func (b *builder) declareFuncs(m *types.Module, mod *Module) {
 			if t := fn.Result; s.Generator && t.Kind == KindGen {
 				fn.Generator, fn.Yield, fn.Send, fn.Result = true, t.Elems[0], t.Elems[1], t.Elems[2]
 			}
+			fn.Collects = collects(f)
 			if f == m.Init() {
 				mod.Init = fn
 				fn.Result = tyNone
@@ -308,4 +310,55 @@ func resultOf(s *types.Spec) types.Type {
 		return types.Typ[types.Any]
 	}
 	return s.Signature.Result()
+}
+
+// completeMethods enters in the method table of each class of the program the
+// methods that have a version for calls through a value, under their own
+// names. Dynamic operations (an operator, an attribute or a call on an any)
+// are dispatched on the class of their receiver at run time, and compiled
+// code finds their targets here; a virtual call has its own entry, named by
+// its slot.
+func (b *builder) completeMethods() {
+	for _, c := range b.prog.Classes {
+		n := b.origins[c]
+		if c.Extern || n == nil {
+			continue
+		}
+		cls, ok := n.Underlying().(*types.Class)
+		if !ok {
+			continue
+		}
+		have := map[string]bool{}
+		for _, m := range c.Methods {
+			have[m.Name] = true
+		}
+		for _, name := range cls.Members().Names() {
+			f, ok := cls.Members().Lookup(name).(*types.Func)
+			if !ok || have[name] {
+				continue
+			}
+			g := b.valueSpec(f, nil)
+			if g == nil {
+				continue
+			}
+			if fn := b.funcs[g]; fn != nil && len(fn.Params) > 0 && fn.Params[0].Typ.Kind == KindClass && fn.Params[0].Typ.Class != nil {
+				c.Methods = append(c.Methods, Method{Name: name, Func: fn})
+			}
+		}
+	}
+}
+
+// collects reports whether a call of f may leave out or add arguments.
+func collects(f *types.Func) bool {
+	sig := f.Signature()
+	if sig == nil {
+		return false
+	}
+	for i := range sig.Params().Len() {
+		p := sig.Params().At(i)
+		if p.HasDefault() || p.ParamKind() >= types.VarPositional {
+			return true
+		}
+	}
+	return false
 }

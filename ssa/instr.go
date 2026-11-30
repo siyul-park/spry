@@ -66,6 +66,7 @@ const (
 	OpInt2I64Ovf
 	OpBox
 	OpUnbox
+	OpUnboxChecked
 	OpCast
 
 	OpAlloc
@@ -176,23 +177,24 @@ var ops = [opEnd]opInfo{
 	OpIn:    {name: "in", arity: 2, flags: fResult},
 	OpNotIn: {name: "notin", arity: 2, flags: fResult},
 
-	OpInt2F64:    {name: "int2f64", arity: 1, flags: fResult | fRaise},
-	OpF642Int:    {name: "f642int", arity: 1, flags: fResult | fRaise},
-	OpInt2I32:    {name: "int2i32", arity: 1, flags: fResult | fNarrow},
-	OpI322Int:    {name: "i322int", arity: 1, flags: fResult | fNarrow},
-	OpInt2I64:    {name: "int2i64", arity: 1, flags: fResult | fNarrow},
-	OpI642Int:    {name: "i642int", arity: 1, flags: fResult | fNarrow},
-	OpI322I64:    {name: "i322i64", arity: 1, flags: fResult | fNarrow},
-	OpI642I32:    {name: "i642i32", arity: 1, flags: fResult | fNarrow},
-	OpClampI64:   {name: "clampi64", arity: 1, flags: fResult | fNarrow},
-	OpAddOvf:     {name: "add.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
-	OpSubOvf:     {name: "sub.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
-	OpMulOvf:     {name: "mul.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
-	OpNegOvf:     {name: "neg.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
-	OpInt2I64Ovf: {name: "int2i64.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
-	OpBox:        {name: "box", arity: 1, flags: fResult},
-	OpUnbox:      {name: "unbox", arity: 1, flags: fResult | fRaise},
-	OpCast:       {name: "cast", arity: 1, flags: fResult | fRaise},
+	OpInt2F64:      {name: "int2f64", arity: 1, flags: fResult | fRaise},
+	OpF642Int:      {name: "f642int", arity: 1, flags: fResult | fRaise},
+	OpInt2I32:      {name: "int2i32", arity: 1, flags: fResult | fNarrow},
+	OpI322Int:      {name: "i322int", arity: 1, flags: fResult | fNarrow},
+	OpInt2I64:      {name: "int2i64", arity: 1, flags: fResult | fNarrow},
+	OpI642Int:      {name: "i642int", arity: 1, flags: fResult | fNarrow},
+	OpI322I64:      {name: "i322i64", arity: 1, flags: fResult | fNarrow},
+	OpI642I32:      {name: "i642i32", arity: 1, flags: fResult | fNarrow},
+	OpClampI64:     {name: "clampi64", arity: 1, flags: fResult | fNarrow},
+	OpAddOvf:       {name: "add.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpSubOvf:       {name: "sub.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpMulOvf:       {name: "mul.ovf", arity: 2, flags: fResult | fNarrow | fOvf},
+	OpNegOvf:       {name: "neg.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
+	OpInt2I64Ovf:   {name: "int2i64.ovf", arity: 1, flags: fResult | fNarrow | fOvf},
+	OpBox:          {name: "box", arity: 1, flags: fResult},
+	OpUnbox:        {name: "unbox", arity: 1, flags: fResult | fRaise},
+	OpUnboxChecked: {name: "unboxchk", arity: 1, flags: fResult | fRaise},
+	OpCast:         {name: "cast", arity: 1, flags: fResult | fRaise},
 
 	OpAlloc:      {name: "alloc", aux: auxClass, flags: fResult},
 	OpLoadField:  {name: "loadfield", arity: 1, aux: auxAttr, flags: fResult | fDot},

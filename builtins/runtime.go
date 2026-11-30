@@ -22,6 +22,12 @@ type Runtime struct {
 	funcNames map[int]string
 	// instanceText writes the str and repr of an instance (SetInstanceText).
 	instanceText func(vm *interp.Interpreter, s *types.Struct, repr bool) (string, bool)
+	// className names a class by ID (SetClassNames).
+	unaryValues map[string]hostFunc
+	classModule func(id int) string
+	classText   func(id int) bool
+	classEq     func(id int) bool
+	className   func(id int) string
 }
 
 // Extern is a host function with its Python-level signature. Module and Name
@@ -79,6 +85,7 @@ func NewRuntime(stdout io.Writer) *Runtime {
 	r.registerFormat()
 	r.registerDict()
 	r.registerObject()
+	r.registerDyn()
 	return r
 }
 

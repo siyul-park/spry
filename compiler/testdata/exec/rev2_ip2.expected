@@ -1,0 +1,4 @@
+[1, 1] [1, 1] True
+TE can't multiply sequence by non-int of type 'str'
+abab ab False
+exit: 0

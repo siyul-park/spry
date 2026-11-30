@@ -1,0 +1,5 @@
+TE cannot use 'list' as a dict key (unhashable type: 'list')
+TE cannot use 'list' as a dict key (unhashable type: 'list')
+TE cannot use 'dict' as a dict key (unhashable type: 'dict')
+KE 3
+exit: 0

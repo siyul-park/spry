@@ -3,6 +3,8 @@ package builtins_test
 import (
 	"bytes"
 	"math"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/siyul-park/minivm/types"
@@ -10,6 +12,11 @@ import (
 
 	"github.com/siyul-park/spry/builtins"
 )
+
+func erangeText() string {
+	s := syscall.ERANGE.Error()
+	return strings.ToUpper(s[:1]) + s[1:]
+}
 
 func TestFloatOps(t *testing.T) {
 	rt := builtins.NewRuntime(nil)
@@ -51,7 +58,7 @@ func TestFloatOps(t *testing.T) {
 		{"floordiv by zero", "floordiv", 1, 0, "ZeroDivisionError: division by zero"},
 		{"mod by zero", "mod", 1, 0, "ZeroDivisionError: division by zero"},
 		{"zero to a negative power", "pow", 0, -1, "ZeroDivisionError: zero to a negative power"},
-		{"overflow", "pow", 10, 400, "OverflowError: (34, 'Numerical result out of range')"},
+		{"overflow", "pow", 10, 400, "OverflowError: (34, '" + erangeText() + "')"},
 	}
 	for _, tt := range errs {
 		t.Run(tt.name, func(t *testing.T) {

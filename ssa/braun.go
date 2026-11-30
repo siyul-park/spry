@@ -22,6 +22,11 @@ type fbuild struct {
 	in     map[*Block][]edgeRef
 	undefs map[string]*Const
 	loops  []*loopCtx
+	// classArgs counts the class operands of isinstance being evaluated: a
+	// class named there is a type, not a function value.
+	classArgs int
+	// inplace is set while an augmented assignment is built.
+	inplace bool
 	// regions are the try, finally and with statements being built, outermost
 	// first. caught holds the exceptions of the handlers being built, which a
 	// bare raise raises again. plain counts the nested constructions that
@@ -43,6 +48,15 @@ type fbuild struct {
 	// built: their domain error depends on whether an operand was an int, so
 	// a non-positive int constant keeps its conversion.
 	keepInt bool
+	// rawAny is positive while the arguments of a call of a builtin are
+	// converted: the host function and the lowering of the call know the type
+	// of what they get, so a tuple or a set is not made one of a value of
+	// unknown type.
+	rawAny int
+	// realAny holds the values of expressions whose type the checker gives as
+	// Any: the program has no promise about what they hold, so converting one
+	// to another type is checked (OpUnboxChecked).
+	realAny map[Value]bool
 	// known holds the values of expressions that are evaluated already.
 	known  map[ast.Expr]Value
 	vtypes map[types.Object]Type
@@ -440,6 +454,12 @@ func (f *fbuild) unbound(k bkey) Value {
 		return &Const{Value: ast.Bool(false), Typ: tyI1}
 	}
 	return f.undef(f.varType(k))
+}
+
+// unbuilt is the value of a construct the builder cannot build: an undef that
+// the compiler refuses with why if the program uses it.
+func (f *fbuild) unbuilt(t Type, why string) *Const {
+	return &Const{Undef: true, Typ: t, Why: why}
 }
 
 func (f *fbuild) undef(t Type) *Const {

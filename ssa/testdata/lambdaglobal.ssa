@@ -17,20 +17,17 @@ b2:
   storeglobal @__file__, 'lambdaglobal.py'
   storeglobal @k, 3
   %1 = makeclosure @<lambda> [] : func(int) -> int
-  %2 = box %1 : any
-  %3 = call @apply(%2, 4) : int
-  %4 = box %3 : any
-  %5 = newtuple %4 : tuple<any...>
-  %6 = call @builtins:print(%5, ' ':str?, '\n':str?, None:any, False) : none
+  %2 = call @apply(%1, 4) : int
+  %3 = box %2 : any
+  %4 = newtuple %3 : tuple<any...>
+  %5 = call @builtins:print(%4, ' ':str?, '\n':str?, None:any, False) : none
   ret
 }
 
-func @apply(%f: any, %x: int) -> int source "apply" {
+func @apply(%f: func(int) -> int, %x: int) -> int source "apply" {
 b0:
-  %0 = box %x : any
-  %1 = dyncall %f(%0) : any
-  %2 = unbox %1 : int
-  ret %2
+  %0 = callclosure %f(%x) : int
+  ret %0
 }
 
 func @<lambda>(%v: int) -> int source "<lambda>" {

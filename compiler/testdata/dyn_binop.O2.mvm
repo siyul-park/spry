@@ -1,0 +1,700 @@
+; func __main__.<module>
+.code
+; dyn_binop.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+0011:	br L0383
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; dyn_binop.py:21
+0035:	struct.new_default 0x0000
+0038:	dup
+0039:	i32.const 0x00000000
+0044:	i32.const 0x00000000
+0049:	struct.set
+0050:	local.set 0x01
+0052:	local.get 0x01
+0054:	i64.const 0x0000000000000001
+0063:	const.get 0x0002
+0066:	call
+0067:	struct.new_default 0x0000
+0070:	dup
+0071:	i32.const 0x00000000
+0076:	i32.const 0x00000000
+0081:	struct.set
+0082:	local.set 0x02
+0084:	local.get 0x02
+0086:	i64.const 0x0000000000000002
+0095:	const.get 0x0002
+0098:	call
+0099:	local.get 0x01
+0101:	local.get 0x02
+0103:	const.get 0x0003
+0106:	call
+0107:	local.set 0x03
+0109:	local.get 0x03
+0111:	ref.test 0x0000
+0114:	i32.eqz
+0115:	br_if L0365
+0118:	local.get 0x03
+0120:	ref.cast 0x0000
+0123:	i32.const 0x00000001
+0128:	struct.get
+0129:	br L0132
+L0132:
+0132:	local.set 0x03
+0134:	local.get 0x03
+0136:	const.get 0x0004
+0139:	call
+0140:	const.get 0x0005
+0143:	string.concat
+0144:	const.get 0x0006
+0147:	call
+; dyn_binop.py:22
+0148:	struct.new_default 0x0000
+0151:	dup
+0152:	i32.const 0x00000000
+0157:	i32.const 0x00000000
+0162:	struct.set
+0163:	local.set 0x02
+0165:	local.get 0x02
+0167:	i64.const 0x0000000000000001
+0176:	const.get 0x0002
+0179:	call
+0180:	i64.const 0x0000000000000005
+0189:	local.get 0x02
+0191:	const.get 0x0003
+0194:	call
+0195:	local.set 0x03
+0197:	local.get 0x03
+0199:	ref.test 0x0000
+0202:	i32.eqz
+0203:	br_if L0374
+0206:	local.get 0x03
+0208:	ref.cast 0x0000
+0211:	i32.const 0x00000001
+0216:	struct.get
+0217:	br L0220
+L0220:
+0220:	local.set 0x03
+0222:	local.get 0x03
+0224:	const.get 0x0004
+0227:	call
+0228:	const.get 0x0005
+0231:	string.concat
+0232:	const.get 0x0006
+0235:	call
+; dyn_binop.py:23
+0236:	i64.const 0x0000000000000001
+0245:	i64.const 0x0000000000000002
+0254:	const.get 0x0003
+0257:	call
+0258:	local.set 0x03
+0260:	local.get 0x03
+0262:	const.get 0x0004
+0265:	call
+0266:	const.get 0x0005
+0269:	string.concat
+0270:	const.get 0x0006
+0273:	call
+; dyn_binop.py:24
+0274:	const.get 0x0007
+0277:	const.get 0x0008
+0280:	const.get 0x0003
+0283:	call
+0284:	local.set 0x03
+0286:	local.get 0x03
+0288:	const.get 0x0004
+0291:	call
+0292:	const.get 0x0005
+0295:	string.concat
+0296:	const.get 0x0006
+0299:	call
+; dyn_binop.py:25
+0300:	i64.const 0x0000000000000001
+0309:	i32.const 0x00000001
+0314:	array.new 0x0001
+0317:	local.set 0x04
+0319:	i64.const 0x0000000000000002
+0328:	i32.const 0x00000001
+0333:	array.new 0x0001
+0336:	local.set 0x05
+0338:	local.get 0x04
+0340:	local.get 0x05
+0342:	const.get 0x0003
+0345:	call
+0346:	local.set 0x03
+0348:	local.get 0x03
+0350:	const.get 0x0004
+0353:	call
+0354:	const.get 0x0005
+0357:	string.concat
+0358:	const.get 0x0006
+0361:	call
+0362:	br L0383
+; dyn_binop.py:21
+L0365:
+0365:	local.get 0x03
+0367:	const.get 0x000C
+0370:	call
+0371:	br L0132
+; dyn_binop.py:22
+L0374:
+0374:	local.get 0x03
+0376:	const.get 0x000C
+0379:	call
+0380:	br L0220
+L0383:
+0383:	nop
+.locals
+0000:	i1
+0001:	struct {i32; any}
+0002:	struct {i32; any}
+0003:	any
+0004:	[]any
+0005:	[]any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+0003:	any
+.constants
+0000:	string "__main__"
+0001:	string "dyn_binop.py"
+0002:	func(struct {i32; any}, any)
+	name "__main__.V.__init__#0"
+	position ip=0 source=28
+	position ip=10 source=29
+	; dyn_binop.py:6
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000001
+	0007:	local.get 0x01
+	0009:	struct.set
+	0010:	return
+0003:	func(any, any) any
+	name "__main__.add"
+	position ip=0 source=50
+	position ip=31 source=51
+	position ip=34 source=50
+	any
+	; dyn_binop.py:18
+	0000:	local.get 0x00
+	0002:	ref.test 0x0002
+	0005:	local.get 0x01
+	0007:	ref.test 0x0002
+	0010:	i32.and
+	0011:	i32.eqz
+	0012:	br_if L0046
+	0015:	local.get 0x00
+	0017:	ref.cast 0x0002
+	0020:	local.get 0x01
+	0022:	ref.cast 0x0002
+	0025:	i64.add_ovf_s
+	0026:	br_if L0034
+	L0029:
+	0029:	local.set 0x02
+	0031:	local.get 0x02
+	0033:	return
+	L0034:
+	0034:	drop
+	0035:	local.get 0x00
+	0037:	local.get 0x01
+	0039:	const.get 0x0015
+	0042:	call
+	0043:	br L0029
+	L0046:
+	0046:	local.get 0x00
+	0048:	ref.test 0x0003
+	0051:	local.get 0x01
+	0053:	ref.test 0x0003
+	0056:	i32.and
+	0057:	i32.eqz
+	0058:	br_if L0075
+	0061:	local.get 0x00
+	0063:	ref.cast 0x0003
+	0066:	local.get 0x01
+	0068:	ref.cast 0x0003
+	0071:	f64.add
+	0072:	br L0143
+	L0075:
+	0075:	local.get 0x00
+	0077:	ref.test 0x0003
+	0080:	local.get 0x01
+	0082:	ref.test 0x0002
+	0085:	i32.and
+	0086:	i32.eqz
+	0087:	br_if L0105
+	0090:	local.get 0x00
+	0092:	ref.cast 0x0003
+	0095:	local.get 0x01
+	0097:	ref.cast 0x0002
+	0100:	i64.to_f64_s
+	0101:	f64.add
+	0102:	br L0143
+	L0105:
+	0105:	local.get 0x00
+	0107:	ref.test 0x0002
+	0110:	local.get 0x01
+	0112:	ref.test 0x0003
+	0115:	i32.and
+	0116:	i32.eqz
+	0117:	br_if L0135
+	0120:	local.get 0x00
+	0122:	ref.cast 0x0002
+	0125:	i64.to_f64_s
+	0126:	local.get 0x01
+	0128:	ref.cast 0x0003
+	0131:	f64.add
+	0132:	br L0143
+	L0135:
+	0135:	local.get 0x00
+	0137:	local.get 0x01
+	0139:	const.get 0x0015
+	0142:	call
+	L0143:
+	0143:	br L0029
+0004:	func(any) string
+	name "spry.repr.any"
+	0000:	unreachable
+0005:	string "\n"
+0006:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0007:	string "a"
+0008:	string "b"
+0009:	func(any) i32
+	name "spry.dyn.classid"
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0021
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	i32.const 0x00000000
+	0019:	struct.get
+	0020:	return
+	L0021:
+	0021:	i32.const 0xFFFFFFFF
+	0026:	return
+0010:	string "n"
+0011:	func(any, i32, string, i1)
+	name "spry.dyn.attrfail"
+	0000:	unreachable
+0012:	func(any) any
+	name "spry.dyn.getattr.n"
+	i32
+	0000:	local.get 0x00
+	0002:	const.get 0x0009
+	0005:	call
+	0006:	local.set 0x01
+	0008:	local.get 0x01
+	0010:	br_table 0x01 L0016 L0028
+	L0016:
+	0016:	local.get 0x00
+	0018:	ref.cast 0x0000
+	0021:	i32.const 0x00000001
+	0026:	struct.get
+	0027:	return
+	L0028:
+	0028:	local.get 0x00
+	0030:	local.get 0x01
+	0032:	const.get 0x000A
+	0035:	i32.const 0x00000000
+	0040:	i32.eqz
+	0041:	i32.eqz
+	0042:	const.get 0x000B
+	0045:	call
+	0046:	unreachable
+0013:	string "class:V"
+0014:	func(any, string) any
+	name "spry.dyn.coerce"
+	0000:	unreachable
+0015:	func(any) struct {i32; any}
+	name "spry.dyn.to.struct {i32; any}@0"
+	i32
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0015
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	return
+	L0015:
+	0015:	local.get 0x00
+	0017:	const.get 0x000D
+	0020:	const.get 0x000E
+	0023:	call
+	0024:	unreachable
+	0025:	return
+0016:	func(struct {i32; any}, any)
+	name "__main__.V.__init__#1"
+	position ip=0 source=30
+	position ip=10 source=31
+	; dyn_binop.py:6
+	0000:	local.get 0x00
+	0002:	i32.const 0x00000001
+	0007:	local.get 0x01
+	0009:	struct.set
+	0010:	return
+0017:	func()
+	name "spry.NotImplemented"
+	0000:	unreachable
+0018:	func(struct {i32; any}, any) any
+	name "__main__.V.__add__"
+	position ip=0 source=32
+	position ip=37 source=33
+	position ip=40 source=34
+	position ip=57 source=35
+	position ip=67 source=36
+	position ip=75 source=37
+	position ip=85 source=38
+	position ip=116 source=39
+	position ip=124 source=40
+	position ip=127 source=42
+	position ip=132 source=43
+	position ip=135 source=44
+	position ip=143 source=38
+	i1
+	struct {i32; any}
+	any
+	struct {i32; any}
+	any
+	; dyn_binop.py:9
+	0000:	local.get 0x01
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0029
+	0009:	local.get 0x01
+	0011:	ref.cast 0x0000
+	0014:	i32.const 0x00000000
+	0019:	struct.get
+	0020:	i32.const 0x00000000
+	0025:	i32.eq
+	0026:	br L0035
+	L0029:
+	0029:	i32.const 0x00000001
+	0034:	i32.eqz
+	L0035:
+	0035:	local.set 0x02
+	0037:	br L0135
+	; dyn_binop.py:10
+	L0040:
+	0040:	struct.new_default 0x0000
+	0043:	dup
+	0044:	i32.const 0x00000000
+	0049:	i32.const 0x00000000
+	0054:	struct.set
+	0055:	local.set 0x03
+	0057:	local.get 0x00
+	0059:	i32.const 0x00000001
+	0064:	struct.get
+	0065:	local.set 0x04
+	0067:	local.get 0x01
+	0069:	const.get 0x000F
+	0072:	call
+	0073:	local.set 0x05
+	0075:	local.get 0x05
+	0077:	i32.const 0x00000001
+	0082:	struct.get
+	0083:	local.set 0x06
+	0085:	local.get 0x04
+	0087:	ref.test 0x0002
+	0090:	local.get 0x06
+	0092:	ref.test 0x0002
+	0095:	i32.and
+	0096:	i32.eqz
+	0097:	br_if L0155
+	0100:	local.get 0x04
+	0102:	ref.cast 0x0002
+	0105:	local.get 0x06
+	0107:	ref.cast 0x0002
+	0110:	i64.add_ovf_s
+	0111:	br_if L0143
+	L0114:
+	0114:	local.set 0x06
+	0116:	local.get 0x03
+	0118:	local.get 0x06
+	0120:	const.get 0x0010
+	0123:	call
+	0124:	local.get 0x03
+	0126:	return
+	; dyn_binop.py:11
+	L0127:
+	0127:	const.get 0x0011
+	0130:	local.set 0x06
+	0132:	local.get 0x06
+	0134:	return
+	; dyn_binop.py:9
+	L0135:
+	0135:	local.get 0x02
+	0137:	br_if L0040
+	0140:	br L0127
+	; dyn_binop.py:10
+	L0143:
+	0143:	drop
+	0144:	local.get 0x04
+	0146:	local.get 0x06
+	0148:	const.get 0x0015
+	0151:	call
+	0152:	br L0114
+	L0155:
+	0155:	local.get 0x04
+	0157:	ref.test 0x0003
+	0160:	local.get 0x06
+	0162:	ref.test 0x0003
+	0165:	i32.and
+	0166:	i32.eqz
+	0167:	br_if L0184
+	0170:	local.get 0x04
+	0172:	ref.cast 0x0003
+	0175:	local.get 0x06
+	0177:	ref.cast 0x0003
+	0180:	f64.add
+	0181:	br L0252
+	L0184:
+	0184:	local.get 0x04
+	0186:	ref.test 0x0003
+	0189:	local.get 0x06
+	0191:	ref.test 0x0002
+	0194:	i32.and
+	0195:	i32.eqz
+	0196:	br_if L0214
+	0199:	local.get 0x04
+	0201:	ref.cast 0x0003
+	0204:	local.get 0x06
+	0206:	ref.cast 0x0002
+	0209:	i64.to_f64_s
+	0210:	f64.add
+	0211:	br L0252
+	L0214:
+	0214:	local.get 0x04
+	0216:	ref.test 0x0002
+	0219:	local.get 0x06
+	0221:	ref.test 0x0003
+	0224:	i32.and
+	0225:	i32.eqz
+	0226:	br_if L0244
+	0229:	local.get 0x04
+	0231:	ref.cast 0x0002
+	0234:	i64.to_f64_s
+	0235:	local.get 0x06
+	0237:	ref.cast 0x0003
+	0240:	f64.add
+	0241:	br L0252
+	L0244:
+	0244:	local.get 0x04
+	0246:	local.get 0x06
+	0248:	const.get 0x0015
+	0251:	call
+	L0252:
+	0252:	br L0114
+0019:	func(struct {i32; any}, any) struct {i32; any}
+	name "__main__.V.__radd__"
+	position ip=0 source=45
+	position ip=17 source=46
+	position ip=27 source=47
+	position ip=58 source=48
+	position ip=66 source=49
+	position ip=69 source=47
+	struct {i32; any}
+	any
+	; dyn_binop.py:14
+	0000:	struct.new_default 0x0000
+	0003:	dup
+	0004:	i32.const 0x00000000
+	0009:	i32.const 0x00000000
+	0014:	struct.set
+	0015:	local.set 0x02
+	0017:	local.get 0x00
+	0019:	i32.const 0x00000001
+	0024:	struct.get
+	0025:	local.set 0x03
+	0027:	local.get 0x01
+	0029:	ref.test 0x0002
+	0032:	local.get 0x03
+	0034:	ref.test 0x0002
+	0037:	i32.and
+	0038:	i32.eqz
+	0039:	br_if L0081
+	0042:	local.get 0x01
+	0044:	ref.cast 0x0002
+	0047:	local.get 0x03
+	0049:	ref.cast 0x0002
+	0052:	i64.add_ovf_s
+	0053:	br_if L0069
+	L0056:
+	0056:	local.set 0x03
+	0058:	local.get 0x02
+	0060:	local.get 0x03
+	0062:	const.get 0x0010
+	0065:	call
+	0066:	local.get 0x02
+	0068:	return
+	L0069:
+	0069:	drop
+	0070:	local.get 0x01
+	0072:	local.get 0x03
+	0074:	const.get 0x0015
+	0077:	call
+	0078:	br L0056
+	L0081:
+	0081:	local.get 0x01
+	0083:	ref.test 0x0003
+	0086:	local.get 0x03
+	0088:	ref.test 0x0003
+	0091:	i32.and
+	0092:	i32.eqz
+	0093:	br_if L0110
+	0096:	local.get 0x01
+	0098:	ref.cast 0x0003
+	0101:	local.get 0x03
+	0103:	ref.cast 0x0003
+	0106:	f64.add
+	0107:	br L0178
+	L0110:
+	0110:	local.get 0x01
+	0112:	ref.test 0x0003
+	0115:	local.get 0x03
+	0117:	ref.test 0x0002
+	0120:	i32.and
+	0121:	i32.eqz
+	0122:	br_if L0140
+	0125:	local.get 0x01
+	0127:	ref.cast 0x0003
+	0130:	local.get 0x03
+	0132:	ref.cast 0x0002
+	0135:	i64.to_f64_s
+	0136:	f64.add
+	0137:	br L0178
+	L0140:
+	0140:	local.get 0x01
+	0142:	ref.test 0x0002
+	0145:	local.get 0x03
+	0147:	ref.test 0x0003
+	0150:	i32.and
+	0151:	i32.eqz
+	0152:	br_if L0170
+	0155:	local.get 0x01
+	0157:	ref.cast 0x0002
+	0160:	i64.to_f64_s
+	0161:	local.get 0x03
+	0163:	ref.cast 0x0003
+	0166:	f64.add
+	0167:	br L0178
+	L0170:
+	0170:	local.get 0x01
+	0172:	local.get 0x03
+	0174:	const.get 0x0015
+	0177:	call
+	L0178:
+	0178:	br L0056
+0020:	func(any, any, i32, i32) any
+	name "spry.dyn.__add__"
+	0000:	unreachable
+0021:	func(any, any) any
+	name "spry.dyn.__add__"
+	i32
+	i32
+	any
+	i32
+	0000:	local.get 0x00
+	0002:	const.get 0x0009
+	0005:	call
+	0006:	local.set 0x02
+	0008:	local.get 0x01
+	0010:	const.get 0x0009
+	0013:	call
+	0014:	local.set 0x03
+	0016:	local.get 0x02
+	0018:	i32.const 0x00000000
+	0023:	i32.lt_s
+	0024:	br_if L0060
+	0027:	local.get 0x02
+	0029:	br_table 0x01 L0035 L0060
+	L0035:
+	0035:	local.get 0x00
+	0037:	ref.cast 0x0000
+	0040:	local.get 0x01
+	0042:	const.get 0x0012
+	0045:	call
+	0046:	local.set 0x04
+	0048:	local.get 0x04
+	0050:	const.get 0x0011
+	0053:	ref.eq
+	0054:	br_if L0060
+	0057:	local.get 0x04
+	0059:	return
+	L0060:
+	0060:	local.get 0x02
+	0062:	local.get 0x03
+	0064:	i32.eq
+	0065:	br_if L0103
+	0068:	local.get 0x03
+	0070:	i32.const 0x00000000
+	0075:	i32.lt_s
+	0076:	br_if L0103
+	0079:	local.get 0x03
+	0081:	br_table 0x01 L0087 L0103
+	L0087:
+	0087:	local.get 0x01
+	0089:	ref.cast 0x0000
+	0092:	local.get 0x00
+	0094:	const.get 0x0013
+	0097:	call
+	0098:	local.set 0x04
+	0100:	local.get 0x04
+	0102:	return
+	L0103:
+	0103:	br L0106
+	L0106:
+	0106:	local.get 0x00
+	0108:	local.get 0x01
+	0110:	local.get 0x02
+	0112:	local.get 0x03
+	0114:	const.get 0x0014
+	0117:	call
+	0118:	return
+.types
+0000:	struct {i32; any}
+0001:	[]any
+0002:	i64
+0003:	f64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=52 source=8
+0008:	ip=67 source=9
+0009:	ip=84 source=10
+0010:	ip=99 source=11
+0011:	ip=109 source=12
+0012:	ip=134 source=13
+0013:	ip=148 source=14
+0014:	ip=165 source=15
+0015:	ip=180 source=16
+0016:	ip=197 source=17
+0017:	ip=222 source=18
+0018:	ip=236 source=19
+0019:	ip=260 source=20
+0020:	ip=274 source=21
+0021:	ip=286 source=22
+0022:	ip=300 source=23
+0023:	ip=319 source=24
+0024:	ip=338 source=25
+0025:	ip=348 source=26
+0026:	ip=362 source=27
+0027:	ip=365 source=12
+0028:	ip=374 source=17

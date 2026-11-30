@@ -16,6 +16,7 @@ type hostMethod struct {
 }
 
 var (
+	sigAnyKind = builtins.Signature{Params: []string{"any", "str"}, Result: "any"}
 	sigAny2Any = builtins.Signature{Params: []string{"any", "any"}, Result: "any"}
 	sigAny2Int = builtins.Signature{Params: []string{"any", "any"}, Result: "int"}
 	sigAnyInt  = builtins.Signature{Params: []string{"any", "int"}, Result: "any"}
@@ -38,15 +39,30 @@ var (
 
 // methods maps ssa.Function.Source of an extern to its host function.
 var methods = map[string]hostMethod{
-	"list.__add__": seq("add", sigAny2Any, 0, 1),
-	"list.__mul__": seq("mul", sigAnyInt, 0, 1),
-	"list.__eq__":  seq("eq", sigAny2Cmp, 0, 1),
-	"tuple.__eq__": seq("eq", sigAny2Cmp, 0, 1),
-	"list.pop":     seq("pop", sigAnyInt, 0, 1),
-	"list.insert":  seq("insert", sigAnyIns, 0, 1, 2),
-	"list.extend":  seq("extend", sigAny2Non, 0, 1),
-	"list.reverse": seq("reverse", sigAnyNone, 0),
-	"list.count":   seq("count", sigAny2Int, 0, 1),
+	"list.__add__":    seq("add", sigAny2Any, 0, 1),
+	"list.__iadd__":   seq("iadd", sigAny2Any, 0, 1),
+	"list.__mul__":    seq("mul", sigAnyInt, 0, 1),
+	"list.__rmul__":   seq("mul", sigAnyInt, 0, 1),
+	"tuple.__rmul__":  seq("mul", sigAnyInt, 0, 1),
+	"list.__eq__":     seq("eq", sigAny2Cmp, 0, 1),
+	"tuple.__eq__":    seq("eq", sigAny2Cmp, 0, 1),
+	"list.__lt__":     seq("lt", sigAny2Cmp, 0, 1),
+	"list.__le__":     seq("le", sigAny2Cmp, 0, 1),
+	"list.__gt__":     seq("gt", sigAny2Cmp, 0, 1),
+	"list.__ge__":     seq("ge", sigAny2Cmp, 0, 1),
+	"tuple.__lt__":    seq("lt", sigAny2Cmp, 0, 1),
+	"tuple.__le__":    seq("le", sigAny2Cmp, 0, 1),
+	"tuple.__gt__":    seq("gt", sigAny2Cmp, 0, 1),
+	"tuple.__ge__":    seq("ge", sigAny2Cmp, 0, 1),
+	"tuple.__add__":   seq("add", sigAny2Any, 0, 1),
+	"tuple.__box__":   seq("tbox", sigAnyAny, 0),
+	"tuple.__unbox__": seq("tunbox", sigAnyKind, 0, 1),
+	"tuple.__mul__":   seq("mul", sigAnyInt, 0, 1),
+	"list.pop":        seq("pop", sigAnyInt, 0, 1),
+	"list.insert":     seq("insert", sigAnyIns, 0, 1, 2),
+	"list.extend":     seq("extend", sigAny2Non, 0, 1),
+	"list.reverse":    seq("reverse", sigAnyNone, 0),
+	"list.count":      seq("count", sigAny2Int, 0, 1),
 
 	"str.upper":      strm("upper", sigStr1, 0),
 	"str.lower":      strm("lower", sigStr1, 0),
@@ -123,6 +139,37 @@ func (l *lowerer) methodArg(in *ssa.Instr, m hostMethod, i int, a ssa.Value) {
 		}
 		l.push(a)
 	default:
-		l.push(a)
+		l.pushSeqOperand(in, a)
 	}
+}
+
+// pushSeqOperand pushes a sequence operand of a host function, which reads an
+// array: a fixed tuple is gathered into an array of its element type, when the
+// elements share one.
+func (l *lowerer) pushSeqOperand(in *ssa.Instr, a ssa.Value) {
+	from := staticType(a)
+	if from.Kind != ssa.KindTuple || from.Variadic || from.Nullable || !gathersTuple(in.Callee.Source) {
+		l.push(a)
+		return
+	}
+	if len(from.Elems) == 0 {
+		l.gatherTuple(a, from, ssa.Type{Kind: ssa.KindTuple, Elems: []ssa.Type{{Kind: ssa.KindAny}}, Variadic: true})
+		return
+	}
+	for _, e := range from.Elems[1:] {
+		if e.String() != from.Elems[0].String() {
+			l.unsupported(in, "builtin "+in.Callee.Name+" of the tuple "+from.String()+" whose elements differ in type")
+		}
+	}
+	l.gatherTuple(a, from, ssa.Type{Kind: ssa.KindTuple, Elems: from.Elems[:1], Variadic: true})
+}
+
+// gathersTuple reports whether the host function of a tuple method reads an
+// array: the comparisons read a fixed tuple's struct as it is.
+func gathersTuple(source string) bool {
+	switch source {
+	case "tuple.__add__", "tuple.__mul__", "tuple.__rmul__":
+		return true
+	}
+	return false
 }

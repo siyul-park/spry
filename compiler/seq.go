@@ -385,9 +385,15 @@ func (l *lowerer) toSeq(in *ssa.Instr) {
 	}
 }
 
-// unbox recovers the value of an any: a scalar or a str is checked by the VM,
-// and a container is taken as it is.
+// unbox recovers the value of an any. The value of an any that the checker
+// types is trusted; the value of an any of unknown type (OpUnboxChecked) is
+// checked: a value of another type is converted where Python accepts it and
+// is a TypeError otherwise (docs/typing.md), never a trap.
 func (l *lowerer) unbox(in *ssa.Instr) {
+	if in.Op == ssa.OpUnboxChecked {
+		l.checkedUnbox(in)
+		return
+	}
 	l.push(in.Args[0])
 	switch in.Typ.Kind {
 	case ssa.KindInt, ssa.KindAny, ssa.KindList, ssa.KindTuple:
@@ -397,6 +403,8 @@ func (l *lowerer) unbox(in *ssa.Instr) {
 		if !in.Typ.Nullable {
 			l.emit(instr.REF_CAST, l.typeIdx(mustVMType(in.Typ)))
 		}
+	case ssa.KindFunc:
+		l.unboxFunc(in)
 	default:
 		l.unsupported(in, "unbox to "+in.Typ.String())
 	}
@@ -414,13 +422,19 @@ func (l *lowerer) cast(in *ssa.Instr) {
 		l.push(in.Args[0])
 		return
 	}
+	l.gatherTuple(in.Args[0], from, in.Typ)
+}
+
+// gatherTuple pushes the fields of the fixed tuple v as the array of the
+// variadic tuple type to.
+func (l *lowerer) gatherTuple(v ssa.Value, from, to ssa.Type) {
 	for i := range from.Elems {
-		l.push(in.Args[0])
+		l.push(v)
 		l.emit(instr.I32_CONST, uint64(i))
 		l.emit(instr.STRUCT_GET)
 	}
 	l.emit(instr.I32_CONST, uint64(len(from.Elems)))
-	l.emit(instr.ARRAY_NEW, l.typeIdx(mustVMType(in.Typ)))
+	l.emit(instr.ARRAY_NEW, l.typeIdx(mustVMType(to)))
 }
 
 // castEmpty lowers the cast of an empty list, dict or set literal, whose

@@ -1,0 +1,9 @@
+TE unsupported operand type(s) for **=: 'str' and 'int'
+TE unsupported operand type(s) for //=: 'str' and 'int'
+TE unsupported operand type(s) for @=: 'str' and 'int'
+TE unsupported operand type(s) for |=: 'str' and 'int'
+TE unsupported operand type(s) for **=: 'dict' and 'dict'
+TE unsupported operand type(s) for //=: 'dict' and 'dict'
+TE unsupported operand type(s) for @=: 'dict' and 'dict'
+{1: 2, 3: 4}
+exit: 0

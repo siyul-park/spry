@@ -161,6 +161,10 @@ Go code never sees minivm types (ADR 0013).
 
 A handle holds the interpreter and one reference. It exposes Python-level operations (`Len`, `Get`, `Set`, `Append`, `Items`, `Attr`, ...) and must be released with `Release` (or at `Close`). Handles are only valid on the interpreter that made them.
 
+### Dynamic operations
+
+The `spry.dyn` host functions (ADR 0019) classify an `any` word (None, bool, int, float, str, bytes, list, fixed tuple, dict, function or an instance) and raise the `TypeError` and `AttributeError` of CPython. They quote an instance by the name of its class, which `bindExceptions` hands to the runtime by class id (`Runtime.SetClassNames`) when the program is bound.
+
 ## Modules
 
 ```go
@@ -181,6 +185,10 @@ type Code struct{ File, Name, QualName string; Line int }
 ```
 
 Events fire only for programs compiled with `compiler.WithInstrument` (ADR 0017). `cli` implements `-m cProfile`, `-m profile` and `-m trace` as monitors; `-m pdb` compiles without bytecode optimization and uses minivm's hook at `WithTick(1)`.
+
+## Dynamic Values
+
+The interpreter tells the host the module of each class and whether it defines `__str__` or `__repr__` (`SetClassTexts`), which the default repr of an instance in an `any` needs; the traceback leaves out the adapter functions the compiler synthesizes for function values (ADR 0019).
 
 ## Related
 

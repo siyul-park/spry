@@ -7,16 +7,40 @@ import (
 	"github.com/siyul-park/spry/types"
 )
 
+// builtinClassValues are the builtin classes that can be passed as a function
+// (key=str), with the extern their value stands for.
+var builtinClassValues = map[string]string{"str": "str.__new__", "int": "int.__new__", "float": "float.__new__", "bool": "bool.__new__"}
+
+// markBound records that the object is bound, if any read needs to know.
+func (f *fbuild) markBound(obj types.Object) {
+	if !f.b.maybe[obj] {
+		return
+	}
+	if f.isLocal(obj) {
+		f.writeVar(bkey{obj: obj, bound: true}, f.cur, boolConst(true))
+	} else if g := f.b.flags[obj]; g != nil {
+		f.store(g, boolConst(true))
+	}
+}
+
+func (f *fbuild) store(g *Global, v Value) {
+	if in := f.emit(OpStoreGlobal, Type{}, f.conv(v, g.Type)); in != nil {
+		in.Global = g
+	}
+}
+
 // expr lowers e and returns its value in the IR type of its node. Code that
 // cannot run is not built: an expression of type Never ends the block.
 func (f *fbuild) expr(e ast.Expr) Value {
 	if v, ok := f.known[e]; ok {
 		return v
 	}
-	saved := f.origin
-	f.origin = e
-	defer func() { f.origin = saved }()
+	saved, raw := f.origin, f.rawAny
+	f.origin, f.rawAny = e, 0
+	defer func() { f.origin, f.rawAny = saved, raw }()
 	v := f.exprValue(e)
+	f.rawAny = raw
+	recordAny(f, e, v)
 	if isNever(f.typeOf(e)) && f.alive() {
 		f.end(OpUnreachable)
 	}
@@ -216,6 +240,44 @@ func (f *fbuild) convertValue(conversion int, v Value) Value {
 	return v
 }
 
+func (f *fbuild) attribute(e *ast.Attribute) Value {
+	want := f.irType(e)
+
+	if v, ok := f.b.info.Uses[e].(*types.Var); ok && v.Kind() == types.GlobalVar {
+		return f.conv(f.load(f.b.globalOf(v)), want)
+	}
+	if v, ok := f.fieldLoad(e, want); ok {
+		return v
+	}
+	if v, ok := f.methodValue(e, want); ok {
+		return v
+	}
+	if v, ok := f.dynAttribute(e, want); ok {
+		return v
+	}
+	return f.undef(want)
+}
+
+// resume continues in a block whose predecessors are all known, if it is
+// reachable, and returns its first parameter.
+func (f *fbuild) resume(join *Block) Value {
+	f.seal(join)
+	if len(f.in[join]) == 0 {
+		f.cur = nil
+		return f.undef(tyNone)
+	}
+	f.start(join)
+	if len(join.Params) == 0 {
+		return f.undef(tyNone)
+	}
+	return join.Params[0]
+}
+
+func isNever(t types.Type) bool {
+	b, ok := t.(*types.Basic)
+	return ok && b.Kind() == types.Never
+}
+
 func (f *fbuild) constant(c *ast.Constant) Value {
 	switch v := c.Value.(type) {
 	case ast.Int:
@@ -237,22 +299,11 @@ func (f *fbuild) constant(c *ast.Constant) Value {
 	return f.undef(tyAny)
 }
 
-// markBound records that the object is bound, if any read needs to know.
-func (f *fbuild) markBound(obj types.Object) {
-	if !f.b.maybe[obj] {
-		return
-	}
-	if f.isLocal(obj) {
-		f.writeVar(bkey{obj: obj, bound: true}, f.cur, boolConst(true))
-	} else if g := f.b.flags[obj]; g != nil {
-		f.store(g, boolConst(true))
-	}
-}
-
-func (f *fbuild) store(g *Global, v Value) {
-	if in := f.emit(OpStoreGlobal, Type{}, f.conv(v, g.Type)); in != nil {
-		in.Global = g
-	}
+// copyInt gives a number the canonical form big.Int has for its value, which
+// SetString does not always give to zero, so that Parse reads back what Build
+// made.
+func copyInt(v ast.Int) ast.Int {
+	return ast.Int{N: new(big.Int).Set(v.N)}
 }
 
 func (f *fbuild) name(n *ast.Name) Value {
@@ -264,10 +315,18 @@ func (f *fbuild) name(n *ast.Name) Value {
 		}
 		return f.funcName(n, fn)
 	}
+	if tn, ok := obj.(*types.TypeName); ok && f.classArgs == 0 && tn.Module() != nil && tn.Module().Name() == "builtins" {
+		if src, ok := builtinClassValues[tn.Name()]; ok {
+			return f.builtinValue(src, want)
+		}
+	}
 	v, ok := obj.(*types.Var)
 	if !ok {
 		if obj == nil && f.b.info.Defined[n] == types.Undefined {
 			f.raise("NameError", "name '"+n.ID+"' is not defined")
+		}
+		if _, isClass := obj.(*types.TypeName); isClass && f.classArgs == 0 {
+			return f.unbuilt(want, "a class used as a value of unknown type is not supported yet")
 		}
 		return f.undef(want)
 	}
@@ -353,17 +412,6 @@ func (f *fbuild) raiseValue(class string, msg Value) {
 	f.throw(OpRaise, call)
 }
 
-func (f *fbuild) attribute(e *ast.Attribute) Value {
-	want := f.irType(e)
-	if v, ok := f.b.info.Uses[e].(*types.Var); ok && v.Kind() == types.GlobalVar {
-		return f.conv(f.load(f.b.globalOf(v)), want)
-	}
-	if v, ok := f.fieldLoad(e, want); ok {
-		return v
-	}
-	return f.undef(want)
-}
-
 func (f *fbuild) irType(e ast.Expr) Type {
 	return f.b.lower(f.typeOf(e))
 }
@@ -382,21 +430,6 @@ func (f *fbuild) load(g *Global) Value {
 	}
 	in.Global = g
 	return in
-}
-
-// resume continues in a block whose predecessors are all known, if it is
-// reachable, and returns its first parameter.
-func (f *fbuild) resume(join *Block) Value {
-	f.seal(join)
-	if len(f.in[join]) == 0 {
-		f.cur = nil
-		return f.undef(tyNone)
-	}
-	f.start(join)
-	if len(join.Params) == 0 {
-		return f.undef(tyNone)
-	}
-	return join.Params[0]
 }
 
 // truth turns the value of e into an i1 by the truth rules of its type.
@@ -459,6 +492,8 @@ func (f *fbuild) conv(v Value, to Type) Value {
 	switch c, isConst := v.(*Const); {
 	case from.same(to):
 		return v
+	case isConst && c.Undef && c.Why != "":
+		return f.unbuilt(to, c.Why)
 	case isConst && c.Undef:
 		return f.undef(to)
 	case isConst && f.keepInt && to.same(tyF64) && nonPositiveInt(c):
@@ -470,8 +505,16 @@ func (f *fbuild) conv(v Value, to Type) Value {
 	switch {
 	case to.Kind == KindAny && from.Kind == KindGen && !from.Nullable:
 		return f.val(OpBox, tyAny, f.spill(v))
+	case to.Kind == KindAny && f.rawAny == 0 && needsBrand(from):
+		return f.brand(v, from)
 	case to.Kind == KindAny:
 		return f.val(OpBox, tyAny, v)
+	case from.Kind == KindAny && to.Kind == KindSet:
+		return f.unbuilt(to, "a set out of a value of unknown type is not supported yet")
+	case from.Kind == KindAny && to.Kind == KindTuple && to.Variadic:
+		return f.unboxTuple(v, to)
+	case from.Kind == KindAny && f.realAny[v]:
+		return f.val(OpUnboxChecked, to, v)
 	case from.Kind == KindAny:
 		return f.val(OpUnbox, to, v)
 	case from.same(tyI1) && to.same(tyInt):
@@ -482,15 +525,12 @@ func (f *fbuild) conv(v Value, to Type) Value {
 		return f.val(OpInt2F64, tyF64, v)
 	case from.same(tyNone) && to.Nullable:
 		return &Const{Value: ast.None{}, Typ: to}
+	case from.Kind == KindFunc && to.Kind == KindFunc:
+		return f.adaptFunc(v, from, to)
 	case from.Kind.info().ref && to.Kind.info().ref:
 		return f.val(OpCast, to, v)
 	}
 	return f.val(OpUnbox, to, f.val(OpBox, tyAny, v))
-}
-
-func isNever(t types.Type) bool {
-	b, ok := t.(*types.Basic)
-	return ok && b.Kind() == types.Never
 }
 
 // nonPositiveInt reports whether c is an int constant of zero or less.
@@ -530,9 +570,104 @@ func intConst(n int64) *Const {
 	return &Const{Value: ast.Int{N: big.NewInt(n)}, Typ: tyInt}
 }
 
-// copyInt gives a number the canonical form big.Int has for its value, which
-// SetString does not always give to zero, so that Parse reads back what Build
-// made.
-func copyInt(v ast.Int) ast.Int {
-	return ast.Int{N: new(big.Int).Set(v.N)}
+// unboxTuple is the variadic tuple of type to that the any v holds.
+func (f *fbuild) unboxTuple(v Value, to Type) Value {
+	kind := ""
+	switch e := to.Elems[0]; {
+	case e.Kind == KindInt:
+		kind = "int"
+	case e.Kind == KindAny:
+		kind = "any"
+	case e.Kind == KindF64:
+		kind = "f64"
+	case e.Kind == KindStr && !e.Nullable:
+		kind = "str"
+	case e.Kind == KindI1:
+		kind = "i1"
+	default:
+		return f.unbuilt(to, "a "+to.String()+" out of a value of unknown type is not supported yet")
+	}
+	arr := f.callFn(f.b.tupleUnbox(), []Value{v, &Const{Value: ast.Str(kind), Typ: tyStr}})
+	return f.val(OpUnbox, to, arr)
+}
+
+// tupleUnbox is the extern function that makes the variadic tuple of an any;
+// the string names the kind of the items.
+func (b *builder) tupleUnbox() *Function {
+	key := "tuple.__unbox__"
+	if fn := b.helpers[key]; fn != nil {
+		return fn
+	}
+	mod := b.builtins()
+	fn := &Function{Name: b.unique(mod, "tuple.__unbox__"), Source: "tuple.__unbox__", Module: mod, Params: []*Param{{Name: "v", Typ: tyAny}, {Name: "kind", Typ: tyStr}}, Result: tyAny}
+	mod.Functions = append(mod.Functions, fn)
+	b.helpers[key] = fn
+	return fn
+}
+
+// needsBrand reports whether a value of type t has a representation inside an
+// any that differs from its own, or cannot be told from another type there: a
+// variadic tuple is an array like a list, and a set a map like a dict.
+func needsBrand(t Type) bool {
+	switch t.Kind {
+	case KindSet:
+		return true
+	case KindTuple:
+		if t.Variadic {
+			return true
+		}
+	}
+	return holdsBrand(t)
+}
+
+// holdsBrand reports whether the items of a container of type t need a brand.
+func holdsBrand(t Type) bool {
+	switch t.Kind {
+	case KindList, KindDict, KindTuple, KindSet:
+		for _, e := range t.Elems {
+			if e.Kind == KindSet || e.Kind == KindTuple && e.Variadic || holdsBrand(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// brand makes the any of v, a value of type from that needsBrand: a variadic
+// tuple becomes a fixed tuple, and what cannot be told from another type in an
+// any is refused.
+func (f *fbuild) brand(v Value, from Type) Value {
+	if from.Kind == KindTuple && from.Variadic {
+		return f.callFn(f.b.tupleBox(from), []Value{v})
+	}
+	return f.unbuilt(tyAny, "a "+from.String()+" as a value of unknown type is not supported yet: a set cannot be told from a dict there, nor a tuple from a list inside a container")
+}
+
+// tupleBox is the extern function that makes the any of a variadic tuple of
+// type from.
+func (b *builder) tupleBox(from Type) *Function {
+	key := "tuple.__box__|" + from.String()
+	if fn := b.helpers[key]; fn != nil {
+		return fn
+	}
+	mod := b.builtins()
+	fn := &Function{Name: b.unique(mod, "tuple.__box__"), Source: "tuple.__box__", Module: mod, Params: []*Param{{Name: "t", Typ: from}}, Result: tyAny}
+	mod.Functions = append(mod.Functions, fn)
+	b.helpers[key] = fn
+	return fn
+}
+
+// recordAny records v as a value of unknown type when the checker types e as Any.
+func recordAny(f *fbuild, e ast.Expr, v Value) {
+	tv, ok := f.spec.Types[e]
+	if !ok || TypeOf(v).Kind != KindAny {
+		return
+	}
+	if b, ok := tv.Type.(*types.Basic); !ok || b.Kind() != types.Any {
+		return
+	}
+	if f.realAny == nil {
+		f.realAny = map[Value]bool{}
+	}
+	f.realAny[v] = true
 }

@@ -1,0 +1,7 @@
+TE __bool__ should return bool, returned int
+VE __len__() should return >= 0
+TE __str__ returned non-string (type int)
+TE __repr__ returned non-string (type int)
+TE __bool__ should return bool, returned int
+TE __str__ returned non-string (type int)
+exit: 0

@@ -69,8 +69,16 @@ func (l *lowerer) captureIndex(v *ssa.Param) (int, bool) {
 // makeClosure lowers makeclosure: the captured cells, the function constant
 // and CLOSURE_NEW; a closure that captures nothing is the constant.
 func (l *lowerer) makeClosure(in *ssa.Instr) {
-	if in.Callee == nil || in.Callee.Blocks == nil {
-		l.unsupported(in, "a closure over an extern")
+	if in.Callee != nil && in.Callee.Blocks == nil {
+		fn, ok := l.u.valueFunc(in.Callee)
+		if !ok {
+			l.unsupported(in, "builtin "+in.Callee.Source+" used as a value: no host function takes exactly its parameters")
+		}
+		l.constGet(fn)
+		return
+	}
+	if in.Callee == nil {
+		l.unsupported(in, "a closure over nothing")
 	}
 	target, ok := l.u.byFunc[in.Callee]
 	if !ok {
@@ -158,4 +166,45 @@ func cellType(t ssa.Type) (vmtypes.Type, error) {
 		return nil, fmt.Errorf("cell<%s>: %w", t, err)
 	}
 	return vmtypes.NewStructType(vmtypes.NewStructField(st)), nil
+}
+
+// unboxFunc lowers the unbox of an any to a function type with a known
+// signature: REF_TEST tests that the callee has exactly that signature, so a
+// call through the result is a plain CALL on a typed function ref after the
+// REF_CAST. A callee of another signature (or one that is not callable) fails
+// the test and spry.dyn.callfail raises the TypeError CPython raises, on a
+// cold path.
+func (l *lowerer) unboxFunc(in *ssa.Instr) {
+	t, err := vmType(in.Typ)
+	if err != nil {
+		gen("%s: %v", qualified(l.f), err)
+	}
+	if t == vmtypes.TypeAny() {
+		return // a Callable without a signature stays an any
+	}
+	ft, ok := t.(*vmtypes.FunctionType)
+	if !ok {
+		l.emit(instr.REF_CAST, l.typeIdx(t))
+		return
+	}
+	// The word is on the stack. A callee that is not a function of this
+	// signature is a TypeError, raised on a cold path.
+	fail, done := l.fb.Label(), l.fb.Label()
+	l.push(in.Args[0])
+	l.emit(instr.REF_TEST, l.typeIdx(t))
+	l.emit(instr.I32_EQZ)
+	l.brIf(fail)
+	l.emit(instr.REF_CAST, l.typeIdx(t))
+	l.br(done)
+	src := l.cur
+	l.later(func() {
+		l.cur = src
+		l.fb.Bind(fail)
+		l.emit(instr.DROP)
+		l.push(in.Args[0])
+		l.emit(instr.I32_CONST, uint64(len(ft.Params)))
+		l.hostCall("spry.dyn", "callfail", sigDynCallFail)
+		l.emit(instr.UNREACHABLE)
+	})
+	l.fb.Bind(done)
 }

@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/siyul-park/minivm/interp"
 	"github.com/siyul-park/minivm/types"
@@ -28,6 +29,8 @@ func (r *Runtime) registerFloat() {
 	r.floatBinary("mod", floatMod)
 	r.floatBinary("pow", floatPow)
 	r.register(modFloat, "parse", Signature{[]string{"str"}, "f64"}, r.floatParse)
+	r.register(modFloat, "roundint", Signature{[]string{"f64"}, "int"}, r.floatRoundInt)
+	r.register(modFloat, "round", Signature{[]string{"f64", "int"}, "f64"}, r.floatRound)
 	r.register(modFloat, "toint", Signature{[]string{"f64"}, "int"}, r.floatToInt)
 }
 
@@ -114,7 +117,7 @@ func floatPow(x, y float64) (float64, error) {
 	}
 	z := math.Pow(x, y)
 	if math.IsInf(z, 0) && !math.IsInf(x, 0) && !math.IsInf(y, 0) {
-		return 0, &Raise{"OverflowError", "(34, 'Numerical result out of range')"}
+		return 0, &Raise{"OverflowError", "(34, '" + errnoText(syscall.ERANGE) + "')"}
 	}
 	return z, nil
 }
@@ -155,4 +158,90 @@ func parseFloat(s string) (float64, bool) {
 
 func isDigit(b byte) bool {
 	return b >= '0' && b <= '9'
+}
+
+func (r *Runtime) floatRoundInt(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	if p[0].Kind() != types.KindF64 {
+		return nil, ErrOperand
+	}
+	f := p[0].F64()
+	switch {
+	case math.IsNaN(f):
+		return nil, &Raise{"ValueError", "cannot convert float NaN to integer"}
+	case math.IsInf(f, 0):
+		return nil, &Raise{"OverflowError", "cannot convert float infinity to integer"}
+	}
+	return r.intResult(vm, ratHalfEven(new(big.Rat).SetFloat64(f)))
+}
+
+func (r *Runtime) floatRound(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	if p[0].Kind() != types.KindF64 {
+		return nil, ErrOperand
+	}
+	n, err := Int(vm, p[1])
+	if err != nil {
+		return nil, err
+	}
+	f := p[0].F64()
+	if math.IsNaN(f) || math.IsInf(f, 0) || !n.IsInt64() || n.Int64() > 400 {
+		return []types.Boxed{types.BoxF64(f)}, nil
+	}
+	if n.Int64() < -400 {
+		return []types.Boxed{types.BoxF64(math.Copysign(0, f))}, nil
+	}
+	g := roundHalfEven(f, int(n.Int64()))
+	if g == 0 {
+		g = math.Copysign(0, f)
+	}
+	return []types.Boxed{types.BoxF64(g)}, nil
+}
+
+// roundHalfEven rounds the exact value of f to a multiple of 10**-digits,
+// ties to even, which is what round() does on the binary value of a float.
+func roundHalfEven(f float64, digits int) float64 {
+	scale := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(abs(digits))), nil))
+	x := new(big.Rat).SetFloat64(f)
+	if digits >= 0 {
+		x.Mul(x, scale)
+	} else {
+		x.Quo(x, scale)
+	}
+	n := ratHalfEven(x)
+	out := new(big.Rat).SetInt(n)
+	if digits >= 0 {
+		out.Quo(out, scale)
+	} else {
+		out.Mul(out, scale)
+	}
+	g, _ := out.Float64()
+	return g
+}
+
+// ratHalfEven is x rounded to an integer, ties to even.
+func ratHalfEven(x *big.Rat) *big.Int {
+	num, den := x.Num(), x.Denom()
+	q, m := new(big.Int).DivMod(num, den, new(big.Int)) // floor, 0 <= m < den
+	twice := new(big.Int).Lsh(m, 1)
+	switch c := twice.Cmp(den); {
+	case c > 0, c == 0 && q.Bit(0) == 1:
+		q.Add(q, big.NewInt(1))
+	}
+	return q
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// errnoText is the text the C library of the host gives errno, as CPython
+// prints it in an OverflowError: the first letter in upper case.
+func errnoText(e syscall.Errno) string {
+	s := e.Error()
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

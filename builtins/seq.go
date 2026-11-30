@@ -95,10 +95,15 @@ func SliceIndices(n int, lo, hi, step int64, mask int) ([]int, error) {
 // arrays of any element representation) and the equality of tuples (minivm
 // structs) that have no opcode.
 func (r *Runtime) registerSeq() {
+	r.registerTuple()
 	r.register(modSeq, "slice", sliceSig, r.seqSlice)
 	r.register(modSeq, "add", anyAnySig, r.seqAdd)
 	r.register(modSeq, "mul", anyIntSig, r.seqMul)
 	r.register(modSeq, "eq", anyCmpSig, r.seqEq)
+	r.register(modSeq, "lt", anyCmpSig, r.seqOrder("__lt__", func(c int) bool { return c < 0 }))
+	r.register(modSeq, "le", anyCmpSig, r.seqOrder("__le__", func(c int) bool { return c <= 0 }))
+	r.register(modSeq, "gt", anyCmpSig, r.seqOrder("__gt__", func(c int) bool { return c > 0 }))
+	r.register(modSeq, "ge", anyCmpSig, r.seqOrder("__ge__", func(c int) bool { return c >= 0 }))
 	r.register(modSeq, "contains", anyCmpSig, r.seqContains)
 	r.register(modSeq, "count", anyIdxSig, r.seqCount)
 	r.register(modSeq, "index", anyIdxSig, r.seqIndex)
@@ -226,12 +231,24 @@ func arrayLike(vm *interp.Interpreter, like types.Value, ws []types.Boxed) (type
 }
 
 func (r *Runtime) seqEq(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	eq, err := valuesEqual(vm, p[0], p[1])
+	eq, err := r.valuesEqual(vm, p[0], p[1])
 	return []types.Boxed{types.BoxI1(eq)}, err
 }
 
+// seqOrder is the host function of < <= > >= on two lists or two tuples:
+// the lexicographic order of Python, false when an element pair is unordered.
+func (r *Runtime) seqOrder(attr string, holds func(c int) bool) hostFunc {
+	return func(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+		c, ok, err := r.order(vm, attr, p[0], p[1])
+		if err != nil {
+			return nil, err
+		}
+		return []types.Boxed{types.BoxI1(ok == orderOK && holds(c))}, nil
+	}
+}
+
 func (r *Runtime) seqContains(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	i, err := find(vm, p[0], p[1])
+	i, err := r.find(vm, p[0], p[1])
 	return []types.Boxed{types.BoxI1(i >= 0)}, err
 }
 
@@ -242,7 +259,7 @@ func (r *Runtime) seqCount(vm *interp.Interpreter, p []types.Boxed) ([]types.Box
 	}
 	n := 0
 	for i := 0; i < ws.n; i++ {
-		eq, err := valuesEqual(vm, ws.at(i), p[1])
+		eq, err := r.valuesEqual(vm, ws.at(i), p[1])
 		if err != nil {
 			return nil, err
 		}
@@ -254,7 +271,7 @@ func (r *Runtime) seqCount(vm *interp.Interpreter, p []types.Boxed) ([]types.Box
 }
 
 func (r *Runtime) seqIndex(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	i, err := find(vm, p[0], p[1])
+	i, err := r.find(vm, p[0], p[1])
 	if err != nil {
 		return nil, err
 	}
@@ -269,13 +286,13 @@ func (r *Runtime) seqIndex(vm *interp.Interpreter, p []types.Boxed) ([]types.Box
 }
 
 // find is the index of the first element equal to x, or -1.
-func find(vm *interp.Interpreter, seq, x types.Boxed) (int, error) {
+func (r *Runtime) find(vm *interp.Interpreter, seq, x types.Boxed) (int, error) {
 	_, ws, err := seqOf(vm, seq)
 	if err != nil {
 		return 0, err
 	}
 	for i := 0; i < ws.n; i++ {
-		eq, err := valuesEqual(vm, ws.at(i), x)
+		eq, err := r.valuesEqual(vm, ws.at(i), x)
 		if err != nil {
 			return 0, err
 		}
@@ -466,11 +483,9 @@ func convert[T types.Scalar](ws []types.Boxed, f func(types.Boxed) T) types.Type
 
 // valuesEqual compares two words by Python's ==: numbers by value, strings by
 // content, sequences and tuples element by element.
-func valuesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
+func (r *Runtime) valuesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 	if a.Kind() == types.KindF64 || b.Kind() == types.KindF64 {
-		fa, oka := number(vm, a)
-		fb, okb := number(vm, b)
-		return oka && okb && fa == fb, nil
+		return numbersEqual(vm, a, b)
 	}
 	if x, ok := intOf(vm, a); ok {
 		y, ok := intOf(vm, b)
@@ -501,7 +516,12 @@ func valuesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 		if _, ok := vb.(*types.Map); !ok {
 			return false, nil
 		}
-		return tablesEqual(vm, a, b)
+		return r.tablesEqual(vm, a, b)
+	}
+	sa, ia := va.(*types.Struct)
+	sb, ib := vb.(*types.Struct)
+	if ia && isInstance(sa) || ib && isInstance(sb) {
+		return r.instancesEqual(vm, sa, ia, sb, ib)
 	}
 	wa, oka := wordsOf(va)
 	wb, okb := wordsOf(vb)
@@ -509,7 +529,7 @@ func valuesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 		return false, nil
 	}
 	for i := 0; i < wa.n; i++ {
-		eq, err := valuesEqual(vm, wa.at(i), wb.at(i))
+		eq, err := r.valuesEqual(vm, wa.at(i), wb.at(i))
 		if err != nil || !eq {
 			return false, err
 		}
@@ -539,17 +559,21 @@ func wordsOf(v types.Value) (words, bool) {
 	return words{}, false
 }
 
-// number reads w as a float for comparison with one.
-func number(vm *interp.Interpreter, w types.Boxed) (float64, bool) {
-	if w.Kind() == types.KindF64 {
-		return w.F64(), true
+// numbersEqual compares an int, bool or float word with a float exactly, as
+// Python does: the int is not rounded to a float first.
+func numbersEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
+	if a.Kind() == types.KindF64 && b.Kind() == types.KindF64 {
+		return a.F64() == b.F64(), nil
 	}
-	x, ok := intOf(vm, w)
-	if !ok {
-		return 0, false
+	if a.Kind() != types.KindF64 {
+		a, b = b, a
 	}
-	f, _ := new(big.Float).SetInt(x).Float64()
-	return f, true
+	f := a.F64()
+	x, ok := intOf(vm, b)
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) {
+		return false, nil
+	}
+	return new(big.Float).SetFloat64(f).Cmp(new(big.Float).SetInt(x)) == 0, nil
 }
 
 // intOf reads w as an int: an int word, a bigint or a bool.
@@ -565,4 +589,19 @@ func intOf(vm *interp.Interpreter, w types.Boxed) (*big.Int, bool) {
 	}
 	x, err := Int(vm, w)
 	return x, err == nil
+}
+
+// instancesEqual is == where an operand is an instance of a class of the
+// program and the operands are not the same object: an instance with no
+// __eq__ of its own equals only itself, and the __eq__ of the others is code
+// the host cannot call.
+func (r *Runtime) instancesEqual(vm *interp.Interpreter, sa *types.Struct, ia bool, sb *types.Struct, ib bool) (bool, error) {
+	if r.classEq != nil {
+		for _, s := range []*types.Struct{sa, sb} {
+			if s != nil && isInstance(s) && r.classEq(int(s.Field(0).I32())) {
+				return false, &Raise{"RuntimeError", "comparing instances of a class that defines __eq__ inside a container is not supported yet"}
+			}
+		}
+	}
+	return false, nil
 }

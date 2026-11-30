@@ -277,6 +277,9 @@ func (l *lowerer) begin(in *ssa.Instr) {
 // store takes the result of in off the stack.
 func (l *lowerer) store(in *ssa.Instr) {
 	if !hasValue(in.Typ) {
+		if pushesNone(in.Op) {
+			l.emit(instr.DROP)
+		}
 		return
 	}
 	if slot, ok := l.p.slots[in]; ok {
@@ -284,6 +287,16 @@ func (l *lowerer) store(in *ssa.Instr) {
 		return
 	}
 	l.emit(instr.DROP)
+}
+
+// pushesNone reports whether an instruction of type none still leaves its
+// null on the stack: a read of a storage that holds an any word.
+func pushesNone(op ssa.Op) bool {
+	switch op {
+	case ssa.OpLoadGlobal, ssa.OpDynCall, ssa.OpDynGetAttr, ssa.OpDynBinOp:
+		return true
+	}
+	return false
 }
 
 func (l *lowerer) branch(in *ssa.Instr, bi int) {
@@ -396,6 +409,12 @@ func (l *lowerer) push(v ssa.Value) {
 			l.emit(instr.UPVAL_GET, uint64(i))
 			return
 		}
+		if v.Typ.Kind == ssa.KindNone && !hasValue(v.Typ) {
+			if _, ok := l.p.slots[v]; !ok {
+				l.emit(instr.REF_NULL)
+				return
+			}
+		}
 		slot, ok := l.p.slots[v]
 		if !ok {
 			gen("%s: parameter %%%s has no storage", qualified(l.f), v.Name)
@@ -414,6 +433,10 @@ func (l *lowerer) push(v ssa.Value) {
 			return
 		}
 		slot, ok := l.p.slots[v]
+		if !ok && v.Typ.Kind == ssa.KindNone {
+			l.emit(instr.REF_NULL) // the unit an instruction left behind is None
+			return
+		}
 		if !ok {
 			l.unsupported(v, "value")
 		}
@@ -436,6 +459,9 @@ func (l *lowerer) unsupported(in *ssa.Instr, what string) {
 
 func (l *lowerer) pushConst(c *ssa.Const) {
 	if c.Undef {
+		if c.Why != "" {
+			gen("%s: %s", qualified(l.f), c.Why)
+		}
 		switch c.Typ.Kind {
 		case ssa.KindF64:
 			l.emit(instr.F64_CONST, 0)

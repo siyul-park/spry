@@ -50,8 +50,8 @@ spry optimizes at the SSA level (`optimize`), where Python types are known; then
 
 ### Object layout
 
-- A class instance is a minivm struct whose field 0 is the class id (`i32`), followed by the fields in prefix layout (base fields first). The header is always present: `isinstance`, exceptions, the codec and tracebacks read it.
-- `list` is a minivm array, `tuple` a struct, `str` a minivm string, `bytes` an `i8` array.
+- A class instance is a minivm struct whose field 0 is the class id (`i32`), followed by the fields in prefix layout (base fields first). Class checks read this id (nominal), not the struct type, which minivm compares structurally. The header is always present: `isinstance`, exceptions, the codec and tracebacks read it.
+- `list` is a minivm array, `tuple` a struct (a variadic tuple is an array in typed code and is converted to its fixed struct when it enters an `any`, so a list and a tuple differ there), `str` a minivm string, `bytes` an `i8` array.
 - `dict` is a minivm map and `set` a minivm map to `i1`; both iterate in insertion order, which is CPython's `dict` order (`set` order is a documented divergence). Keys whose VM equality is Python equality (`int` words, `float`, `str`, `bytes`, instances without `__eq__`) are used directly; `bool` keys of an `any`-keyed table are stored as `int`. `builtins` hash-conses bigints (equal bigints are one object while alive), so identity is value equality for them.
 - Keys whose equality is structural (`tuple`, instances of classes that define `__eq__` and `__hash__`) go through a hashed table: a minivm map from the Python hash to the entries with that hash, beside an insertion-ordered entries array. minivm#374 (value-keyed maps) moves tuples to the direct form; classes with Python-level `__eq__` keep the hashed table.
 

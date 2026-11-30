@@ -216,6 +216,10 @@ func (l *lowerer) isInstance(in *ssa.Instr) {
 // under c are tested one by one (classes of one layout share a type, so the
 // class ID is checked too).
 func (l *lowerer) isInstanceOfAny(c *ssa.Class, v ssa.Value, runs [][2]int) {
+	if name := builtinClass(c); c.Extern && builtins.DynInstanceClasses[name] {
+		l.isBuiltinInstance(name, v)
+		return
+	}
 	done := l.fb.Label()
 	seen := map[string]bool{}
 	for _, k := range l.u.classes.cone(c) {
@@ -359,7 +363,16 @@ func (t *classTable) descriptors(modules []string) []builtins.Class {
 		d := builtins.Class{ID: id, Module: "builtins", Name: c.Name}
 		if !c.Extern {
 			d.Module, d.Name = splitClass(c.Name, modules)
+			for _, m := range c.Methods {
+				if m.Name == "__str__" || m.Name == "__repr__" {
+					d.Text = true
+				}
+				if m.Name == "__eq__" {
+					d.Eq = true
+				}
+			}
 		}
+		d.Eq = d.Eq || c.Eq
 		for _, b := range c.Bases {
 			d.Bases = append(d.Bases, t.ids[b])
 		}
@@ -387,8 +400,13 @@ func splitClass(name string, modules []string) (module, class string) {
 
 // runs returns the class IDs of the cone of c as inclusive ranges.
 func (t *classTable) runs(c *ssa.Class) [][2]int {
+	return t.runsOf(t.cone(c))
+}
+
+// runsOf returns the class IDs of cs as inclusive ranges.
+func (t *classTable) runsOf(cs []*ssa.Class) [][2]int {
 	var ids []int
-	for _, k := range t.cone(c) {
+	for _, k := range cs {
 		ids = append(ids, t.ids[k])
 	}
 	sort.Ints(ids)
@@ -494,4 +512,57 @@ func fieldIndex(c *ssa.Class, name string) (int, ssa.Field, bool) {
 		}
 	}
 	return 0, ssa.Field{}, false
+}
+
+// builtinClass is the name of a builtin class without its type arguments:
+// list[typing.Any] is list.
+func builtinClass(c *ssa.Class) string {
+	name := c.Name
+	if i := strings.IndexByte(name, '['); i >= 0 {
+		name = name[:i]
+	}
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		name = name[i+1:]
+	}
+	return name
+}
+
+// isBuiltinInstance tests a value of unknown type against a builtin class.
+// The scalars have a word of their own and are tested in place (an int that
+// is not an inline word, and a bool, are the host's to tell); the containers
+// are told apart by the host.
+func (l *lowerer) isBuiltinInstance(name string, v ssa.Value) {
+	var t vmtypes.Type
+	switch name {
+	case "int":
+		t = vmtypes.TypeI64()
+	case "float":
+		t = vmtypes.TypeF64()
+	case "bool":
+		t = vmtypes.TypeI1()
+	case "str":
+		t = vmtypes.TypeString()
+	}
+	if t == nil {
+		l.push(v)
+		l.constGet(vmtypes.String(name))
+		l.hostCall("spry.dyn", "isinstance", sigAnyStrCmp)
+		return
+	}
+	slow, done := l.fb.Label(), l.fb.Label()
+	l.push(v)
+	l.emit(instr.REF_TEST, l.typeIdx(t))
+	l.emit(instr.I32_EQZ)
+	l.brIf(slow)
+	l.pushBool(true)
+	l.br(done)
+	l.fb.Bind(slow)
+	if name == "int" {
+		l.push(v)
+		l.constGet(vmtypes.String(name))
+		l.hostCall("spry.dyn", "isinstance", sigAnyStrCmp)
+	} else {
+		l.pushBool(false)
+	}
+	l.fb.Bind(done)
 }

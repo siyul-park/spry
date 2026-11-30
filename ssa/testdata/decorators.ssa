@@ -95,7 +95,9 @@ b0:
 
 func @unknown(%f: func(int) -> int) -> any source "unknown" {
 b0:
-  ret undef:any
+  %0 = makeclosure @builtins:print$1 [] : func(any) -> any
+  %1 = box %0 : any
+  ret %1
 }
 
 func @lost(%x: int) -> int source "lost" {
@@ -106,5 +108,7 @@ b0:
 module builtins
 
 extern func @print(%values: tuple<any...>, %sep: str?, %end: str?, %file: any, %flush: i1) -> none source "print"
+
+extern func @print$1(%a: any) -> any source "print"
 
 entry @__main__:<module>

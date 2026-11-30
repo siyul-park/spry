@@ -1,0 +1,10 @@
+A.gt 2 1
+False
+A.eq 2 1
+True
+A.eq 2 1
+False
+A.lt 1 2
+True
+0
+exit: 0

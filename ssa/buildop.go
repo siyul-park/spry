@@ -1,6 +1,8 @@
 package ssa
 
 import (
+	"strings"
+
 	"github.com/siyul-park/spry/ast"
 	"github.com/siyul-park/spry/types"
 )
@@ -47,7 +49,7 @@ func (f *fbuild) arith(key ast.Node, op ast.Operator, l Value, lt types.Type, r 
 		return f.undef(want)
 	}
 	if c.Kind == types.Dynamic {
-		return f.dynBinary(dunders[op], l, r)
+		return f.dynBinary(f.dunderOf(op), l, r)
 	}
 	lk, rk := numKindOf(lt), numKindOf(rt)
 	switch {
@@ -59,6 +61,15 @@ func (f *fbuild) arith(key ast.Node, op ast.Operator, l Value, lt types.Type, r 
 		return f.val(OpConcat, tyStr, l, r)
 	}
 	return f.method(c, l, r)
+}
+
+// dunderOf is the method that op calls: the in-place one inside an augmented
+// assignment.
+func (f *fbuild) dunderOf(op ast.Operator) string {
+	if f.inplace {
+		return "__i" + dunders[op][2:]
+	}
+	return dunders[op]
 }
 
 // numeric lowers an operation on bool, int and float values: both operands
@@ -181,7 +192,11 @@ func (f *fbuild) cmp(key types.Site, op ast.CmpOperator, l Value, lt types.Type,
 		return f.undef(tyI1)
 	}
 	if c.Kind == types.Dynamic {
-		return f.val(OpUnbox, tyI1, f.dynBinary(cmpDunders[op], l, r))
+		res := f.dynBinary(cmpDunders[op], l, r)
+		if e, ok := key.Node.(ast.Expr); ok && f.irType(e).Kind == KindAny {
+			return res // what the method returned, as in Python
+		}
+		return f.dynTruth(res)
 	}
 	if f.isUserCall(c) {
 		return f.compareCall(c, op, l, r)
@@ -210,7 +225,21 @@ func (f *fbuild) cmp(key types.Site, op ast.CmpOperator, l Value, lt types.Type,
 		}
 		return f.val(OpIsNot, tyI1, l, r)
 	}
+	if isObjectCompare(c) {
+		// the == or != that object supplies, between operands that are not
+		// both instances: it is the identity, or the reflected __eq__ of the
+		// other operand, which the run-time dispatch knows
+		return f.val(OpUnbox, tyI1, f.dynBinary(cmpDunders[op], l, r))
+	}
+	if (op == ast.CmpEq || op == ast.CmpNotEq) && (f.userEq(TypeOf(l)) || f.userEq(TypeOf(r))) {
+		return f.unbuilt(tyI1, "== of containers whose items define __eq__ is not supported yet")
+	}
 	return f.conv(f.method(c, l, r), tyI1)
+}
+
+// isObjectCompare reports whether c is the == or != of builtins.object.
+func isObjectCompare(c *types.Call) bool {
+	return c.Func != nil && c.Func.Module() != nil && c.Func.Module().Name() == "builtins" && (c.Slot == "__eq__" || c.Slot == "__ne__") && c.Func.Name() == c.Slot && strings.HasPrefix(c.Func.FullName(), "object.")
 }
 
 func numKindOf(t types.Type) numKind {
@@ -252,6 +281,11 @@ func (f *fbuild) method(c *types.Call, l, r Value) Value {
 
 // callFn calls fn with args converted to its parameters.
 func (f *fbuild) callFn(fn *Function, args []Value) Value {
+	if fn.Blocks == nil {
+		// a builtin knows the type of what it gets (see rawAny)
+		f.rawAny++
+		defer func() { f.rawAny-- }()
+	}
 	conv := make([]Value, len(args))
 	for i, a := range args {
 		if i < len(fn.Params) {
@@ -270,25 +304,21 @@ func (f *fbuild) callFn(fn *Function, args []Value) Value {
 func (f *fbuild) contains(key types.Site, op ast.CmpOperator, item, container Value) Value {
 	c := f.spec.Calls[key]
 	if f.isUserCall(c) {
-		res := f.conv(f.invoke(c, []Value{container, item}), tyI1)
+		res := f.truthValue(f.invoke(c, []Value{container, item}))
 		if op == ast.CmpNotIn {
 			return f.val(OpNot, tyI1, res)
 		}
 		return res
 	}
 	if c != nil && c.Kind == types.Dynamic {
-		res := f.val(OpUnbox, tyI1, f.dynBinary("__contains__", container, item))
+		res := f.dynTruth(f.dynBinary("__contains__", container, item))
 		if op == ast.CmpNotIn {
 			return f.val(OpNot, tyI1, res)
 		}
 		return res
 	}
 	if f.userEq(TypeOf(container)) {
-		res := f.val(OpUnbox, tyI1, f.dynBinary("__contains__", container, item))
-		if op == ast.CmpNotIn {
-			return f.val(OpNot, tyI1, res)
-		}
-		return res
+		return f.unbuilt(tyI1, "a membership test in a container whose items define __eq__ is not supported yet")
 	}
 	if op == ast.CmpNotIn {
 		return f.val(OpNotIn, tyI1, item, container)

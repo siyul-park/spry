@@ -293,6 +293,13 @@ func (l *lowerer) guard(s *site, vs ...ssa.Value) {
 // finish ends the fast path and defers the slow path, which leaves the same
 // result on the stack and returns to the join.
 func (s *site) finish(slow func()) {
+	s.finishWith(slow, nil)
+}
+
+// finishWith is finish with a path of its own for the overflow edge, which
+// the failed guard does not share: the result of an overflow is the same
+// operation on the same operands, so it goes straight to ovf.
+func (s *site) finishWith(slow, ovf func()) {
 	l := s.l
 	l.fb.Bind(s.done)
 	if !s.slowUsed && !s.ovfUsed {
@@ -304,10 +311,16 @@ func (s *site) finish(slow func()) {
 		if s.ovfUsed {
 			l.fb.Bind(s.ovf)
 			l.emit(instr.DROP)
+			if ovf != nil {
+				ovf()
+				l.br(s.done)
+			}
 		}
-		l.fb.Bind(s.slow)
-		slow()
-		l.br(s.done)
+		if ovf == nil || s.slowUsed {
+			l.fb.Bind(s.slow)
+			slow()
+			l.br(s.done)
+		}
 	})
 }
 

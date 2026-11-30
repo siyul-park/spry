@@ -1,0 +1,50 @@
+# 0019: Dynamic operations
+
+- Status: Accepted. Builds on ADR 0013 (runtime model) and ADR 0004 (int words). Completes the `dyn*` instructions of docs/ssa.md.
+
+## Context
+
+An operation on an `any` operand cannot be selected at compile time: `a + b` with two `any` operands, `o.x` on an `any` receiver, `f(x)` with an `any` callee, a callable value that a builtin or a method supplies. ADR 0013 left these as `GEN` errors. They are needed by programs that the checker cannot type through (a parameter the call sites disagree on, a callee read from a container, an operand that is a union) and by the zero-cost contract in the other direction: code that is statically typed must pay for none of them.
+
+## Decision
+
+Every dynamic operation has an inline fast path where one exists, and a cold dispatch that statically typed code never reaches.
+
+**Callable values.** A static-signature `Callable[[A], R]` lowers to the minivm function type of its parameters and result. A call through it is `CALL` on the typed ref with the arguments converted to the declared types (no boxing: an int is an `any` word already); `unbox to func(...)` is `REF_TEST`, then `REF_CAST`, and a failing test raises `TypeError` through `spry.dyn.callfail` on a cold path. A builtin or a method used as a value is a wrapper function constant: `len`, `abs`, `str`, `repr`, `int`, `float` and `bool` dispatch on the class id first (`spry.dyn.value.<attr>`, calling the dunder of an instance and the host function otherwise), the method's own function serves a method of a class; a method that collects (`*args`) read as a value is a `GEN`. A function value is never `OpCast` to a function type of another signature (minivm's verifier rejects it): the builder converts it with `adaptFunc`, a function that converts the arguments and the result with the checked conversions (`unboxchk`, which raises `TypeError: expected K, got 'T'`), and `adaptable` refuses (a `GEN`) the values an adapter cannot stand for: a function with defaults, `*args` or keyword-only parameters used as a value in a program that calls an unknown callee, a call with starred or keyword arguments to an unknown callee, and a class object used as a value of unknown type. The adapter frame does not appear in a traceback. An `any` callee is tested against the function types of the program's callable values of that arity: one candidate is an inline test and cast, several are the helper `spry.dyn.call.<n>`.
+
+**`dynbinop`.** `any` operands go to an inline `i64` path (checked add, sub and mul, the comparisons, negation) whose overflow edge, like every other non-`i64` operand, leaves for the slow path, then an inline `f64` path, then a call of the helper `spry.dyn.<dunder>`. An operand that is an int and a float takes an inline mixed path (the int converts), and an int/float comparison is exact (host). `a += b` tries the in-place dunder first (`__iadd__` and the others, with the list `+=` extending in place) and falls back to the binary operator. The helper, when the program has user classes, finds the class id of each operand (`REF_TEST` of every distinct struct layout) and runs CPython's order: the forward method of the left operand, the reflected method of the right one (first when its class is a proper subclass of the left one's and overrides it), `NotImplemented` falling through to the next step; the last step is a host function that implements `str`, `bytes`, `list`, `tuple`, int and float semantics, bigint promotion and CPython's `TypeError` text. A program without user classes calls the host function directly. `NotImplemented` is a singleton function constant (`spry.NotImplemented`); a method that cannot return it is called without the test.
+
+**Attributes.** `dyngetattr` and `dynsetattr` call `spry.dyn.getattr.<name>` and `spry.dyn.setattr.<name>`: the class id, `BR_TABLE` to a block per class that has the attribute (a field read or written after a `REF_CAST`, a bound method closure for a method) and `AttributeError` with CPython's text otherwise. A read of a `BaseException` field that no other class has keeps the direct struct access. A method reachable this way is compiled in its generalized specialization (all parameters `any`); the checker makes it for the methods named by a dynamic attribute or operator site (`escape`).
+
+**Casts.** No dynamic path casts without a test: an argument, a field stored by `dynsetattr`, a typed dunder parameter, a negated or length result and an adapter result are tested (`spry.dyn.to.<type>`, host `spry.dyn.coerce`) and raise `TypeError` when the value is of another kind.
+
+**Text.** `print`, `str`, `repr` and an f-string of an `any` call the `__str__` or `__repr__` of an instance through the dispatch helper when a class of the program defines one (the checker escapes those methods); an instance inside a container whose class has one is a `RuntimeError`.
+
+**Identity.** `is` on two non-None operands that live in `any` slots is `REF_EQ`, which compares words: references by identity, ints and floats by value (as a CPython that interned them), a bool never equals an int, `None is None` holds. Containers and strings are references and compare the same way.
+
+**None.** `None` has the minivm type `any` (a null ref) wherever it needs storage: a field, a global or a parameter whose type is `None` or `X | None`.
+
+**Sequence ordering.** `<`, `<=`, `>` and `>=` of two lists or two tuples, and `+` and `*` of tuples, are host functions of `spry.seq`; a fixed tuple operand is gathered into an array first when its elements share a type.
+
+## Consequences
+
+- Statically typed code is unchanged: the goldens of the existing kernels did not move, and a typed kernel has no `spry.dyn` function (`TestCompile`).
+- A variadic tuple that enters an `any` becomes a fixed tuple, the struct of its items (`spry.seq.tbox`), so it is told from a list (an array) by the representation: `isinstance(x, tuple)`, printing, `+`, `*`, ordering and `==` (`(1,) == [1]` is `False`) follow CPython, and `unbox` to a variadic tuple converts back (`tunbox`, `TypeError` on another value). Typed fixed-arity tuple code does not pass through the conversion and its goldens did not move. A set is a map to bool and cannot be told from a `dict[K, bool]`, so a set as a value of unknown type is a `GEN`. `str % x` (printf formatting) on `any` raises `TypeError`, and so does the static `%` of a str, which is a `GEN`. `type(x)` of an `any`, a class object as a value of unknown type, a method or attribute of a builtin type read from an `any`, `setitem` through an `any`, and `in` or `==` of containers of instances that define `__eq__` are `GEN`s (the host raises `RuntimeError` where the container is built at run time).
+- Class checks on a dynamic path are nominal: the class id in field 0 is tested against the class and its subclasses, never `REF_TEST` alone, since minivm compares struct types structurally and two classes with the same fields share a type.
+- Every `unbox` of a real `any` is checked (`unboxchk`, `TypeError: expected K, got 'T'`); a bool passed for an int becomes an int and an int passed for a float converts. Rich comparison on `any` stays `any`, `__contains__` and `__bool__` results go through `bool()` (`TypeError: __bool__ should return bool, returned int`), and a non-str `__str__`/`__repr__` raises `TypeError: __str__ returned non-string (type int)`.
+- Every conversion of a variadic tuple to an `any` makes a new box, so `x is y` is `False` for the same tuple reached through two anys (`spry.seq.tbox` keeps no table of boxes: a table keyed by address would outlive the array). `==` compares the items.
+- Only an `any` that the checker types as `Any` is unboxed with a check (`unboxchk`); the result of a typed call, a narrowed Optional or `dict.get` is trusted, so typed code emits no `spry.dyn` function. A `str | None` that holds a value of another kind raises `TypeError: expected str, got 'T'`.
+- `abs`, `round` and `divmod` of an `Any` are a `GEN`: the overload for an int or a float is chosen at compile time, so a value of the other kind would be refused. `type(x)` is a `GEN` except `type(None)`.
+- A container built at run time that holds an instance of a class with `__eq__` raises `RuntimeError` on `in` and `==` from the host; the compiler refuses the cases it can see (`GEN`).
+- A dynamic call's arity error names a bare function through the function table only: a bound method or a closure is `function()`, and a missing argument reads `takes 1 positional argument but 0 were given` where CPython says `missing 1 required positional argument: 'x'`, because the parameter names and the qualified names of methods are not kept at run time.
+- A dynamic call's arity error does not name the parameter (`takes 1 positional argument but 2 were given`, not `missing required positional argument 'x'`), since the callee's parameter names are not available to the helper.
+- A callable annotation violated at run time raises `TypeError: expected K, got 'T'` where CPython has no annotation check. An int passed or returned through a `float` annotation converts (`3.0` where CPython prints `3`).
+- The JIT returns a wrong result when an `i64` value is passed to an `any` parameter in a hot loop (minivm#403, docs/status.md, Upstream); the interpreter is right.
+- Defaults are not applied on a dynamic call: a callee that needs one raises `TypeError` (arity), as would a CPython call that omits a required argument.
+- A callable annotation's declared types convert values that pass through it (an int returned where `float` is declared prints as a float).
+- Sequence `==` and ordering on `any` use the same helper as the typed case.
+
+## Alternatives
+
+- Box every callable and dispatch through a tagged object: rejected, a typed `CALL` is what the JIT can inline and the box is a cost on the path that has a static signature.
+- A dispatch on the class of the operands inside the generated code of every `dynbinop`: rejected, it repeats the dispatch in each function; the helper is generated once per operator.

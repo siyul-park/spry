@@ -1,0 +1,9 @@
+class A:
+    def m(self):
+        return 1
+class B:
+    def m(self):
+        return 2
+def callm(o):
+    return o.m()
+print(callm(A()), callm(B()))

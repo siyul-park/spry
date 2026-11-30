@@ -4,6 +4,14 @@ import (
 	"github.com/siyul-park/spry/ast"
 )
 
+// valueDunders are the methods a builtin passed as a value may call on an
+// instance of a class of the program: the wrapper that stands for the builtin
+// dispatches to them with an any operand.
+var valueDunders = map[string][]string{
+	"len": {"__len__"}, "abs": {"__abs__"}, "repr": {"__repr__"}, "bool": {"__bool__", "__len__"},
+	"str": {"__str__", "__repr__"}, "int": {"__int__"}, "float": {"__float__"},
+}
+
 func (s *spec) fail(n ast.Node, code, msg string) {
 	s.errs = append(s.errs, &Error{Pos: s.position(n.Pos()), End: s.position(n.End()), Code: code, Msg: msg})
 }
@@ -205,10 +213,12 @@ func (s *spec) attribute(e *ast.Attribute, recv Type) Type {
 	}
 	if isAny(recv) {
 		if optedOut([]Type{recv}) {
+			s.escapeMethods(e.Attr)
 			return annotatedAny
 		}
 		reason := s.anyReason(e, recv)
 		s.fall(e, reason, "attribute of an Any value")
+		s.escapeMethods(e.Attr)
 		return anyFor(reason)
 	}
 	recv = withoutNone(recv)
@@ -223,6 +233,7 @@ func (s *spec) attribute(e *ast.Attribute, recv Type) Type {
 			}
 			return s.opaque(e, reasonUnresolvedAttr, "the value has no attribute "+e.Attr)
 		}
+		s.escapeMethods(e.Attr)
 		return s.opaque(e, reasonDynamicAttr, "a bound method or computed attribute read as a value")
 	}
 	s.c.info.Selections[e] = sel
@@ -247,21 +258,99 @@ func (s *spec) memberValue(obj Object) Type {
 	return Typ[Any]
 }
 
-// opaque records an Any value that stands for a dynamic operation at e.
-func (s *spec) opaque(e ast.Expr, reason, msg string) Type {
-	s.fall(e, reason, msg)
-	return s.record(e, anyFor(reason))
-}
-
 // anyValue records an Any value that no dynamic operation produced: the
 // construct is rejected elsewhere or has no value.
 func (s *spec) anyValue(e ast.Expr) Type {
 	return s.record(e, Typ[Any])
 }
 
+// narrowName returns v with the variable that e names narrowed by f, or v.
+func (s *spec) narrowName(e ast.Expr, v *env, f func(Type) Type) *env {
+	obj := s.narrowable(e)
+	if obj == nil {
+		return v
+	}
+	out := v.clone()
+	sl := out.lookup(obj)
+	narrowed := f(sl.typ)
+	out.vars[obj] = slot{typ: narrowed, def: sl.def}
+	if isNever(narrowed) && !isNever(sl.typ) {
+		out.live = false
+	}
+	return out
+}
+
+// narrowable returns the local variable that e names if it is not a cell.
+func (s *spec) narrowable(e ast.Expr) *Var {
+	n, ok := e.(*ast.Name)
+	if !ok {
+		return nil
+	}
+	obj, _ := s.resolve(n.ID)
+	if v, ok := obj.(*Var); ok && !v.cell && v.kind != GlobalVar {
+		return v
+	}
+	return nil
+}
+
+// member finds a member of a module, including a submodule.
+func (c *solver) member(m *Module, name string) Object {
+	if obj := m.scope.Lookup(name); obj != nil {
+		return obj
+	}
+	if src := c.p.mods[m.name+"."+name]; src != nil {
+		return newModuleName(0, name, src.mod)
+	}
+	return nil
+}
+
+func constantType(val ast.Value) Type {
+	switch val := val.(type) {
+	case ast.Int, ast.Str, ast.Bytes, ast.Bool:
+		return NewLiteral(val)
+	case ast.Float:
+		return builtin("float")
+	case ast.Complex:
+		return builtin("complex")
+	case ast.Ellipsis:
+		return builtin("EllipsisType")
+	}
+	return builtin("NoneType")
+}
+
+// instancesOf turns the type of a class or a tuple of classes into the
+// instance types they stand for.
+func instancesOf(t Type) ([]Type, bool) {
+	switch t := t.(type) {
+	case *Meta:
+		return []Type{t.elem}, true
+	case *Tuple:
+		var out []Type
+		for _, e := range t.elems() {
+			m, ok := e.(*Meta)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, m.elem)
+		}
+		return out, true
+	}
+	return nil, false
+}
+
+// opaque records an Any value that stands for a dynamic operation at e.
+func (s *spec) opaque(e ast.Expr, reason, msg string) Type {
+	s.fall(e, reason, msg)
+	return s.record(e, anyFor(reason))
+}
+
 func (s *spec) record(e ast.Expr, t Type) Type {
 	s.types[e] = TypeAndValue{Type: t}
 	return t
+}
+
+func (s *spec) fall(n ast.Node, reason, msg string) {
+	s.falls = append(s.falls, Fallback{Pos: s.position(n.Pos()), End: s.position(n.End()), Reason: reason, Msg: msg})
 }
 
 func (s *spec) name(n *ast.Name, v *env) Type {
@@ -274,12 +363,17 @@ func (s *spec) name(n *ast.Name, v *env) Type {
 		return Typ[Never]
 	}
 	s.c.info.Uses[n] = obj
+	if o, ok := obj.(interface {
+		Module() *Module
+		Name() string
+	}); ok && o.Module() != nil && o.Module().Name() == "builtins" {
+		switch obj.(type) {
+		case *Func, *TypeName:
+			s.escapeMethods(valueDunders[o.Name()]...)
+		}
+	}
 	d := s.definedness(n, obj, v)
 	return s.objectValue(obj, v, d)
-}
-
-func (s *spec) fall(n ast.Node, reason, msg string) {
-	s.falls = append(s.falls, Fallback{Pos: s.position(n.Pos()), End: s.position(n.End()), Reason: reason, Msg: msg})
 }
 
 // objectValue is the type of the value an object stands for.
@@ -340,35 +434,6 @@ func (s *spec) isInit() bool {
 	return s.fn.def == nil
 }
 
-// narrowName returns v with the variable that e names narrowed by f, or v.
-func (s *spec) narrowName(e ast.Expr, v *env, f func(Type) Type) *env {
-	obj := s.narrowable(e)
-	if obj == nil {
-		return v
-	}
-	out := v.clone()
-	sl := out.lookup(obj)
-	narrowed := f(sl.typ)
-	out.vars[obj] = slot{typ: narrowed, def: sl.def}
-	if isNever(narrowed) && !isNever(sl.typ) {
-		out.live = false
-	}
-	return out
-}
-
-// narrowable returns the local variable that e names if it is not a cell.
-func (s *spec) narrowable(e ast.Expr) *Var {
-	n, ok := e.(*ast.Name)
-	if !ok {
-		return nil
-	}
-	obj, _ := s.resolve(n.ID)
-	if v, ok := obj.(*Var); ok && !v.cell && v.kind != GlobalVar {
-		return v
-	}
-	return nil
-}
-
 // resolve finds the object a name refers to in the scope of the spec. The
 // second result is true for a name of an enclosing function.
 func (s *spec) resolve(name string) (Object, bool) {
@@ -403,49 +468,4 @@ func (s *spec) moduleName(name string) Object {
 		return obj
 	}
 	return Universe.Lookup(name)
-}
-
-// member finds a member of a module, including a submodule.
-func (c *solver) member(m *Module, name string) Object {
-	if obj := m.scope.Lookup(name); obj != nil {
-		return obj
-	}
-	if src := c.p.mods[m.name+"."+name]; src != nil {
-		return newModuleName(0, name, src.mod)
-	}
-	return nil
-}
-
-func constantType(val ast.Value) Type {
-	switch val := val.(type) {
-	case ast.Int, ast.Str, ast.Bytes, ast.Bool:
-		return NewLiteral(val)
-	case ast.Float:
-		return builtin("float")
-	case ast.Complex:
-		return builtin("complex")
-	case ast.Ellipsis:
-		return builtin("EllipsisType")
-	}
-	return builtin("NoneType")
-}
-
-// instancesOf turns the type of a class or a tuple of classes into the
-// instance types they stand for.
-func instancesOf(t Type) ([]Type, bool) {
-	switch t := t.(type) {
-	case *Meta:
-		return []Type{t.elem}, true
-	case *Tuple:
-		var out []Type
-		for _, e := range t.elems() {
-			m, ok := e.(*Meta)
-			if !ok {
-				return nil, false
-			}
-			out = append(out, m.elem)
-		}
-		return out, true
-	}
-	return nil, false
 }

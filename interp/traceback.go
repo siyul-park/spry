@@ -9,7 +9,8 @@ import (
 // traceback resolves minivm frames, innermost first, to Python frames,
 // outermost first. The innermost frame reports the faulting instruction and a
 // caller reports its return address, so a caller's call is at ip-1
-// (ADR 0014). A frame of a function with no entry in Funcs is skipped.
+// (ADR 0014). A frame of a function with no entry in Funcs is skipped, and so is
+// the adapter that converts a function value to another signature.
 func (i *Interpreter) traceback(frames []types.Frame) []Frame {
 	var out []Frame
 	for k := len(frames) - 1; k >= 0; k-- {
@@ -22,6 +23,9 @@ func (i *Interpreter) traceback(frames []types.Frame) []Frame {
 			ip--
 		}
 		f, src, found := i.program.Position(idx, ip)
+		if f.File == "" && f.QualName == "adapt" {
+			continue // a function value the compiler synthesized (ADR 0019)
+		}
 		frame := Frame{File: f.File, Name: f.QualName}
 		if found {
 			frame.Pos, frame.End = src.Pos, src.End

@@ -1,0 +1,10 @@
+[1, 2] [1, 2] True
+[1, 2, 3] [1, 2, 3] True
+[1, 'a', 'b'] [1, 'a', 'b'] True
+TE 'int' object is not iterable
+(1, 2) (1,) False
+ab a False
+TE can only concatenate str (not "int") to str
+TE unsupported operand type(s) for +=: 'int' and 'str'
+3.5 1 False
+exit: 0

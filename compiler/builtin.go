@@ -55,6 +55,10 @@ func (l *lowerer) extern(in *ssa.Instr) {
 		l.abs(in)
 	case "ord":
 		l.ord(in)
+	case "round":
+		l.round(in)
+	case "divmod":
+		l.divmod(in)
 	case "chr":
 		l.pushInt(in.Args[0])
 		l.hostCall("spry.str", "chrint", sigIntStr)
@@ -188,6 +192,9 @@ func (l *lowerer) repr(v ssa.Value) {
 	case t.Kind == ssa.KindStr:
 		l.push(v)
 		l.hostCall("spry.str", "repr", sigStrStr)
+	case t.Kind == ssa.KindAny && l.u.hasText():
+		l.push(v)
+		l.dynText("__repr__")
 	case t.Kind == ssa.KindAny || t.Kind == ssa.KindClass && isException(t.Class):
 		l.push(v)
 		l.constGet(vmString("any"))
@@ -307,4 +314,47 @@ func (l *lowerer) sortList(in *ssa.Instr, kind uint64) {
 	l.push(in.Args[1])
 	l.emit(instr.I32_CONST, kind)
 	l.hostCall("spry.seq", "sort", sigSort)
+}
+
+// round lowers round(x) and round(x, n) of a float: the host rounds the exact
+// binary value half to even, as CPython does, to an int or to a float.
+func (l *lowerer) round(in *ssa.Instr) {
+	if staticType(in.Args[0]).Kind == ssa.KindInt {
+		l.push(in.Args[0])
+		if staticType(in.Args[1]).Kind != ssa.KindNone {
+			l.pushInt(in.Args[1])
+			l.hostCall("spry.int", "round", sigInt2)
+		}
+		return
+	}
+	if staticType(in.Args[0]).Kind != ssa.KindF64 {
+		l.unsupported(in, "round of "+staticType(in.Args[0]).String())
+	}
+	l.push(in.Args[0])
+	if staticType(in.Args[1]).Kind == ssa.KindNone {
+		l.hostCall("spry.float", "roundint", sigF64Int)
+		return
+	}
+	l.pushInt(in.Args[1])
+	l.hostCall("spry.float", "round", sigF64IntF64)
+}
+
+// divmod lowers divmod(x, y) of two ints or two floats as the floor quotient
+// and the modulo, both from the host, gathered into the struct of the pair.
+// The quotient comes first, so a zero divisor raises the error of //.
+func (l *lowerer) divmod(in *ssa.Instr) {
+	k := staticType(in.Args[0]).Kind
+	if (k != ssa.KindInt && k != ssa.KindF64) || staticType(in.Args[1]).Kind != k || in.Typ.Kind != ssa.KindTuple {
+		l.unsupported(in, "divmod of "+staticType(in.Args[0]).String()+" and "+staticType(in.Args[1]).String())
+	}
+	for _, name := range []string{"floordiv", "mod"} {
+		l.push(in.Args[0])
+		l.push(in.Args[1])
+		if k == ssa.KindInt {
+			l.hostCall("spry.int", name, sigInt2)
+		} else {
+			l.hostCall("spry.float", name, sigF64Op)
+		}
+	}
+	l.emit(instr.STRUCT_NEW, l.typeIdx(mustVMType(in.Typ)))
 }

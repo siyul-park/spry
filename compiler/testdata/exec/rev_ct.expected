@@ -1,0 +1,6 @@
+True False True True True
+10 2 b x
+argument of type 'int' is not a container or iterable
+'int' object is not subscriptable
+'NoneType' object is not subscriptable
+exit: 0

@@ -91,6 +91,9 @@ func (f *fbuild) funcName(n *ast.Name, obj *types.Func) Value {
 		return f.conv(f.load(g), want)
 	}
 	if !isNestedFunc(obj) {
+		if m := obj.Module(); m != nil && m.Name() == "builtins" && f.b.funcs != nil && f.b.valueSpec(obj, nil) == nil {
+			return f.builtinValue(obj.Name(), want)
+		}
 		return f.conv(f.makeClosure(obj, nil, nil), want)
 	}
 	if c := f.cells[obj]; c != nil {
@@ -431,6 +434,143 @@ func cellsOf(s *types.Spec) []types.Object {
 	}
 	slices.SortFunc(out, func(x, y types.Object) int { return int(x.Pos()) - int(y.Pos()) })
 	return out
+}
+
+// adaptFunc converts a function value to a function type that differs from
+// its own in the types of its parameters or result, as a def whose
+// parameters are any is passed where Callable[[float], float] is declared: a
+// closure of the function type to, which holds v and calls it with the
+// arguments converted to the parameters of from and the result converted
+// back. The same two types share one adapter.
+func (f *fbuild) adaptFunc(v Value, from, to Type) Value {
+	if why := adaptable(from, to); why != "" {
+		return f.unbuilt(to, why)
+	}
+	key := "adapt|" + from.String() + "|" + to.String()
+	fn := f.b.helpers[key]
+	if fn == nil {
+		n := len(to.Elems) - 1
+		mod := f.b.builtins()
+		fn = &Function{Name: f.b.unique(mod, "adapt"), Source: "adapt", Module: mod, Result: to.Elems[n]}
+		for i, t := range to.Elems[:n] {
+			fn.Params = append(fn.Params, &Param{Name: "a" + itoa(i), Typ: t})
+		}
+		fn.Captures = []*Param{{Name: "f", Typ: from}}
+		g := newFbuild(f.b, fn, nil)
+		args := []Value{fn.Captures[0]}
+		for i, p := range fn.Params {
+			args = append(args, g.checkedConv(p, from.Elems[i]))
+		}
+		call := g.emit(OpCallClosure, from.Elems[n], args...)
+		if to.Elems[n].same(tyNone) || call == nil {
+			g.end(OpRet)
+		} else {
+			g.end(OpRet, g.checkedConv(call, to.Elems[n]))
+		}
+		g.finish()
+		mod.Functions = append(mod.Functions, fn)
+		f.b.helpers[key] = fn
+	}
+	in := f.emit(OpMakeClosure, to, v)
+	if in == nil {
+		return f.undef(to)
+	}
+	in.Callee = fn
+	return in
+}
+
+// checkedConv is conv, except that the unbox of a value of type any is
+// checked: the value comes from a caller or a callee that Python does not hold
+// to the declared types.
+func (f *fbuild) checkedConv(v Value, to Type) Value {
+	r := f.conv(v, to)
+	if in, ok := r.(*Instr); ok && in.Op == OpUnbox && len(in.Args) == 1 && in.Args[0] == v && TypeOf(v).Kind == KindAny {
+		in.Op = OpUnboxChecked
+	}
+	return r
+}
+
+// adaptable explains why a function value of type from cannot stand for one
+// of type to: the empty string when it can. The two take the same number of
+// parameters (a default, *args or a keyword-only parameter changes it: the
+// call would fill them in, and the adapter does not), and each value they
+// pass or return keeps its meaning through the conversion.
+func adaptable(from, to Type) string {
+	switch {
+	case from.Nullable || to.Nullable:
+		return "an optional function used as a function value is not supported yet"
+	case len(from.Elems) != len(to.Elems) || len(to.Elems) == 0:
+		return "a function of " + itoa(len(from.Elems)-1) + " parameters (defaults, *args and keyword-only parameters count as parameters) used where a function of " + itoa(len(to.Elems)-1) + " is declared is not supported yet"
+	}
+	n := len(to.Elems) - 1
+	for i := 0; i < n; i++ {
+		if !keepsValue(to.Elems[i], from.Elems[i]) {
+			return "a function that takes " + from.Elems[i].String() + " used where it is declared to take " + to.Elems[i].String() + " is not supported yet"
+		}
+	}
+	if !keepsValue(from.Elems[n], to.Elems[n]) {
+		return "a function that returns " + from.Elems[n].String() + " used where it is declared to return " + to.Elems[n].String() + " is not supported yet"
+	}
+	return ""
+}
+
+// keepsValue reports whether a value of type a can be converted to b without
+// changing what Python would do with it: the same type, any on either side
+// (checked when it narrows), and the promotions of the numeric tower.
+func keepsValue(a, b Type) bool {
+	switch {
+	case a.same(b), a.Kind == KindAny, b.Kind == KindAny:
+		return true
+	case a.same(tyI1) && (b.same(tyInt) || b.same(tyF64)), a.same(tyInt) && b.same(tyF64):
+		return true
+	}
+	return false
+}
+
+// methodValue reads x.name, a method of a builtin class named through the
+// class (str.lower), as a function value: a closure over the host function.
+// A method of a class of the program, bound or not, is read by dynAttribute.
+func (f *fbuild) methodValue(e *ast.Attribute, want Type) (Value, bool) {
+	meta, ok := f.typeOf(e.Value).(*types.Meta)
+	if !ok {
+		return nil, false
+	}
+	named, ok := types.Unalias(meta.Elem()).(*types.Named)
+	if !ok || isUserClass(named) {
+		return nil, false
+	}
+	sel := types.LookupAttr(named, e.Attr)
+	if sel == nil {
+		return nil, false
+	}
+	fn, ok := sel.Obj().(*types.Func)
+	if !ok || fn.Module() == nil || fn.Module().Name() != "builtins" {
+		return nil, false
+	}
+	idx := -1
+	if _, over := fn.Type().(*types.Overload); over {
+		idx = 0
+	}
+	ext := f.b.externFunc(fn, idx, false)
+	in := f.emit(OpMakeClosure, funcType(ext))
+	if in == nil {
+		return f.undef(want), true
+	}
+	in.Callee = ext
+	return f.conv(in, want), true
+}
+
+// builtinValue reads a builtin function or class (len, abs, str, ...) as a
+// function value: a closure over an extern that takes and returns any, which
+// the compiler binds to the host function of the same name when it has one.
+func (f *fbuild) builtinValue(source string, want Type) Value {
+	fn := f.b.helper(source, []Type{tyAny}, tyAny)
+	in := f.emit(OpMakeClosure, funcType(fn))
+	if in == nil {
+		return f.undef(want)
+	}
+	in.Callee = fn
+	return f.conv(in, want)
 }
 
 // funcType is the type of a closure of the version fn of a function.

@@ -188,12 +188,21 @@ func (f *fbuild) augAssign(st *ast.AugAssign) {
 	case *ast.Name:
 		l := f.expr(t)
 		r := f.expr(st.Value)
-		f.bindName(t, f.arith(st, st.Op, l, f.typeOf(t), r, f.typeOf(st.Value), st.Value, Type{}))
+		f.bindName(t, f.augArith(st, l, t, r))
 	case *ast.Subscript:
 		f.augSubscript(st, t)
 	case *ast.Attribute:
 		f.augAttribute(st, t)
 	}
+}
+
+// augArith is the operation of an augmented assignment on the value l of the
+// target and the value r: the in-place method where the operands are
+// dispatched at run time.
+func (f *fbuild) augArith(st *ast.AugAssign, l Value, target ast.Expr, r Value) Value {
+	f.inplace = true
+	defer func() { f.inplace = false }()
+	return f.arith(st, st.Op, l, f.typeOf(target), r, f.typeOf(st.Value), st.Value, Type{})
 }
 
 func (f *fbuild) bindName(n *ast.Name, v Value) {

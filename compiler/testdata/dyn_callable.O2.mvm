@@ -1,0 +1,195 @@
+; func __main__.<module>
+.code
+; dyn_callable.py:0
+0000:	global.get 0x0000
+0003:	local.tee 0x00
+0005:	i32.const 0x00000000
+0010:	i32.ne
+0011:	br_if L0065
+0014:	const.get 0x0009
+0017:	global.set 0x0000
+0020:	const.get 0x0000
+0023:	global.set 0x0001
+0026:	const.get 0x0001
+0029:	global.set 0x0002
+; dyn_callable.py:15
+0032:	const.get 0x0002
+0035:	i64.const 0x000000000000000A
+0044:	const.get 0x0003
+0047:	call
+0048:	local.tee 0x01
+0050:	const.get 0x0004
+0053:	call
+0054:	const.get 0x0005
+0057:	string.concat
+0058:	const.get 0x0006
+0061:	call
+0062:	br L0065
+L0065:
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "dyn_callable.py"
+0002:	func(any) any
+	name "__main__.inc"
+	position ip=0 source=10
+	position ip=29 source=11
+	position ip=32 source=10
+	any
+	; dyn_callable.py:5
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0033
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	i64.const 0x0000000000000001
+	0023:	i64.add_ovf_s
+	0024:	br_if L0032
+	L0027:
+	0027:	local.set 0x01
+	0029:	local.get 0x01
+	0031:	return
+	L0032:
+	0032:	drop
+	L0033:
+	0033:	local.get 0x00
+	0035:	i64.const 0x0000000000000001
+	0044:	const.get 0x0007
+	0047:	call
+	0048:	br L0027
+0003:	func(func(any) any, any) any
+	name "__main__.apply_all"
+	position ip=0 source=12
+	position ip=72 source=13
+	position ip=94 source=15
+	position ip=99 source=14
+	position ip=102 source=16
+	position ip=106 source=17
+	position ip=113 source=18
+	position ip=144 source=21
+	position ip=156 source=20
+	position ip=165 source=23
+	position ip=168 source=12
+	position ip=180 source=18
+	i64
+	i64
+	any
+	any
+	i64
+	; dyn_callable.py:0
+	0000:	local.get 0x01
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0168
+	0009:	local.get 0x01
+	0011:	ref.cast 0x0000
+	0014:	local.set 0x06
+	0016:	i64.const 0x4000000000000000
+	0025:	local.get 0x06
+	0027:	local.get 0x06
+	0029:	i64.const 0x4000000000000000
+	0038:	i64.gt_s
+	0039:	select
+	0040:	local.set 0x06
+	0042:	i64.const 0xC000000000000000
+	0051:	local.get 0x06
+	0053:	local.get 0x06
+	0055:	i64.const 0xC000000000000000
+	0064:	i64.lt_s
+	0065:	select
+	0066:	local.set 0x06
+	0068:	local.get 0x06
+	L0070:
+	0070:	local.set 0x02
+	; dyn_callable.py:10
+	0072:	i64.const 0x0000000000000000
+	0081:	i64.const 0x0000000000000000
+	0090:	local.set 0x04
+	0092:	local.set 0x03
+	L0094:
+	0094:	local.get 0x03
+	0096:	local.get 0x02
+	0098:	i64.ge_s
+	0099:	br_if L0165
+	; dyn_callable.py:0
+	0102:	local.get 0x03
+	0104:	local.set 0x05
+	; dyn_callable.py:11
+	0106:	local.get 0x05
+	0108:	local.get 0x00
+	0110:	call
+	0111:	local.set 0x05
+	0113:	local.get 0x04
+	0115:	ref.test 0x0000
+	0118:	local.get 0x05
+	0120:	ref.test 0x0000
+	0123:	i32.and
+	0124:	i32.eqz
+	0125:	br_if L0181
+	0128:	local.get 0x04
+	0130:	ref.cast 0x0000
+	0133:	local.get 0x05
+	0135:	ref.cast 0x0000
+	0138:	i64.add_ovf_s
+	0139:	br_if L0180
+	L0142:
+	0142:	local.set 0x05
+	0144:	local.get 0x03
+	0146:	i64.const 0x0000000000000001
+	0155:	i64.add
+	0156:	local.get 0x05
+	0158:	local.set 0x04
+	0160:	local.set 0x03
+	0162:	br L0094
+	; dyn_callable.py:12
+	L0165:
+	0165:	local.get 0x04
+	0167:	return
+	; dyn_callable.py:0
+	L0168:
+	0168:	local.get 0x01
+	0170:	const.get 0x0008
+	0173:	call
+	0174:	ref.cast 0x0000
+	0177:	br L0070
+	; dyn_callable.py:11
+	L0180:
+	0180:	drop
+	L0181:
+	0181:	local.get 0x04
+	0183:	local.get 0x05
+	0185:	const.get 0x0007
+	0188:	call
+	0189:	br L0142
+0004:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0005:	string "\n"
+0006:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0007:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0008:	func(any) any
+	name "spry.int.clamp62"
+	0000:	unreachable
+0009:	i1 true
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=14 source=4
+0003:	ip=20 source=5
+0004:	ip=26 source=6
+0005:	ip=32 source=7
+0006:	ip=50 source=8
+0007:	ip=62 source=9

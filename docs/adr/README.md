@@ -22,3 +22,4 @@ MADR format. Each record has Status, Context, Decision, Consequences, Alternativ
 | [0016](0016-module-abi.md) | Module ABI for minivm interoperation | Accepted |
 | [0017](0017-monitoring-and-profiling.md) | Monitoring, profiling and debugging | Accepted |
 | [0018](0018-speculative-integers.md) | Speculative integers | Accepted |
+| [0019](0019-dynamic-operations.md) | Dynamic operations | Accepted |

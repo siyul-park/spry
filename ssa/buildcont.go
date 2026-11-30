@@ -66,7 +66,7 @@ func (f *fbuild) augSubscript(st *ast.AugAssign, t *ast.Subscript) {
 	k := f.indexOf(t.Slice)
 	cur := f.getitem(f.spec.Calls[t], recv, k, f.irType(t))
 	r := f.expr(st.Value)
-	res := f.arith(st, st.Op, cur, f.typeOf(t), r, f.typeOf(st.Value), st.Value, Type{})
+	res := f.augArith(st, cur, t, r)
 	f.setitem(f.spec.Calls[types.Site{Node: t, Kind: types.SiteStore}], recv, k, res)
 }
 

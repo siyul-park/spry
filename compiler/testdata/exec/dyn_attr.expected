@@ -1,0 +1,11 @@
+1 2
+10 20
+A10 B3
+A10
+3
+'A' object has no attribute 'y'
+'int' object has no attribute 'x'
+'str' object has no attribute 'hello'
+'NoneType' object has no attribute 'x'
+'int' object has no attribute 'x' and no __dict__ for setting new attributes
+exit: 0

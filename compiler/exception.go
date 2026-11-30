@@ -373,23 +373,6 @@ func (l *lowerer) typeOf(in *ssa.Instr) {
 	l.emit(instr.I32_ADD)
 }
 
-// dynAttr lowers the dynamic read or write of a field of BaseException on a
-// value of unknown type, which `with` and `raise ... from` use on the
-// exception they handle. Any other dynamic attribute needs the host.
-func (l *lowerer) dynAttr(in *ssa.Instr) {
-	if base := l.u.findBase(); base == nil || !hasField(base, in.Attr) {
-		l.unsupported(in, "dynamic attribute "+in.Attr+": the receiver is any and the attribute is not a field of BaseException, which needs a lookup by name at run time (step 17b)")
-	}
-	l.pushBase(in.Args[0])
-	l.emit(instr.I32_CONST, uint64(l.baseIndex(in.Attr)))
-	if in.Op == ssa.OpDynSetAttr {
-		l.push(in.Args[1])
-		l.emit(instr.STRUCT_SET)
-		return
-	}
-	l.emit(instr.STRUCT_GET)
-}
-
 // findBase is BaseException, or nil when the program has no exception class.
 func (u *unit) findBase() *ssa.Class {
 	for _, c := range u.classes.list {

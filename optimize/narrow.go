@@ -292,7 +292,7 @@ func (rw *rewriter) use(v ssa.Value, want ssa.Kind) (ssa.Value, error) {
 		}
 	}
 	if c, ok := v.(*ssa.Const); ok {
-		return &ssa.Const{Value: c.Value, Undef: c.Undef, Typ: ssa.Type{Kind: want}}, nil
+		return &ssa.Const{Value: c.Value, Undef: c.Undef, Why: c.Why, Typ: ssa.Type{Kind: want}}, nil
 	}
 	key := converted{v, want}
 	if cv, ok := rw.made[key]; ok {

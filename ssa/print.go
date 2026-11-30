@@ -84,6 +84,9 @@ func (pr *printer) function(f *Function) {
 	if pr.pos && f.Pos != (token.Position{}) {
 		head += " !pos " + positionText(f.Pos)
 	}
+	if pr.pos && f.Collects {
+		head += " !collects"
+	}
 	if len(f.Blocks) == 0 {
 		pr.linef("extern %s", head)
 		return
@@ -228,6 +231,9 @@ func (pr *printer) operand(v Value) string {
 
 func constText(c *Const) (string, error) {
 	if c.Undef {
+		if c.Why != "" {
+			return "undef:" + c.Typ.String() + "!" + quote(c.Why), nil
+		}
 		return "undef:" + c.Typ.String(), nil
 	}
 	lit, natural, err := literal(c.Value)
@@ -329,6 +335,9 @@ func (pr *printer) class(c *Class) {
 			bases[i] = symbol("", b.Name)
 		}
 		head += " : " + strings.Join(bases, ", ")
+	}
+	if pr.pos && c.Eq {
+		head += " !eq"
 	}
 	pr.linef("%s {", head)
 	for _, f := range c.Fields {

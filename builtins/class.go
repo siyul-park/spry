@@ -7,6 +7,12 @@ import "strings"
 type Class struct {
 	Name   string
 	Module string
+	// Text is set on a class with a __str__ or a __repr__ of its own, which
+	// the host cannot call.
+	Text bool
+	// Eq is set on a class with an __eq__ of its own, which the host cannot
+	// call either.
+	Eq     bool
 	ID     int
 	Bases  []int
 	Fields []Field

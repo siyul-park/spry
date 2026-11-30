@@ -79,12 +79,13 @@ b0:
   jump b1(0:any)
 b1(%p0: any):
   %0 = dynbinop %p0.__lt__, 10:any : any
-  %1 = unbox %0 : i1
-  br %1, b2, b3
+  %1 = dynbinop %0.__bool__, %0 : any
+  %2 = unbox %1 : i1
+  br %2, b2, b3
 b2:
-  %2 = yield %p0 : any
-  %3 = dynbinop %p0.__add__, %2 : any
-  jump b1(%3)
+  %3 = yield %p0 : any
+  %4 = dynbinop %p0.__iadd__, %3 : any
+  jump b1(%4)
 b3:
   jump b4
 b4:

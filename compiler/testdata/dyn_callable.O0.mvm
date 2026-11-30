@@ -1,0 +1,211 @@
+; func __main__.<module>
+.code
+; @b0
+; dyn_callable.py:0
+0000:	global.get 0x0000
+0003:	local.set 0x00
+0005:	local.get 0x00
+0007:	i32.eqz
+0008:	br_if L0014
+; @b1
+0011:	br L0070
+; @b2
+L0014:
+0014:	i32.const 0x00000000
+0019:	i32.eqz
+0020:	global.set 0x0000
+0023:	const.get 0x0000
+0026:	global.set 0x0001
+0029:	const.get 0x0001
+0032:	global.set 0x0002
+; dyn_callable.py:15
+0035:	const.get 0x0002
+0038:	i64.const 0x000000000000000A
+0047:	const.get 0x0003
+0050:	call
+0051:	local.set 0x01
+0053:	local.get 0x01
+0055:	const.get 0x0004
+0058:	call
+0059:	const.get 0x0005
+0062:	string.concat
+0063:	const.get 0x0006
+0066:	call
+0067:	br L0070
+L0070:
+0070:	nop
+.locals
+0000:	i1
+0001:	any
+.globals
+0000:	i1
+0001:	string
+0002:	string
+.constants
+0000:	string "__main__"
+0001:	string "dyn_callable.py"
+0002:	func(any) any
+	name "__main__.inc"
+	position ip=0 source=10
+	position ip=29 source=11
+	position ip=32 source=10
+	any
+	; local 0 a
+	; @b0
+	; dyn_callable.py:5
+	0000:	local.get 0x00
+	0002:	ref.test 0x0000
+	0005:	i32.eqz
+	0006:	br_if L0033
+	0009:	local.get 0x00
+	0011:	ref.cast 0x0000
+	0014:	i64.const 0x0000000000000001
+	0023:	i64.add_ovf_s
+	0024:	br_if L0032
+	L0027:
+	0027:	local.set 0x01
+	0029:	local.get 0x01
+	0031:	return
+	L0032:
+	0032:	drop
+	L0033:
+	0033:	local.get 0x00
+	0035:	i64.const 0x0000000000000001
+	0044:	const.get 0x0007
+	0047:	call
+	0048:	br L0027
+0003:	func(func(any) any, any) any
+	name "__main__.apply_all"
+	position ip=0 source=12
+	position ip=22 source=14
+	position ip=48 source=13
+	position ip=52 source=15
+	position ip=59 source=16
+	position ip=90 source=18
+	position ip=119 source=19
+	position ip=126 source=21
+	position ip=129 source=14
+	position ip=140 source=16
+	position ip=152 source=18
+	any
+	any
+	any
+	; local 0 f
+	; local 1 n
+	; local 2 i
+	; local 3 total
+	; local 4 total
+	; @b0
+	; dyn_callable.py:10
+	0000:	i64.const 0x0000000000000000
+	0009:	i64.const 0x0000000000000000
+	0018:	local.set 0x03
+	0020:	local.set 0x02
+	; @b1
+	L0022:
+	0022:	local.get 0x02
+	0024:	ref.test 0x0000
+	0027:	local.get 0x01
+	0029:	ref.test 0x0000
+	0032:	i32.and
+	0033:	i32.eqz
+	0034:	br_if L0129
+	0037:	local.get 0x02
+	0039:	ref.cast 0x0000
+	0042:	local.get 0x01
+	0044:	ref.cast 0x0000
+	0047:	i64.lt_s
+	L0048:
+	0048:	i32.eqz
+	0049:	br_if L0126
+	; @b2
+	; dyn_callable.py:11
+	0052:	local.get 0x02
+	0054:	local.get 0x00
+	0056:	call
+	0057:	local.set 0x04
+	0059:	local.get 0x03
+	0061:	ref.test 0x0000
+	0064:	local.get 0x04
+	0066:	ref.test 0x0000
+	0069:	i32.and
+	0070:	i32.eqz
+	0071:	br_if L0141
+	0074:	local.get 0x03
+	0076:	ref.cast 0x0000
+	0079:	local.get 0x04
+	0081:	ref.cast 0x0000
+	0084:	i64.add_ovf_s
+	0085:	br_if L0140
+	L0088:
+	0088:	local.set 0x04
+	; @b3
+	0090:	local.get 0x02
+	0092:	ref.test 0x0000
+	0095:	i32.eqz
+	0096:	br_if L0153
+	0099:	local.get 0x02
+	0101:	ref.cast 0x0000
+	0104:	i64.const 0x0000000000000001
+	0113:	i64.add_ovf_s
+	0114:	br_if L0152
+	L0117:
+	0117:	local.set 0x02
+	0119:	local.get 0x04
+	0121:	local.set 0x03
+	0123:	br L0022
+	; @b4
+	; @b5
+	; dyn_callable.py:12
+	L0126:
+	0126:	local.get 0x03
+	0128:	return
+	; dyn_callable.py:10
+	L0129:
+	0129:	local.get 0x02
+	0131:	local.get 0x01
+	0133:	const.get 0x0008
+	0136:	call
+	0137:	br L0048
+	; dyn_callable.py:11
+	L0140:
+	0140:	drop
+	L0141:
+	0141:	local.get 0x03
+	0143:	local.get 0x04
+	0145:	const.get 0x0007
+	0148:	call
+	0149:	br L0088
+	L0152:
+	0152:	drop
+	L0153:
+	0153:	local.get 0x02
+	0155:	i64.const 0x0000000000000001
+	0164:	const.get 0x0007
+	0167:	call
+	0168:	br L0117
+0004:	func(any) string
+	name "spry.int.str"
+	0000:	unreachable
+0005:	string "\n"
+0006:	func(string)
+	name "spry.str.write"
+	0000:	unreachable
+0007:	func(any, any) any
+	name "spry.int.add"
+	0000:	unreachable
+0008:	func(any, any) i1
+	name "spry.int.lt"
+	0000:	unreachable
+.types
+0000:	i64
+.positions
+0000:	ip=0 source=1
+0001:	ip=5 source=2
+0002:	ip=11 source=3
+0003:	ip=14 source=4
+0004:	ip=23 source=5
+0005:	ip=29 source=6
+0006:	ip=35 source=7
+0007:	ip=53 source=8
+0008:	ip=67 source=9

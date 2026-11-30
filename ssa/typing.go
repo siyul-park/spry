@@ -49,23 +49,24 @@ var typing = [opEnd]func(*verifier, *Instr){
 	OpIn:    (*verifier).resultI1,
 	OpNotIn: (*verifier).resultI1,
 
-	OpInt2F64:    signature(tyF64, tyInt),
-	OpF642Int:    signature(tyInt, tyF64),
-	OpInt2I32:    signature(tyI32, tyInt),
-	OpI322Int:    signature(tyInt, tyI32),
-	OpInt2I64:    signature(tyI64, tyInt),
-	OpI642Int:    signature(tyInt, tyI64),
-	OpI322I64:    signature(tyI64, tyI32),
-	OpI642I32:    signature(tyI32, tyI64),
-	OpClampI64:   signature(tyI64, tyInt),
-	OpAddOvf:     signature(tyI64, tyI64, tyI64),
-	OpSubOvf:     signature(tyI64, tyI64, tyI64),
-	OpMulOvf:     signature(tyI64, tyI64, tyI64),
-	OpNegOvf:     signature(tyI64, tyI64),
-	OpInt2I64Ovf: signature(tyI64, tyInt),
-	OpBox:        (*verifier).box,
-	OpUnbox:      (*verifier).unbox,
-	OpCast:       (*verifier).cast,
+	OpInt2F64:      signature(tyF64, tyInt),
+	OpF642Int:      signature(tyInt, tyF64),
+	OpInt2I32:      signature(tyI32, tyInt),
+	OpI322Int:      signature(tyInt, tyI32),
+	OpInt2I64:      signature(tyI64, tyInt),
+	OpI642Int:      signature(tyInt, tyI64),
+	OpI322I64:      signature(tyI64, tyI32),
+	OpI642I32:      signature(tyI32, tyI64),
+	OpClampI64:     signature(tyI64, tyInt),
+	OpAddOvf:       signature(tyI64, tyI64, tyI64),
+	OpSubOvf:       signature(tyI64, tyI64, tyI64),
+	OpMulOvf:       signature(tyI64, tyI64, tyI64),
+	OpNegOvf:       signature(tyI64, tyI64),
+	OpInt2I64Ovf:   signature(tyI64, tyInt),
+	OpBox:          (*verifier).box,
+	OpUnbox:        (*verifier).unbox,
+	OpUnboxChecked: (*verifier).unbox,
+	OpCast:         (*verifier).cast,
 
 	OpAlloc:      (*verifier).alloc,
 	OpLoadField:  (*verifier).loadField,
@@ -489,7 +490,9 @@ func (v *verifier) alloc(in *Instr) {
 }
 
 func (v *verifier) cast(in *Instr) {
-	v.want(in, codeType, arg(in, 0).Kind.info().ref && in.Typ.Kind.info().ref, "cast converts between reference types")
+	a := arg(in, 0)
+	v.want(in, codeType, a.Kind.info().ref && in.Typ.Kind.info().ref, "cast converts between reference types")
+	v.want(in, codeType, a.Kind != KindFunc || in.Typ.Kind != KindFunc || a.same(in.Typ), "cast never converts between function types: an adapter does")
 }
 
 func (v *verifier) unbox(in *Instr) {

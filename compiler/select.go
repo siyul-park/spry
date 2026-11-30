@@ -21,11 +21,13 @@ var (
 	sigIntF64     = builtins.Signature{Params: []string{"int"}, Result: "f64"}
 	sigIntDivF64  = builtins.Signature{Params: []string{"int", "int"}, Result: "f64"}
 	sigF64Op      = builtins.Signature{Params: []string{"f64", "f64"}, Result: "f64"}
-	sigF64Int     = builtins.Signature{Params: []string{"f64"}, Result: "int"}
 	sigF64Str     = builtins.Signature{Params: []string{"f64"}, Result: "str"}
 	sigBoolStr    = builtins.Signature{Params: []string{"i1"}, Result: "str"}
 	sigNoneStr    = builtins.Signature{Result: "str"}
 	sigStrNone    = builtins.Signature{Params: []string{"str"}, Result: "none"}
+	sigAnyStrCmp  = builtins.Signature{Params: []string{"any", "str"}, Result: "i1"}
+	sigF64Int     = builtins.Signature{Params: []string{"f64"}, Result: "int"}
+	sigF64IntF64  = builtins.Signature{Params: []string{"f64", "int"}, Result: "f64"}
 	sigStrStr     = builtins.Signature{Params: []string{"str"}, Result: "str"}
 	sigAnyStr     = builtins.Signature{Params: []string{"any"}, Result: "str"}
 	sigAnyStrStr  = builtins.Signature{Params: []string{"any", "str"}, Result: "str"}
@@ -117,7 +119,7 @@ func (l *lowerer) value(in *ssa.Instr) {
 		l.contains(in)
 	case ssa.OpCast:
 		l.cast(in)
-	case ssa.OpUnbox:
+	case ssa.OpUnbox, ssa.OpUnboxChecked:
 		l.unbox(in)
 	case ssa.OpIter:
 		l.iter(in)
@@ -163,10 +165,14 @@ func (l *lowerer) value(in *ssa.Instr) {
 	case ssa.OpDynGetAttr, ssa.OpDynSetAttr:
 		l.dynAttr(in)
 	case ssa.OpDynCall:
-		l.unsupported(in, "dynamic call: the callee is a value of unknown type (a Callable, a builtin or method passed as a value), which needs a call through a function value of unknown signature (step 17b)")
+		l.dynCall(in)
 	case ssa.OpDynBinOp:
-		l.unsupported(in, "dynamic operator: the operands are any or a union, so the operation needs a dispatch on their run-time types (step 17b)")
+		l.dynBinOp(in)
 	case ssa.OpLoadGlobal:
+		if in.Global.Module.Name == "builtins" && in.Global.Name == "NotImplemented" {
+			l.constGet(l.u.notImplemented())
+			return
+		}
 		if c, ok := mathConsts[in.Global.Name]; ok && in.Global.Module.Name == "math" {
 			l.emit(instr.F64_CONST, math.Float64bits(c))
 			return
@@ -233,8 +239,11 @@ func (l *lowerer) identity(in *ssa.Instr) {
 	if l.anyNullIdentity(in) {
 		return
 	}
-	if staticType(in.Args[0]).Kind != ssa.KindI1 {
-		l.unsupported(in, "identity of "+staticType(in.Args[0]).String())
+	if l.anyIdentity(in) {
+		return
+	}
+	if staticType(in.Args[0]).Kind != ssa.KindI1 || staticType(in.Args[1]).Kind != ssa.KindI1 {
+		l.unsupported(in, "identity of "+staticType(in.Args[0]).String()+" and "+staticType(in.Args[1]).String()+": only references, any words and bools have one")
 	}
 	op := instr.I32_EQ
 	if in.Op == ssa.OpIsNot {
@@ -243,10 +252,50 @@ func (l *lowerer) identity(in *ssa.Instr) {
 	l.operands(in, op)
 }
 
+// anyIdentity lowers is and is not between two operands that both live in an
+// any slot (int, any, None-or-reference types) as REF_EQ, which compares the
+// words: references by identity, scalars by kind and value. CPython's `is` on
+// ints, floats and strings is implementation defined; the word comparison is
+// what a CPython that interned every int and float would answer, and it
+// cannot call a bool, an instance or None identical to something else, so the
+// results that CPython guarantees (`x is x`, `True is 1` false, `None is
+// None`) hold. It reports whether it did.
+func (l *lowerer) anyIdentity(in *ssa.Instr) bool {
+	for _, a := range in.Args {
+		st := staticType(a)
+		if (isContainerKind(st.Kind) || st.Kind == ssa.KindI1) && !st.Nullable {
+			continue // a container is a reference: its word is its identity
+		}
+		if t, err := vmType(st); err != nil || t != vmtypes.TypeAny() {
+			return false
+		}
+	}
+	op := instr.REF_EQ
+	if in.Op == ssa.OpIsNot {
+		op = instr.REF_NE
+	}
+	for _, a := range in.Args {
+		l.push(a)
+		if staticType(a).Kind == ssa.KindI1 {
+			// an i1 is not a reference: through an any slot it is its word
+			slot := l.scratch(vmtypes.TypeAny())
+			l.emit(instr.LOCAL_SET, uint64(slot))
+			l.emit(instr.LOCAL_GET, uint64(slot))
+		}
+	}
+	l.emit(op)
+	return true
+}
+
+// isContainerKind reports whether k is a list, tuple, dict, set or str, which
+// are references to an array, struct, map or string.
+func isContainerKind(k ssa.Kind) bool {
+	return k == ssa.KindList || k == ssa.KindTuple || k == ssa.KindDict || k == ssa.KindSet || k == ssa.KindStr
+}
+
 // anyNullIdentity lowers is and is not against None when the other operand is
 // an any: REF_IS_NULL is true exactly for the null word, so a boxed int, float
-// or bool is never None. It reports whether it did. Two non-None any operands
-// stay unsupported: minivm defines REF_EQ for references, not for scalar words.
+// or bool is never None. It reports whether it did. Two non-None any operands are anyIdentity's.
 func (l *lowerer) anyNullIdentity(in *ssa.Instr) bool {
 	a, b := staticType(in.Args[0]), staticType(in.Args[1])
 	var other ssa.Value
@@ -343,6 +392,9 @@ func (l *lowerer) toStr(v ssa.Value) {
 	switch staticType(v).Kind {
 	case ssa.KindStr:
 		l.push(v)
+		if staticType(v).Nullable {
+			l.hostCall("spry.repr", "any", sigAnyStr)
+		}
 	case ssa.KindInt:
 		l.push(v)
 		l.hostCall("spry.int", "str", sigIntStr)
@@ -372,6 +424,10 @@ func (l *lowerer) toStr(v ssa.Value) {
 		l.reprContainer(v)
 	case ssa.KindAny, ssa.KindFunc:
 		l.push(v)
+		if staticType(v).Kind == ssa.KindAny && l.u.hasText() {
+			l.dynText("__str__")
+			return
+		}
 		l.hostCall("spry.repr", "any", sigAnyStr)
 	default:
 		gen("%s: str() of %s is not supported yet", qualified(l.f), staticType(v))

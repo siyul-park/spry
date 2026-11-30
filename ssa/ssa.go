@@ -41,6 +41,9 @@ type Class struct {
 	Fields  []Field
 	Methods []Method
 	Extern  bool
+	// Eq is set on a class that defines __eq__ itself or inherits one of the
+	// program, which the host cannot call (not printed).
+	Eq bool
 }
 
 // Field is one slot of a class layout.
@@ -61,12 +64,16 @@ type Method struct {
 // type of the returned value and Yield and Send are the types it yields and
 // receives.
 type Function struct {
-	Name      string
-	Source    string
-	Module    *Module
-	Params    []*Param
-	Captures  []*Param
-	Result    Type
+	Name     string
+	Source   string
+	Module   *Module
+	Params   []*Param
+	Captures []*Param
+	Result   Type
+	// Collects is set on a function that a call may give fewer or more
+	// arguments than it has parameters: it has a default, *args, **kwargs or a
+	// keyword-only parameter.
+	Collects  bool
 	Generator bool
 	Yield     Type
 	Send      Type
@@ -103,6 +110,10 @@ type Const struct {
 	Value ast.Value
 	Undef bool
 	Typ   Type
+	// Why is set on an Undef that stands for a construct the builder cannot
+	// build: the compiler stops with it when the value is live, rather than
+	// running a program that computes something else.
+	Why string
 }
 
 // Value is an operand: a *Param, an *Instr that defines a result, or a *Const.

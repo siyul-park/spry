@@ -37,6 +37,7 @@ func (r *Runtime) registerInt() {
 	r.binary("add", func(x, y *big.Int) (*big.Int, error) { return x.Add(x, y), nil })
 	r.binary("sub", func(x, y *big.Int) (*big.Int, error) { return x.Sub(x, y), nil })
 	r.binary("mul", func(x, y *big.Int) (*big.Int, error) { return x.Mul(x, y), nil })
+	r.binary("round", intRound)
 	r.binary("floordiv", floorDiv)
 	r.binary("mod", floorMod)
 	r.binary("pow", pow)
@@ -329,4 +330,18 @@ func parseIntBase(s string, base int) (*big.Int, bool) {
 		x.Neg(x)
 	}
 	return x, true
+}
+
+// intRound is round(x, n) of an int: a negative n rounds to a multiple of
+// 10**-n, ties to even; a non-negative n leaves x as it is.
+func intRound(x, n *big.Int) (*big.Int, error) {
+	if n.Sign() >= 0 {
+		return x, nil
+	}
+	if !n.IsInt64() || n.Int64() < -100000 {
+		return new(big.Int), nil
+	}
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(-n.Int64()), nil)
+	q := ratHalfEven(new(big.Rat).SetFrac(x, scale))
+	return q.Mul(q, scale), nil
 }

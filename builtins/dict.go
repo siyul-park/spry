@@ -40,15 +40,15 @@ func (r *Runtime) registerDict() {
 	r.register(modDict, "setchanged", sigDictNone, func(*interp.Interpreter, []types.Boxed) ([]types.Boxed, error) {
 		return nil, &Raise{"RuntimeError", msgSetChanged}
 	})
-	r.register(modDict, "eq", sigDictCmp, dictEq)
+	r.register(modDict, "eq", sigDictCmp, r.dictEq)
 	r.register(modDict, "copy", sigDictAny1, tableCopy)
 	r.register(modDict, "update", sigDictNone2, dictUpdate)
 	r.register(modDict, "setupdate", sigDictNone2, setUpdate)
 	r.register(modDict, "setdefault", sigDictAny3, dictSetDefault)
 	r.register(modDict, "pop", sigDictPop, dictPop)
 	r.register(modDict, "setpop", sigDictAny1, setPop)
-	r.register(modDict, "intersect", sigDictNone3, setIntersect)
-	r.register(modDict, "difference", sigDictNone3, setDifference)
+	r.register(modDict, "intersect", sigDictNone3, r.setIntersect)
+	r.register(modDict, "difference", sigDictNone3, r.setDifference)
 }
 
 func dictMissing(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
@@ -141,15 +141,15 @@ func itemsOf(vm *interp.Interpreter, w types.Boxed) ([]types.Boxed, error) {
 
 // setIntersect and setDifference fill the empty set dst with the items of a
 // that are (not) in b.
-func setIntersect(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	return nil, filterSet(vm, p, true)
+func (r *Runtime) setIntersect(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	return nil, r.filterSet(vm, p, true)
 }
 
-func setDifference(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	return nil, filterSet(vm, p, false)
+func (r *Runtime) setDifference(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	return nil, r.filterSet(vm, p, false)
 }
 
-func filterSet(vm *interp.Interpreter, p []types.Boxed, keep bool) error {
+func (r *Runtime) filterSet(vm *interp.Interpreter, p []types.Boxed, keep bool) error {
 	dst, err := tableOf(vm, p[0])
 	if err != nil {
 		return err
@@ -166,7 +166,7 @@ func filterSet(vm *interp.Interpreter, p []types.Boxed, keep bool) error {
 		return err
 	}
 	for _, e := range entries(a) {
-		in, err := member(vm, other, e.key)
+		in, err := r.member(vm, other, e.key)
 		if err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func filterSet(vm *interp.Interpreter, p []types.Boxed, keep bool) error {
 }
 
 // member reports whether the iterable c holds x.
-func member(vm *interp.Interpreter, c types.Value, x types.Boxed) (bool, error) {
+func (r *Runtime) member(vm *interp.Interpreter, c types.Value, x types.Boxed) (bool, error) {
 	if m, ok := c.(*types.Map); ok {
 		_, found := m.Load(x)
 		return found, nil
@@ -189,7 +189,7 @@ func member(vm *interp.Interpreter, c types.Value, x types.Boxed) (bool, error) 
 		return false, ErrOperand
 	}
 	for i := 0; i < ws.n; i++ {
-		eq, err := valuesEqual(vm, ws.at(i), x)
+		eq, err := r.valuesEqual(vm, ws.at(i), x)
 		if err != nil || eq {
 			return eq, err
 		}
@@ -266,12 +266,12 @@ func setPop(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
 
 // dictEq is a == b for dicts and for sets: the same keys, and for a dict an
 // equal value for each key.
-func dictEq(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
-	eq, err := tablesEqual(vm, p[0], p[1])
+func (r *Runtime) dictEq(vm *interp.Interpreter, p []types.Boxed) ([]types.Boxed, error) {
+	eq, err := r.tablesEqual(vm, p[0], p[1])
 	return []types.Boxed{types.BoxI1(eq)}, err
 }
 
-func tablesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
+func (r *Runtime) tablesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 	x, err := tableOf(vm, a)
 	if err != nil {
 		return false, err
@@ -292,7 +292,7 @@ func tablesEqual(vm *interp.Interpreter, a, b types.Boxed) (bool, error) {
 		if isSet {
 			continue
 		}
-		eq, err := valuesEqual(vm, e.value, w)
+		eq, err := r.valuesEqual(vm, e.value, w)
 		if err != nil || !eq {
 			return false, err
 		}

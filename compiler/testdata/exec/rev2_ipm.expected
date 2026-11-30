@@ -1,0 +1,13 @@
+TE unsupported operand type(s) for +=: 'P' and 'int'
+TE unsupported operand type(s) for @=: 'P' and 'int'
+TE unsupported operand type(s) for -=: 'P' and 'int'
+TE unsupported operand type(s) for +=: 'int' and 'P'
+TE unsupported operand type(s) for @=: 'int' and 'P'
+TE unsupported operand type(s) for -=: 'int' and 'P'
+TE unsupported operand type(s) for +=: 'NoneType' and 'int'
+TE unsupported operand type(s) for @=: 'NoneType' and 'int'
+TE unsupported operand type(s) for -=: 'NoneType' and 'int'
+TE 'float' object is not iterable
+TE unsupported operand type(s) for @=: 'list' and 'float'
+TE unsupported operand type(s) for -=: 'list' and 'float'
+exit: 0

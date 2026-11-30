@@ -289,7 +289,7 @@ func (v *versioner) edge(e ssa.Edge) ssa.Edge {
 func (v *versioner) asI64(a ssa.Value) ssa.Value {
 	switch a := a.(type) {
 	case *ssa.Const:
-		return &ssa.Const{Value: a.Value, Undef: a.Undef, Typ: typeI64}
+		return &ssa.Const{Value: a.Value, Undef: a.Undef, Why: a.Why, Typ: typeI64}
 	case *ssa.Instr:
 		switch {
 		case v.inV[a]:

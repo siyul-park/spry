@@ -8,6 +8,9 @@ import (
 	"github.com/siyul-park/spry/types"
 )
 
+// numericOverloads names the builtins whose overloads differ by number type.
+var numericOverloads = map[string]bool{"abs": true, "round": true, "divmod": true, "pow": true}
+
 func (f *fbuild) call(e *ast.Call) Value {
 	want := f.irType(e)
 	if n, ok := e.Func.(*ast.Name); ok && !f.calleeBound(n) {
@@ -26,6 +29,12 @@ func (f *fbuild) call(e *ast.Call) Value {
 		}
 		return f.undef(want)
 	case c == nil:
+		if why := dynCallShape(e); why != "" {
+			return f.unbuilt(want, why)
+		}
+		if n, ok := e.Func.(*ast.Name); ok && n.ID == "type" && len(e.Args) == 1 && !isNoneLit(e.Args[0]) {
+			return f.unbuilt(want, "type() of a value is not supported yet")
+		}
 		return f.undef(want)
 	case c.Kind == types.Dynamic:
 		return f.conv(f.dynCall(e), want)
@@ -69,11 +78,24 @@ func (f *fbuild) calleeBound(n *ast.Name) bool {
 // of, such as a function name, raises the TypeError that Python would.
 func (f *fbuild) dynCall(e *ast.Call) Value {
 	callee := f.expr(e.Func)
+	if v, ok := f.callTyped(callee, e); ok {
+		return v
+	}
+	if why := dynCallShape(e); why != "" {
+		return f.unbuilt(tyAny, why)
+	}
 	args := make([]Value, 0, len(e.Args))
 	for _, a := range e.Args {
 		args = append(args, f.conv(f.expr(a), tyAny))
 	}
-	if _, isConst := callee.(*Const); isConst {
+	if c, isConst := callee.(*Const); isConst {
+		if c.Undef {
+			why := c.Why
+			if why == "" {
+				why = "a call of a function the builder could not make a value of (a method with *args, a default or keyword-only parameter) is not supported yet"
+			}
+			return f.unbuilt(tyAny, why)
+		}
 		f.raise("TypeError", "the call does not match a signature")
 		return f.undef(tyAny)
 	}
@@ -82,6 +104,20 @@ func (f *fbuild) dynCall(e *ast.Call) Value {
 		return f.undef(tyAny)
 	}
 	return in
+}
+
+// dynCallShape names the part of a call of an unknown callee that the dynamic
+// call does not carry: the empty string when it carries all of it.
+func dynCallShape(e *ast.Call) string {
+	for _, a := range e.Args {
+		if _, ok := a.(*ast.Starred); ok {
+			return "a call of a callee of unknown type with a starred argument is not supported yet"
+		}
+	}
+	if len(e.Keywords) > 0 {
+		return "a call of a callee of unknown type with keyword arguments is not supported yet"
+	}
+	return ""
 }
 
 func (f *fbuild) callUser(e *ast.Call, c *types.Call) Value {
@@ -118,7 +154,12 @@ func (f *fbuild) callExtern(e *ast.Call, c *types.Call) Value {
 		}
 	}
 	fn := f.b.externFunc(c.Func, c.Overload, false)
+	if f.numericOfAny(e, c) {
+		return f.unbuilt(fn.Result, c.Func.Name()+" of a value of unknown type is not supported yet: the overload that takes an int or a float is chosen at compile time")
+	}
 	sig := externSignature(c.Func, c.Overload)
+	f.rawAny++
+	defer func() { f.rawAny-- }()
 	var recv []Value
 	first := 0
 	if attr, ok := e.Func.(*ast.Attribute); ok && f.b.info.Selections[attr] != nil {
@@ -145,6 +186,23 @@ func (f *fbuild) callExtern(e *ast.Call, c *types.Call) Value {
 		return f.defaultArg(c.Func, params[i], ptypes[i])
 	})
 	return f.callFn(fn, append(recv, args...))
+}
+
+// numericOfAny reports whether the call of a numeric builtin with overloads
+// per number type has an argument of type Any, which the overload picked at
+// compile time would take for its own number type.
+func (f *fbuild) numericOfAny(e *ast.Call, c *types.Call) bool {
+	if c.Func.Module().Name() != "builtins" || !numericOverloads[c.Func.Name()] {
+		return false
+	}
+	for _, a := range e.Args {
+		if tv, ok := f.spec.Types[a]; ok {
+			if b, ok := tv.Type.(*types.Basic); ok && b.Kind() == types.Any {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // intrinsic lowers the calls that are an instruction rather than a call.
@@ -191,6 +249,8 @@ func (f *fbuild) construct(e *ast.Call, c *types.Call) Value {
 	switch name {
 	case "list", "set", "tuple", "frozenset", "dict":
 		return f.containerCtor(e, name)
+	case "type":
+		return f.unbuilt(f.irType(e), "type() of a value is not supported yet")
 	}
 	if len(e.Keywords) == 0 {
 		switch name {
@@ -604,4 +664,41 @@ func defaultExpr(f *types.Func, name string) ast.Expr {
 		}
 	}
 	return nil
+}
+
+// callTyped calls a value whose type is a function type with a known
+// signature (a Callable annotation) with positional arguments: the arguments
+// take the parameter types, so nothing is boxed. A call that binds by keyword
+// or unpacks, or has the wrong number of arguments, stays dynamic.
+func (f *fbuild) callTyped(callee Value, e *ast.Call) (Value, bool) {
+	ft := TypeOf(callee)
+	if ft.Kind != KindFunc || ft.Nullable || len(ft.Elems) == 0 || len(e.Keywords) > 0 || len(e.Args) != len(ft.Elems)-1 {
+		return nil, false
+	}
+	for _, a := range e.Args {
+		if _, starred := a.(*ast.Starred); starred {
+			return nil, false
+		}
+	}
+	n := len(ft.Elems) - 1
+	args := make([]Value, 0, n+1)
+	args = append(args, callee)
+	for i, a := range e.Args {
+		args = append(args, f.conv(f.expr(a), ft.Elems[i]))
+	}
+	in := f.emit(OpCallClosure, ft.Elems[n], args...)
+	if in == nil {
+		return f.undef(ft.Elems[n]), true
+	}
+	return in, true
+}
+
+// isNoneLit reports whether e is the literal None.
+func isNoneLit(e ast.Expr) bool {
+	c, ok := e.(*ast.Constant)
+	if !ok {
+		return false
+	}
+	_, none := c.Value.(ast.None)
+	return none
 }

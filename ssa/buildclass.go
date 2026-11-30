@@ -1,6 +1,8 @@
 package ssa
 
 import (
+	"strings"
+
 	"github.com/siyul-park/spry/ast"
 	"github.com/siyul-park/spry/types"
 )
@@ -224,13 +226,14 @@ func (f *fbuild) callInit(e *ast.Call, c *types.Call, inst Value, exception bool
 func (f *fbuild) augAttribute(st *ast.AugAssign, t *ast.Attribute) {
 	l := f.expr(t)
 	r := f.expr(st.Value)
-	f.storeAttribute(t, f.arith(st, st.Op, l, f.typeOf(t), r, f.typeOf(st.Value), st.Value, Type{}))
+	f.storeAttribute(t, f.augArith(st, l, t, r))
 }
 
 // storeAttribute lowers target = v for a field or a property.
 func (f *fbuild) storeAttribute(target *ast.Attribute, v Value) {
 	sel := f.b.info.Selections[target]
 	if sel == nil {
+		f.dynStoreAttribute(target, v)
 		return
 	}
 	switch obj := sel.Obj().(type) {
@@ -471,6 +474,11 @@ func (b *builder) classOf(n *types.Named) *Class {
 		return c
 	}
 	c := &Class{Name: name}
+	if sel := types.LookupAttr(n.Origin(), "__eq__"); sel != nil {
+		if fn, ok := sel.Obj().(*types.Func); ok && fn.Module() != nil && fn.Module().Init() != nil {
+			c.Eq = true
+		}
+	}
 	b.classes[name] = c
 	b.origins[c] = n.Origin()
 	b.prog.Classes = append(b.prog.Classes, c)
@@ -530,10 +538,12 @@ func (f *fbuild) storeField(target *ast.Attribute, v Value) {
 	recv := f.instance(f.expr(target.Value), target.Attr)
 	t := TypeOf(recv)
 	if t.Kind != KindClass {
+		f.storeOfOther(recv, target, v)
 		return
 	}
 	fld, ok := t.Class.field(target.Attr)
 	if !ok {
+		f.storeOfOther(recv, target, v)
 		return
 	}
 	if in := f.emit(OpStoreField, Type{}, recv, f.conv(v, fld.Type)); in != nil {
@@ -546,11 +556,11 @@ func (f *fbuild) loadField(e *ast.Attribute, recv ast.Expr) Value {
 	obj := f.instance(f.expr(recv), e.Attr)
 	t := TypeOf(obj)
 	if t.Kind != KindClass {
-		return f.undef(f.irType(e))
+		return f.attrOfOther(obj, e)
 	}
 	fld, ok := t.Class.field(e.Attr)
 	if !ok {
-		return f.undef(f.irType(e))
+		return f.attrOfOther(obj, e)
 	}
 	in := f.emit(OpLoadField, fld.Type, obj)
 	if in == nil {
@@ -598,9 +608,186 @@ func classType(c *Class) Type {
 	return Type{Kind: KindClass, Class: c}
 }
 
+// dynAttribute reads an attribute of a value the checker could not resolve
+// (an any, or a union): the class of the receiver decides at run time.
+func (f *fbuild) dynAttribute(e *ast.Attribute, want Type) (Value, bool) {
+	if !f.isValueReceiver(e) {
+		return nil, false
+	}
+	if f.irType(e.Value).Kind != KindAny {
+		if f.isMethodOfValue(e) {
+			if f.methodCollects(e) {
+				return f.unbuilt(want, "a method with default, *args or keyword-only parameters read as a value is not supported yet"), true
+			}
+			return f.dynGetAttr(e, want), true
+		}
+		return f.missingAttribute(e)
+	}
+	return f.dynGetAttr(e, want), true
+}
+
+// isMethodOfValue reports whether x.name names a method of the class of x.
+func (f *fbuild) isMethodOfValue(e *ast.Attribute) bool {
+	sel := types.LookupAttr(types.Default(f.typeOf(e.Value)), e.Attr)
+	return sel != nil && sel.Kind() == types.MethodVal && isUserClass(sel.Owner())
+}
+
 // isUserClass reports whether n is a class of the program, as opposed to one
 // of the standard library.
 func isUserClass(n *types.Named) bool {
 	m := n.Obj().Module()
 	return m != nil && m.Init() != nil
+}
+
+// missingAttribute raises the AttributeError of reading an attribute that the
+// type of the receiver does not have.
+func (f *fbuild) missingAttribute(e *ast.Attribute) (Value, bool) {
+	t := types.Unalias(types.Default(withoutNoneType(f.typeOf(e.Value))))
+	var name string
+	switch t := t.(type) {
+	case *types.Named:
+		name = t.Obj().Name()
+	case *types.Basic:
+		if t.Kind() == types.Any {
+			return nil, false
+		}
+		name = t.String()
+	default:
+		return nil, false
+	}
+	if types.LookupAttr(t, e.Attr) != nil {
+		return nil, false
+	}
+	if strings.HasPrefix(e.Attr, "__") {
+		return nil, false // the builder's own spelling of an operation, not a user attribute
+	}
+	f.expr(e.Value)
+	f.raise("AttributeError", "'"+name+"' object has no attribute '"+e.Attr+"'")
+	return f.undef(f.irType(e)), true
+}
+
+func (f *fbuild) dynGetAttr(e *ast.Attribute, want Type) Value {
+	recv := f.expr(e.Value)
+	in := f.emit(OpDynGetAttr, tyAny, f.register(f.conv(recv, tyAny)))
+	if in == nil {
+		return f.undef(want)
+	}
+	in.Attr = e.Attr
+	return f.conv(in, want)
+}
+
+// dynStoreAttribute stores an attribute of a value the checker could not
+// resolve.
+func (f *fbuild) dynStoreAttribute(target *ast.Attribute, v Value) {
+	if !f.isValueReceiver(target) || f.irType(target.Value).Kind != KindAny {
+		return
+	}
+	recv := f.expr(target.Value)
+	if in := f.emit(OpDynSetAttr, Type{}, f.register(f.conv(recv, tyAny)), f.conv(v, tyAny)); in != nil {
+		in.Attr = target.Attr
+	}
+}
+
+// isValueReceiver reports whether the receiver of an attribute is a value: a
+// module and a class are not, their members are read by name.
+func (f *fbuild) isValueReceiver(e *ast.Attribute) bool {
+	switch f.typeOf(e.Value).(type) {
+	case *types.Module, *types.Meta:
+		return false
+	}
+	return true
+}
+
+// attrOfOther reads the attribute of a value that the spec of the function
+// does not have the field for: the checker records one resolution per site
+// for all the specs of a function, so a version whose receiver is another
+// type, or a class without the field, reaches the site. An any receiver
+// dispatches at run time, any other raises the AttributeError of Python.
+func (f *fbuild) attrOfOther(obj Value, e *ast.Attribute) Value {
+	want := f.irType(e)
+	if TypeOf(obj).Kind == KindAny {
+		in := f.emit(OpDynGetAttr, tyAny, f.register(obj))
+		if in == nil {
+			return f.undef(want)
+		}
+		in.Attr = e.Attr
+		return f.conv(in, want)
+	}
+	if f.isMethodOfValueType(TypeOf(obj), e.Attr) {
+		return f.undef(want)
+	}
+	f.raise("AttributeError", "'"+f.pythonTypeName(obj, e.Value)+"' object has no attribute '"+e.Attr+"'")
+	return f.undef(want)
+}
+
+// storeOfOther is attrOfOther for a store.
+func (f *fbuild) storeOfOther(recv Value, target *ast.Attribute, v Value) {
+	if TypeOf(recv).Kind == KindAny {
+		if in := f.emit(OpDynSetAttr, Type{}, f.register(recv), f.conv(v, tyAny)); in != nil {
+			in.Attr = target.Attr
+		}
+		return
+	}
+	if strings.HasPrefix(target.Attr, "__") {
+		return
+	}
+	f.raise("AttributeError", "'"+f.pythonTypeName(recv, target.Value)+"' object has no attribute '"+target.Attr+"' and no __dict__ for setting new attributes")
+}
+
+// isMethodOfValueType reports whether the class has a method of that name.
+func (f *fbuild) isMethodOfValueType(t Type, name string) bool {
+	return t.Kind == KindClass && t.Class != nil && !t.Class.Extern && f.classDefines(t.Class, name)
+}
+
+// classDefines reports whether the class of the program, or a base, defines
+// the name as a method.
+func (f *fbuild) classDefines(c *Class, name string) bool {
+	n := f.b.origins[c]
+	if n == nil {
+		return false
+	}
+	sel := types.LookupAttr(n, name)
+	return sel != nil && sel.Kind() == types.MethodVal
+}
+
+// pythonTypeName is the name Python gives the type of a value: the class of
+// an instance, else the name of the checker's type of the expression.
+func (f *fbuild) pythonTypeName(v Value, e ast.Expr) string {
+	if t := TypeOf(v); t.Kind == KindClass && t.Class != nil {
+		name := t.Class.Name
+		if i := strings.LastIndex(name, "."); i >= 0 {
+			name = name[i+1:]
+		}
+		return name
+	}
+	switch t := types.Unalias(types.Default(withoutNoneType(f.typeOf(e)))).(type) {
+	case *types.Named:
+		return t.Obj().Name()
+	case *types.Basic:
+		return t.String()
+	}
+	return "object"
+}
+
+// withoutNoneType is t, or the other term of an optional.
+func withoutNoneType(t types.Type) types.Type {
+	if u, ok := types.Unalias(t).(*types.Union); ok && u.Len() == 2 {
+		for i := range 2 {
+			if isNoneType(u.Term(i)) {
+				return u.Term(1 - i)
+			}
+		}
+	}
+	return t
+}
+
+// methodCollects reports whether x.name is a method that a call may give
+// fewer or more arguments than it has parameters.
+func (f *fbuild) methodCollects(e *ast.Attribute) bool {
+	sel := types.LookupAttr(types.Default(f.typeOf(e.Value)), e.Attr)
+	if sel == nil {
+		return false
+	}
+	fn, ok := sel.Obj().(*types.Func)
+	return ok && collects(fn)
 }

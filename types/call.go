@@ -54,6 +54,9 @@ func (s *spec) dispatchCall(e *ast.Call, cal callee, args []argv, v *env) Type {
 	if t, ok := s.callValue(e, cal.typ, args); ok {
 		return t
 	}
+	if t, ok := s.callSignature(e, cal.typ, args); ok {
+		return t
+	}
 	if isAny(cal.typ) {
 		for _, a := range args {
 			s.escapeClosures(a.t, nil)
@@ -475,4 +478,31 @@ func bareClass(n *Named) *Named {
 		}
 	}
 	return n.origin
+}
+
+// callSignature infers the call of a value that a Callable annotation
+// declares, when it passes exactly the positional parameters the annotation
+// lists: the result is the declared result. The closures passed in are called
+// by code that only knows the declared parameters, so they are specialized to
+// them (escapeClosures). A generic or gradual signature, and a call that binds
+// by keyword, stay dynamic.
+func (s *spec) callSignature(e *ast.Call, t Type, args []argv) (Type, bool) {
+	sig, ok := Unalias(t).(*Signature)
+	if !ok || sig.TypeParams().Len() > 0 {
+		return nil, false
+	}
+	g := groupParams(sig)
+	if g.varpos != nil || g.varkw != nil || len(g.kwonly) > 0 || len(g.pos) != len(args) {
+		return nil, false
+	}
+	for _, a := range args {
+		if a.name != "" {
+			return nil, false
+		}
+	}
+	for i, a := range args {
+		s.escapeClosures(a.t, g.pos[i].typ)
+	}
+	s.calls[e] = &Call{Kind: CallClosure, Overload: -1, Slot: "__call__"}
+	return sig.Result(), true
 }

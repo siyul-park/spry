@@ -1,0 +1,7 @@
+TE can only concatenate str (not "P") to str
+TE can only concatenate list (not "P") to list
+TE can't multiply sequence by non-int of type 'P'
+TE unsupported operand type(s) for *: 'P' and 'float'
+TE unsupported operand type(s) for +: 'P' and 'P'
+TE can only concatenate tuple (not "P") to tuple
+exit: 0

@@ -30,6 +30,9 @@ func (s *spec) userArgs(e *ast.Call, name string, args []argv) (Type, bool) {
 			args[0].t = s.textOf(args[0].e, args[0].t, "__str__")
 		}
 	}
+	if name == "repr" && len(args) == 1 && isAny(args[0].t) {
+		s.escapeMethods("__repr__")
+	}
 	dunder, ok := builtinDunders[name]
 	if !ok || len(args) == 0 || !s.userHas(args[0].t, dunder) {
 		return nil, false
@@ -63,6 +66,10 @@ func (s *spec) formatUser(fv *ast.FormattedValue, t Type) {
 // host cannot call, and returns the type the operand has once converted.
 // str falls back to __repr__ as object.__str__ does.
 func (s *spec) textOf(e ast.Expr, t Type, name string) Type {
+	if isAny(t) {
+		s.escapeMethods("__str__", "__repr__")
+		return t
+	}
 	if name == "__str__" && !s.userHas(t, name) {
 		name = "__repr__"
 	}

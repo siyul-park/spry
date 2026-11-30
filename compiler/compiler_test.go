@@ -263,6 +263,36 @@ func TestCompile(t *testing.T) {
 		require.Contains(t, names, "spry.str.write")
 	})
 
+	t.Run("calls a Callable parameter through a typed function ref without boxing or a host call", func(t *testing.T) {
+		out := listing(t, "dyn_callable.py", readFile(t, "dyn_callable.py"), 2)
+		body := funcBody(out, "__main__.apply_all")
+
+		require.Contains(t, body, "ref.cast", "the callee is cast to its function type once, before the loop")
+		require.Regexp(t, `local\.get 0x00\n\s*\d+:\s*call\n`, body, "CALL on the typed ref in the loop")
+		require.NotContains(t, out, "spry.dyn", "no dispatch helper")
+		require.NotContains(t, body, "box", "the int argument is an any word already")
+	})
+
+	t.Run("tries the inline i64 and f64 paths of a dynamic operation before the dispatch", func(t *testing.T) {
+		out := listing(t, "dyn_binop.py", readFile(t, "dyn_binop.py"), 2)
+		body := funcBody(out, "__main__.add")
+
+		fast, slow := strings.Index(body, "i64.add_ovf_s"), strings.LastIndex(body, "const.get")
+		require.Positive(t, fast)
+		require.Less(t, fast, strings.Index(body, "f64.add"))
+		require.Less(t, strings.Index(body, "f64.add"), slow, "the host dispatch is the last resort")
+		require.Contains(t, out, "spry.dyn.__add__")
+	})
+
+	t.Run("leaves no dispatch code in a statically typed kernel", func(t *testing.T) {
+		for _, level := range []int{0, 2} {
+			out := listing(t, "typed_kernel.py", readFile(t, "typed_kernel.py"), level)
+
+			require.NotContains(t, out, "spry.dyn", "O%d", level)
+			require.NotContains(t, out, "br_table", "O%d", level)
+		}
+	})
+
 	t.Run("rejects what it does not lower yet with ErrGen", func(t *testing.T) {
 		for _, tt := range []struct{ name, src, want string }{
 			{"tuple keys", "x = {(1, 2): 3}\nprint(len(x))\n", "minivm#374"},
@@ -270,12 +300,49 @@ func TestCompile(t *testing.T) {
 			{"dict views as values", "x = {1: 2}\nprint(len(x.keys()))\n", "dict.keys"},
 			{"heterogeneous tuple loop", "for c in (1, 'a'):\n    print(c)\n", "iter over tuple<int,str>"},
 			{"repr of a list of instances", "class C:\n    pass\n\nprint([C()])\n", "__repr__"},
-			{"instances with __eq__ as keys", "class V:\n    def __eq__(self, o: 'V') -> bool:\n        return True\n\nx = {V(): 1}\nprint(len(x))\n", "dynamic attribute __setitem__"},
+			{"== of lists of instances with __eq__", "class Q:\n    def __eq__(self, o: object) -> bool:\n        return True\n\nprint([Q()] == [Q()])\n", "== of containers"},
+			{"membership in a list of instances with __eq__", "class Q:\n    def __eq__(self, o: object) -> bool:\n        return True\n\nprint(Q() in [Q()])\n", "membership test"},
+			{"abs of a value of unknown type", "from typing import Any\n\ndef f(y: Any):\n    return abs(y)\n\nprint(f(-2.5))\n", "abs of a value of unknown type"},
+			{"round of a value of unknown type", "from typing import Any\n\ndef f(y: Any):\n    return round(y)\n\nprint(f(2.5))\n", "round of a value of unknown type"},
+			{"divmod of a value of unknown type", "from typing import Any\n\ndef f(y: Any):\n    return divmod(y, 2)\n\nprint(f(2.5))\n", "divmod of a value of unknown type"},
+			{"type() of a float", "print(type(2.0))\n", "type() of a value"},
+			{"a set as a value of unknown type", "from typing import Any\n\nxs: list[Any] = [{1, 2}]\nprint(len(xs))\n", "set"},
+			{"a method of a builtin type through any", "from typing import Any\n\ndef f(x: Any):\n    return x.upper()\n\nprint(f('a'))\n", "upper"},
+			{"type() of an any", "from typing import Any\n\ndef f(x: Any):\n    return type(x)\n\nprint(f(1))\n", "type() of a value"},
+			{"a class object as a value", "class C:\n    pass\n\nxs = [C]\nprint(len(xs))\n", "class"},
+			{"keyword arguments to an unknown callee", "from typing import Any\n\ndef f(g: Any):\n    return g(a=1)\n\nprint(f(len))\n", "keyword"},
+			{"a function with a default used as a value", "from typing import Callable\n\ndef d(a: int, b: int = 1) -> int:\n    return a + b\n\ndef ap(f: Callable[[int], int]) -> int:\n    return f(1)\n\nprint(ap(d))\n", "default"},
+			{"instances with __eq__ as keys", "class V:\n    def __eq__(self, o: 'V') -> bool:\n        return True\n\nx = {V(): 1}\nprint(len(x))\n", "__setitem__ on a value of unknown type"},
 		} {
 			_, err := compiler.Compile(build(t, "m.py", tt.src))
 
 			require.ErrorIs(t, err, compiler.ErrGen, tt.name)
 			require.ErrorContains(t, err, tt.want, tt.name)
+		}
+	})
+
+	t.Run("checks what an annotation does not promise and keeps the identity of a tuple per conversion", func(t *testing.T) {
+		const objs = "from typing import Any\n\nclass A:\n    def __init__(self) -> None:\n        self.v = 1\n    def m(self) -> str:\n        return 'A.m'\n\nclass E:\n    def __init__(self) -> None:\n        self.v = 1\n    def m(self) -> str:\n        return 'E.m'\n\nclass H:\n    def __init__(self) -> None:\n        self.p: A = A()\n\ndef setp(h: Any, v: Any) -> None:\n    h.p = v\n\nh = H()\n"
+		for _, tt := range []struct{ name, src, want string }{
+			{"a field of another class with the same layout", objs + "try:\n    setp(h, E())\nexcept TypeError as e:\n    print(e)\nprint(h.p.m())\n", "expected A, got 'E'\nA.m\n"},
+			{"a field of another type", objs + "try:\n    setp(h, 3)\nexcept TypeError as e:\n    print(e)\nprint(h.p.m())\n", "expected A, got 'int'\nA.m\n"},
+			{"a tuple of ints out of strings", "from typing import Any\n\ndef back(v: Any) -> tuple[int, ...]:\n    return v\n\ntry:\n    print(back(('a', 'b')))\nexcept TypeError as e:\n    print(e)\n", "expected int, got 'str'\n"},
+			{"a tuple of ints out of bools", "from typing import Any\n\ndef back(v: Any) -> tuple[int, ...]:\n    return v\n\nu = back((True, 2))\nprint(u[0] + 1, u)\n", "2 (1, 2)\n"},
+			{"the same variadic tuple through two anys", "from typing import Any\n\ndef mk(n: int) -> tuple[int, ...]:\n    return tuple(range(n))\n\nt = mk(3)\nx: Any = t\ny: Any = t\nprint(x is y, x == y)\n", "False True\n"},
+		} {
+			for _, level := range []int{0, 2} {
+				stdout, stderr, code := execute(t, "m.py", tt.src, level)
+
+				require.Equal(t, tt.want, stdout, "%s at O%d (%s)", tt.name, level, stderr)
+				require.Zero(t, code, tt.name)
+			}
+		}
+	})
+
+	t.Run("typed Optional narrowing and dict.get call no spry.dyn function", func(t *testing.T) {
+		src := "def sget(d: dict[int, str], k: int) -> str:\n    v = d.get(k)\n    if v is not None:\n        return v + '!'\n    return ''\n\nclass AppError(Exception):\n    pass\n\ndef run() -> str:\n    try:\n        raise AppError('x')\n    except AppError as e:\n        return str(e)\n\nprint(sget({1: 'a'}, 1), run())\n"
+		for _, level := range []int{0, 2} {
+			require.NotContains(t, listing(t, "m.py", src, level), "spry.dyn", level)
 		}
 	})
 

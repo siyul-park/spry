@@ -94,6 +94,7 @@ Different test layers prove different facts; evidence is complete only when each
 | Golden | exact output for a specified input shape | see Golden Layers | see Golden Layers | see Golden Layers |
 | Conformance | program stdout and exit code | `conformance/testdata/<category>/` | CPython stdout/exit code | only to regenerate |
 | Benchmark fixtures | `print(run())` of each kernel | `benchmarks/fixtures/<kernel>.expected` | CPython stdout; `.py` and `.mvm` are vendored from minivm (`make fixtures`) | only to regenerate |
+| Inference soundness | `isinstance` probes at inferred sites hold under execution | `types/testdata`, `conformance/testdata` | CPython runs the instrumented program | yes (skipped without) |
 | Fuzz | bounded trust-boundary or differential properties | `scanner`, `parser`, `ssa` | invariants | no |
 | Integration | public end-to-end behavior | `cli`, `cmd/spry` | assertions | no |
 

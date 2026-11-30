@@ -127,7 +127,7 @@ One fallback is reported per site; a specific reason replaces `any-value`. Forma
 - Goldens: `types/testdata/*.py` with `.types` (docs/testing.md), regenerated with `go test ./types/... -update`.
 - Table tests per feature in `types/*_test.go`; subset tests give every `TYP` rule at least one rejecting and one accepting case.
 - `TypeString` is compared with the CPython manifest `typerepr.jsonl`; the compile-stage corpus checks the main-module `SyntaxError` cases with an empty `xfail.txt`.
-- The soundness property test (run under CPython with `isinstance` probes at inferred sites; no probe may fail) needs execution and is deferred to P3.
+- `TestInfo` is the soundness property test: it runs each program (plain and instrumented; both must end alike) of `types/testdata/*.py` and `conformance/testdata/**/*.py` that checks cleanly under CPython 3.14 (skipped without it), with `__spry_probe__(expr, id)` wrapped around every Load-context expression whose `Info.Types` entry `isinstance` can check (int, float, bool, str, bytes, None, list, dict, set, frozenset, tuple by outer class, module-level classes, and unions of these; `int` excludes `bool`; `float` also accepts `int`, the int-to-float conversion of docs/subset.md, Documented Divergences). No probe may fail. `internal/cpython/driver/probe.py` runs the instrumented source as `__main__`. Not probed: annotations, f-strings, assignment targets, call callees, `yield`, generator expressions, starred operands, patterns and docstrings and `super()` (typed as the instance, a proxy at runtime).
 
 ## Related
 

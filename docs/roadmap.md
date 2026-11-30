@@ -52,7 +52,7 @@ Exit criteria (with the evidence that shows each):
 
 Status: done. `types` checks whole programs with imports resolved through `WithFS`, and `ssa.Build` lowers them to verified SSA; the CLI runs parse, check and build and stops at `spry: execution not implemented yet (phase P3)`. The documented divergences and deferrals that remain are:
 
-- The soundness property test of inference (docs/typing.md) needs execution and moves to P3.
+- The soundness property test of inference (`TestInfo` in `types`, docs/typing.md) runs the checked corpus under CPython with `isinstance` probes; it needs `python3.14` and is skipped without it.
 - Conformance has only the `basics`, `control` and `functions` categories; `.expected` cases for the others arrive with P3.
 - `__context__` chaining of exceptions, and `gen.throw()`/`gen.close()` and `yield` inside `try`/`finally` or `with` (`TYP150`), are deferred to P3 and P5.
 - P3 (ADR 0015): counted `range` loops and narrowed `i32`/`i64` integers, replacing the planned `.nochk` operations. P4: index loops and `switch`.

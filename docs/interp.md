@@ -61,7 +61,7 @@ func WithStderr(w io.Writer) Option
 func WithArgs(args []string) Option // sys.argv
 func WithEnv(env []string) Option   // os.environ
 func WithFuel(n uint64) Option      // 0 is unlimited
-func WithThreshold(n int) Option    // minivm's JIT threshold: 0 automatic (default), n > 0 compile after n calls/back edges, n < 0 threaded only
+func WithThreshold(n int) Option    // minivm's JIT threshold: 0 automatic, n > 0 compile after n calls/back edges, n < 0 threaded only; default DefaultThreshold (-1 until minivm#400/#403 are fixed)
 func WithProfiler(p *prof.Profiler) Option // minivm profiler: samples, JIT compiles, native entries and exits
 func WithSource(read func(file string) ([]byte, bool)) Option // traceback source text
 

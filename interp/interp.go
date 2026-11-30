@@ -43,6 +43,12 @@ type config struct {
 // minivm frames, the top-level code included; a deeper call is RecursionError.
 const RecursionLimit = 1000
 
+// DefaultThreshold is the JIT threshold an interpreter uses unless
+// WithThreshold says otherwise: threaded only, because minivm's JIT returns
+// wrong values for code spry emits (minivm#400, minivm#403). It becomes 0
+// (automatic) once both are fixed in the pinned minivm.
+const DefaultThreshold = -1
+
 // stackSlots is the operand stack of the minivm interpreter; running out of
 // it is also RecursionError.
 const stackSlots = 1 << 18
@@ -77,10 +83,11 @@ func WithFuel(n uint64) Option {
 	return func(c *config) { c.fuel = n }
 }
 
-// WithThreshold is minivm's WithThreshold: when the JIT compiles. 0,
-// the default, is automatic; n > 0 compiles a function after n calls and a
-// loop after n back edges; n < 0 disables the JIT, leaving the threaded
-// interpreter. The JIT needs a backend for runtime.GOARCH (arm64 today).
+// WithThreshold is minivm's WithThreshold: when the JIT compiles. 0 is
+// automatic; n > 0 compiles a function after n calls and a loop after n back
+// edges; n < 0 disables the JIT, leaving the threaded interpreter. The
+// default is DefaultThreshold. The JIT needs a backend for runtime.GOARCH
+// (arm64 today).
 func WithThreshold(n int) Option {
 	return func(c *config) { c.jit = n }
 }
@@ -105,7 +112,7 @@ func New(p *Program, opts ...Option) (*Interpreter, error) {
 	if p == nil {
 		return nil, fmt.Errorf("%w: nil program", ErrProgram)
 	}
-	cfg := config{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, source: readFile}
+	cfg := config{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, source: readFile, jit: DefaultThreshold}
 	for _, opt := range opts {
 		opt(&cfg)
 	}

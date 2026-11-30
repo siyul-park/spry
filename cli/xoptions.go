@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/siyul-park/spry/interp"
 )
 
 // xoptions records the values of every -X given, in order.
@@ -131,10 +133,10 @@ func (x *xoptions) optLevel() int {
 
 // jitThreshold is the argument of the last spry.jit option, which is minivm's
 // threshold (0 automatic, n > 0 compile after n calls or back edges, n < 0
-// the threaded interpreter), or 0 when there is none.
+// the threaded interpreter), or interp.DefaultThreshold when there is none.
 func (x *xoptions) jitThreshold() int {
 	if x == nil {
-		return 0
+		return interp.DefaultThreshold
 	}
 	for i := len(x.values) - 1; i >= 0; i-- {
 		if text, ok := strings.CutPrefix(x.values[i], optionJIT+"="); ok {
@@ -142,7 +144,7 @@ func (x *xoptions) jitThreshold() int {
 			return n
 		}
 	}
-	return 0
+	return interp.DefaultThreshold
 }
 
 // parseOptLevel parses one digit 0..3.
